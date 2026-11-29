@@ -327,6 +327,18 @@ test('alle hovedsider svarer 200 for administrator', async () => {
   }
 });
 
+test('versjonsnummer vises i appen og på /versjon', async () => {
+  const pkg = require('../package.json');
+  const r = await fetch(`${app.base}/versjon`);
+  const v = await r.json();
+  assert.equal(v.version, pkg.version);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  const home = await A.get('/');
+  assert.match(home.text, new RegExp(`v${pkg.version.replace(/\./g, '\\.')}`));
+  const login = await new Client(app.base).get('/logg-inn');
+  assert.match(login.text, /class="app-version/);
+});
+
 test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {
   const url = new URL(googleCalendarUrl({ title: 'Styremøte', startsAt: '2026-12-03T18:00', location: 'Klubbhuset', guests: ['a@x.no', 'b@x.no'] }));
   assert.equal(url.searchParams.get('dates'), '20261203T180000/20261203T200000');

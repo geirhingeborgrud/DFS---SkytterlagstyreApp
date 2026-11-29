@@ -10,6 +10,7 @@ const { SqliteStore } = require('./session-store');
 const auth = require('./auth');
 const helpers = require('./helpers');
 const { LEVEL_LABELS } = require('./permissions');
+const appVersion = require('./version');
 
 /**
  * @param {object} opts
@@ -36,6 +37,11 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     res.set('Referrer-Policy', 'same-origin');
     res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'");
     next();
+  });
+
+  // Versjonsinfo (offentlig, uten personopplysninger) – nyttig for å sjekke hva som kjører
+  app.get('/versjon', (req, res) => {
+    res.json({ version: appVersion.version, commit: appVersion.commit, startedAt: appVersion.startedAt });
   });
 
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
@@ -76,6 +82,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
       logoVersion: getSetting(db, 'logo_file', '').slice(0, 8),
       path: req.path,
       LEVEL_LABELS,
+      appVersion,
       flash: req.session.flash || null,
       csrfToken: () => auth.csrfToken(req),
       title: '',

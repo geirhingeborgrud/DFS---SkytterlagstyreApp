@@ -14,6 +14,7 @@ if (fs.existsSync(envFile)) {
 const { openDb } = require('./db');
 const { createMailer } = require('./mailer');
 const { createApp } = require('./app');
+const appVersion = require('./version');
 
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const db = openDb(path.join(dataDir, 'styreapp.db'));
@@ -37,5 +38,5 @@ const app = createApp({
 
 const port = Number(process.env.PORT || 3000);
 app.listen(port, () => {
-  console.log(`Styreappen kjører på http://localhost:${port}`);
+  console.log(`Styreappen ${appVersion.label} kjører på http://localhost:${port}`);
 });

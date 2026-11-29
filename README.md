@@ -81,6 +81,23 @@ MittDFS har ikke et åpent API, så medlemmer hentes via CSV-eksport. Importen k
 - Kjør bak HTTPS (f.eks. Caddy eller nginx) og sett `SECURE_COOKIES=true` og `BASE_URL`.
 - Passord lagres med scrypt, alle skjema har CSRF-beskyttelse, og innloggingsforsøk begrenses.
 
+## Versjoner
+
+Versjonsnummeret står i `package.json` og følger semantisk versjonering (`MAJOR.MINOR.PATCH`). Hva som er endret i hver versjon står i [CHANGELOG.md](CHANGELOG.md).
+
+Versjonen vises nederst i menyen, på innloggingssiden og under *Administrasjon*, sammen med kort commit-id (f.eks. `v1.0.0 (40bf3b9)`). Den kan også hentes fra `/versjon`, som er nyttig for å sjekke hvilken versjon som kjører på serveren.
+
+Slik lages en ny versjon:
+
+1. Skriv endringene under «Ikke utgitt» i `CHANGELOG.md`, og gi avsnittet versjonsnummer og dato.
+2. Øk versjonen (`patch` for feilretting, `minor` for ny funksjon, `major` for store endringer):
+
+```bash
+npm version minor --no-git-tag-version
+```
+
+3. Commit, og slå sammen til `main`. Merk gjerne versjonen med en tag (f.eks. `v1.1.0`) eller en *Release* på GitHub.
+
 ## Utvikling
 
 ```bash
