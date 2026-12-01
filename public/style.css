@@ -12,14 +12,14 @@
   --err-bg: #fdecea; --err: #a3191f;
   --warn-bg: #fff6dc; --warn: #7a5a00;
   --radius: 8px;
-  --ev-mote: #1d2f8f; --ev-arsmote: #7b2cbf; --ev-trening: #1e7a46; --ev-stevne: #d8232a; --ev-frist: #b07800;
+  --ev-mote: #1d2f8f; --ev-arsmote: #7b2cbf; --ev-trening: #1e7a46; --ev-stevne: #d8232a; --ev-frist: #b07800; --ev-kurs: #0b7a8a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #12141c; --card: #1b1f2c; --text: #e6e8ef; --muted: #a0a6b8; --border: #2e3446;
     --navy: #6f86ff; --navy-dark: #0f1630; --red: #ff6b6f;
     --ok-bg: #173523; --ok: #8fe0a8; --err-bg: #3b1517; --err: #ffb3b6; --warn-bg: #3a2f10; --warn: #ffd97a;
-    --ev-mote: #6f86ff; --ev-arsmote: #c18cff; --ev-trening: #5fd08f; --ev-stevne: #ff6b6f; --ev-frist: #f0b840;
+    --ev-mote: #6f86ff; --ev-arsmote: #c18cff; --ev-trening: #5fd08f; --ev-stevne: #ff6b6f; --ev-frist: #f0b840; --ev-kurs: #4fc7d6;
   }
 }
 * { box-sizing: border-box; }
@@ -203,3 +203,15 @@ tr:last-child td { border-bottom: 0; }
 .app-version { font-size: .75rem; color: #8f9bd6; padding: .75rem .6rem 0; }
 .auth-card .app-version { color: var(--muted); padding: 0; margin: 1rem 0 0; }
 @media (max-width: 860px) { .nav-toggle:not(:checked) ~ .app-version { display: none; } .sidebar .app-version { padding: 0 .75rem 1rem; } }
+
+.ev-kurs { background: var(--ev-kurs); }
+.lg-kurs::before { background: var(--ev-kurs); }
+/* SkytterNorge */
+.embed-frame { width: 100%; height: 75vh; min-height: 420px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.search-big { display: flex; gap: .5rem; }
+.search-big input { font-size: 1.05rem; padding: .6rem .75rem; }
+.hit-page { border-left: 4px solid var(--gold); }
+.snippet { margin: .35rem 0; line-height: 1.55; }
+mark { background: #fff1a8; color: inherit; padding: 0 .1rem; border-radius: 2px; }
+@media (prefers-color-scheme: dark) { mark { background: #6b5a00; } }
+.page-text { white-space: pre-wrap; line-height: 1.6; }

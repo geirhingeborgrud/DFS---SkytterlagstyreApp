@@ -5,6 +5,7 @@ const { startApp, Client } = require('./helpers');
 const { membersFromCsv } = require('../src/csv');
 const { googleCalendarUrl, meetingIcs } = require('../src/calendar');
 const { toRtf } = require('../src/rtf');
+const { makePdf } = require('./pdf-fixture');
 
 let app;
 const admin = () => new Client(app.base);
@@ -337,6 +338,69 @@ test('versjonsnummer vises i appen og på /versjon', async () => {
   assert.match(home.text, new RegExp(`v${pkg.version.replace(/\./g, '\\.')}`));
   const login = await new Client(app.base).get('/logg-inn');
   assert.match(login.text, /class="app-version/);
+});
+
+test('SkytterNorge: Skytterboka indekseres fra PDF og søk viser hvilke sider teksten står på', async () => {
+  const page = await A.get('/skytternorge/skytterboka');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Skytterboka 2027/);
+  assert.match(page.text, /e\.issuu\.com\/embed\.html\?d=skytterboka_2027&amp;u=dfs\.no/);
+  const book = app.db.prepare("SELECT * FROM reference_books WHERE title = 'Skytterboka 2027'").get();
+  const pdf = makePdf([
+    ['Skytterboka 2027', 'Innhold'],
+    ['Skyteleder skal sikre banen', 'for skyting starter.'],
+    ['Ungdomsarbeid og rekruttering'],
+    ['Skytelederen har ansvar for sikkerheten.', 'Standplassleder bistår skyteleder.'],
+  ]);
+  const r = await A.submit(`/skytternorge/skytterboka/${book.id}/pdf`, { pdf: { blob: new Blob([pdf], { type: 'application/pdf' }), name: 'skytterboka_2027.pdf' } }, { multipart: true });
+  assert.match(r.text, /klar for søk: 4 av 4 sider/);
+  assert.equal(app.db.prepare('SELECT f.key FROM documents d JOIN folders f ON f.id = d.folder_id WHERE d.id = (SELECT document_id FROM reference_books WHERE id = ?)').get(book.id).key, 'skytterboka');
+
+  // Ett ord som står flere steder → flere sider (delord treffer «Skytelederen»)
+  const s1 = await A.get(`/skytternorge/skytterboka?bok=${book.id}&q=skyteleder`);
+  assert.match(s1.text, /3 treff på 2 sider/);
+  assert.match(s1.text, /id="treff-\d+-2"/);
+  assert.match(s1.text, /id="treff-\d+-4"/);
+  assert.match(s1.text, /<mark>Skyteleder<\/mark> skal sikre banen/);
+  assert.match(s1.text, /issuu\.com\/dfs\.no\/docs\/skytterboka_2027\/4/);
+  // Uttrykk i anførselstegn
+  const s2 = await A.get(`/skytternorge/skytterboka?bok=${book.id}&q=${encodeURIComponent('"sikre banen"')}`);
+  assert.match(s2.text, /1 treff på 1 side</);
+  // Ingen side har begge ordene → delvise treff
+  const s3 = await A.get(`/skytternorge/skytterboka?bok=${book.id}&q=${encodeURIComponent('ungdomsarbeid standplassleder')}`);
+  assert.match(s3.text, /Ingen side har alle ordene/);
+  const s4 = await A.get(`/skytternorge/skytterboka?bok=${book.id}&q=finnesikke`);
+  assert.match(s4.text, /Fant ikke «finnesikke»/);
+  // Hele siden med uthevet treff, også for bruker med kun lesetilgang
+  const siri = await loginAs('siri@example.com');
+  const full = await siri.get(`/skytternorge/skytterboka/${book.id}/side/4?q=ansvar`);
+  assert.match(full.text, /<mark>ansvar<\/mark>/);
+  assert.equal((await siri.post(`/skytternorge/skytterboka/${book.id}`, { title: 'x' })).status, 403);
+  // Feil filtype avvises
+  await A.get('/skytternorge/skytterboka');
+  const bad = await A.submit(`/skytternorge/skytterboka/${book.id}/pdf`, { pdf: { blob: new Blob(['ikke pdf']), name: 'x.pdf' } }, { multipart: true });
+  assert.match(bad.text, /ikke en PDF/);
+});
+
+test('SkytterNorge: Skytebaneguiden og kurskalender med kompetanseoversikt', async () => {
+  const g = await A.get('/skytternorge/skytebaneguide');
+  assert.match(g.text, /https:\/\/skytebaneguide\.no\//);
+  await A.post('/skytternorge/skytebaneguide', { guide_url: 'https://skytebaneguide.no/', own_range_url: 'skytebaneguide.no/bane/123' });
+  assert.match((await A.get('/skytternorge/skytebaneguide')).text, /https:\/\/skytebaneguide\.no\/bane\/123/);
+
+  await A.get('/skytternorge/kurs');
+  const r = await A.post('/skytternorge/kurs', { title: 'Skytelederkurs', course_type: 'Skyteleder', date: '2026-12-08', start_time: '18:00', signup_deadline: '2026-12-02', location: 'Klubbhuset' });
+  const cid = Number(r.location.split('/').pop());
+  await A.get(`/skytternorge/kurs/${cid}`);
+  await A.post(`/skytternorge/kurs/${cid}/deltakere`, { member_ids: [ids.ola, ids.kari] });
+  await A.post(`/skytternorge/kurs/${cid}/deltakere/${ids.ola}`, { status: 'bestatt' });
+  const list = await A.get('/skytternorge/kurs');
+  assert.match(list.text, /Kompetanse i laget/);
+  assert.match(list.text, /Ola Hansen<\/a> <span class="muted">\(2026\)/);
+  const cal = await A.get('/kalender?ar=2026&mnd=12');
+  assert.match(cal.text, /18:00 Skytelederkurs/);
+  assert.match(cal.text, /Påmeldingsfrist kurs: Skytelederkurs/);
+  assert.match((await A.get(`/medlemmer/${ids.ola}`)).text, /Skytelederkurs[\s\S]*Bestått/);
 });
 
 test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {

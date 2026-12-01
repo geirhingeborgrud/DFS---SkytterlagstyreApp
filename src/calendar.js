@@ -6,6 +6,7 @@ const TYPES = {
   arsmote: { label: 'Årsmøte', cls: 'ev-arsmote' },
   trening: { label: 'Trening', cls: 'ev-trening' },
   stevne: { label: 'Stevne', cls: 'ev-stevne' },
+  kurs: { label: 'Kurs', cls: 'ev-kurs' },
   frist: { label: 'Frist', cls: 'ev-frist' },
 };
 
@@ -37,6 +38,19 @@ function eventsBetween(db, from, to, { types } = {}) {
     }
     for (const c of db.prepare('SELECT * FROM competitions WHERE signup_deadline BETWEEN ? AND ?').all(from, to)) {
       ev.push({ date: c.signup_deadline, time: null, title: `Påmeldingsfrist: ${c.name}`, type: 'frist', url: `/stevner/${c.id}` });
+    }
+  }
+  if (want('kurs')) {
+    for (const c of db.prepare('SELECT * FROM courses WHERE date <= ? AND COALESCE(end_date, date) >= ?').all(to, from)) {
+      let d = c.date < from ? from : c.date;
+      const end = (c.end_date || c.date) > to ? to : (c.end_date || c.date);
+      while (d <= end) {
+        ev.push({ date: d, time: d === c.date ? c.start_time : null, title: c.title, type: 'kurs', url: `/skytternorge/kurs/${c.id}` });
+        d = addDays(d, 1);
+      }
+    }
+    for (const c of db.prepare('SELECT * FROM courses WHERE signup_deadline BETWEEN ? AND ?').all(from, to)) {
+      ev.push({ date: c.signup_deadline, time: null, title: `Påmeldingsfrist kurs: ${c.title}`, type: 'frist', url: `/skytternorge/kurs/${c.id}` });
     }
   }
   if (want('frist')) {

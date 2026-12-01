@@ -1,0 +1,48 @@
+<%- include('../partials/header') %>
+<h1>SkytterNorge</h1>
+<%- include('tabs') %>
+<div class="grid grid-dash">
+  <div>
+    <div class="card">
+      <div class="page-head"><h2>Kommende kurs</h2><% if (dfsCourseUrl) { %><a class="btn secondary small" href="<%= dfsCourseUrl %>" target="_blank" rel="noopener">DFS sin kursoversikt</a><% } %></div>
+      <% if (!upcoming.length) { %><p class="empty">Ingen kurs lagt inn.</p><% } %>
+      <div class="table-wrap"><table>
+      <% upcoming.forEach(c => { %>
+        <tr><td class="nowrap"><%= fmtDate(c.date) %><%= c.end_date ? '–' + fmtDate(c.end_date) : '' %></td>
+          <td><a href="/skytternorge/kurs/<%= c.id %>"><%= c.title %></a><div class="small muted"><%= [c.course_type, c.location, c.organizer].filter(Boolean).join(' · ') %></div></td>
+          <td class="small"><%= c.signup_deadline ? 'Påmelding innen ' + fmtDate(c.signup_deadline) : '' %></td>
+          <td class="small"><%= c.participants %> fra laget</td></tr>
+      <% }) %>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>Kompetanse i laget</h2>
+      <p class="small muted">Medlemmer som har bestått kurs, gruppert etter kurstype.</p>
+      <% if (!Object.keys(byType).length) { %><p class="empty">Ingen registrert ennå. Marker deltakere som «Bestått» på kurssiden.</p><% } %>
+      <% Object.entries(byType).forEach(([type, list]) => { %>
+        <h3><%= type %> <span class="badge"><%= list.length %></span></h3>
+        <p class="small"><% list.forEach((m, i) => { %><a href="/medlemmer/<%= m.member_id %>"><%= m.first_name %> <%= m.last_name %></a> <span class="muted">(<%= m.date.slice(0, 4) %>)</span><%= i < list.length - 1 ? ', ' : '' %><% }) %></p>
+      <% }) %>
+    </div>
+    <div class="card"><h2>Tidligere kurs</h2>
+      <% if (!past.length) { %><p class="empty">Ingen.</p><% } %>
+      <ul class="list"><% past.forEach(c => { %><li><a href="/skytternorge/kurs/<%= c.id %>"><%= c.title %></a><span class="small"><%= fmtDate(c.date) %> · <%= c.passed %> bestått</span></li><% }) %></ul>
+    </div>
+  </div>
+  <div>
+    <% if (canWrite) { %>
+    <form class="card" method="post" action="/skytternorge/kurs">
+      <%- include('../partials/csrf') %><h2>Nytt kurs</h2>
+      <%- include('course-fields', { c: {} }) %>
+      <div class="form-actions"><button>Legg til</button></div>
+    </form>
+    <form class="card" method="post" action="/skytternorge/kurs/lenke">
+      <%- include('../partials/csrf') %><h3>Lenke til DFS sin kursoversikt</h3>
+      <input name="dfs_course_url" type="url" value="<%= dfsCourseUrl %>" placeholder="Lim inn adressen til kurssiden på dfs.no">
+      <div class="form-actions"><button class="secondary small">Lagre lenke</button></div>
+    </form>
+    <% } %>
+    <p class="small muted">Kurs vises også i den felles <a href="/kalender">kalenderen</a>.</p>
+  </div>
+</div>
+<%- include('../partials/footer') %>

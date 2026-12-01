@@ -279,6 +279,49 @@ CREATE TABLE IF NOT EXISTS checklist_items (
   done_at      TEXT
 );
 
+-- SkytterNorge: Skytterboka (søkbar tekst per side) og kurs
+CREATE TABLE IF NOT EXISTS reference_books (
+  id          INTEGER PRIMARY KEY,
+  title       TEXT NOT NULL,
+  year        INTEGER,
+  issuu_url   TEXT,
+  document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  page_count  INTEGER,
+  page_offset INTEGER NOT NULL DEFAULT 0,  -- PDF-side minus trykt sidetall
+  indexed_at  TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS reference_pages (
+  book_id INTEGER NOT NULL REFERENCES reference_books(id) ON DELETE CASCADE,
+  page    INTEGER NOT NULL,
+  text    TEXT NOT NULL,
+  norm    TEXT NOT NULL,
+  PRIMARY KEY (book_id, page)
+);
+
+CREATE TABLE IF NOT EXISTS courses (
+  id              INTEGER PRIMARY KEY,
+  title           TEXT NOT NULL,
+  course_type     TEXT,
+  date            TEXT NOT NULL,
+  end_date        TEXT,
+  start_time      TEXT,
+  location        TEXT,
+  organizer       TEXT,
+  signup_deadline TEXT,
+  url             TEXT,
+  notes           TEXT,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS course_participants (
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  status    TEXT NOT NULL DEFAULT 'pameldt' CHECK (status IN ('pameldt','bestatt','ikke_bestatt','trukket')),
+  PRIMARY KEY (course_id, member_id)
+);
+
 CREATE TABLE IF NOT EXISTS activity_log (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -305,6 +348,7 @@ const DEFAULT_FOLDERS = [
   ['vapenkort', 'Våpenkort', null],
   ['utlan', 'Utlånserklæringer', null],
   ['stillingsinstrukser', 'Stillingsinstrukser', null],
+  ['skytterboka', 'Skytterboka', null],
   ['okonomi', 'Økonomi', null],
   ['lover', 'Lover og vedtekter', null],
   ['annet', 'Annet', null],
@@ -377,13 +421,18 @@ function openDb(file) {
 }
 
 function seed(db) {
-  const hasFolders = db.prepare('SELECT COUNT(*) AS n FROM folders').get().n;
-  if (!hasFolders) {
-    const ins = db.prepare('INSERT INTO folders (key, name, parent_id, sort) VALUES (?, ?, ?, ?)');
-    DEFAULT_FOLDERS.forEach(([key, name, parent], i) => {
-      const parentId = parent ? db.prepare('SELECT id FROM folders WHERE key = ?').get(parent).id : null;
-      ins.run(key, name, parentId, i);
-    });
+  // Opprett manglende systemmapper (også i eksisterende databaser etter oppgradering)
+  const ins = db.prepare('INSERT INTO folders (key, name, parent_id, sort) VALUES (?, ?, ?, ?)');
+  DEFAULT_FOLDERS.forEach(([key, name, parent], i) => {
+    if (db.prepare('SELECT 1 FROM folders WHERE key = ?').get(key)) return;
+    const parentId = parent ? db.prepare('SELECT id FROM folders WHERE key = ?').get(parent).id : null;
+    const taken = db.prepare('SELECT id FROM folders WHERE parent_id IS ? AND name = ?').get(parentId, name);
+    if (taken) db.prepare('UPDATE folders SET key = ? WHERE id = ?').run(key, taken.id);
+    else ins.run(key, name, parentId, i);
+  });
+  if (!db.prepare('SELECT 1 FROM reference_books LIMIT 1').get()) {
+    db.prepare('INSERT INTO reference_books (title, year, issuu_url) VALUES (?, ?, ?)')
+      .run('Skytterboka 2027', 2027, 'https://issuu.com/dfs.no/docs/skytterboka_2027');
   }
   if (!db.prepare('SELECT 1 FROM ammo_types LIMIT 1').get()) {
     const ins = db.prepare('INSERT INTO ammo_types (name, caliber, unit) VALUES (?, ?, ?)');

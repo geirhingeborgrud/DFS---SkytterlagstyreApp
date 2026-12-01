@@ -8,6 +8,19 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.1.0] – 2026-12-01
+
+### Lagt til
+- **SkytterNorge** – ny seksjon i menyen:
+  - **Skytterboka**: viser Skytterboka 2027 fra Issuu i appen, og et tekstsøk som viser hvilke sider i boka et ord eller uttrykk står på, med utdrag og uthevede treff. Styret laster opp boka som PDF én gang, og teksten gjøres søkbar side for side. Støtter flere utgaver (år).
+  - **Skytebaneguiden**: lenke til skytebaneguide.no og til lagets egen bane, med mulighet for visning i appen.
+  - **Kurskalender**: kurs med type, dato, påmeldingsfrist og deltakere fra laget. Status (påmeldt/bestått) gir en oversikt over kompetansen i laget. Kurs vises i felles kalender og på medlemssiden.
+- Ny systemmappe «Skytterboka» under Dokumenter
+
+### Endret
+- PDF-er kan vises direkte i nettleseren (strammere, men PDF-vennlig sikkerhetspolicy)
+- Manglende systemmapper opprettes automatisk ved oppgradering
+
 ## [1.0.0] – 2026-11-29
 
 Første versjon.

@@ -145,7 +145,10 @@ router.get('/:id/last-ned', (req, res) => {
     : db.prepare('SELECT * FROM document_versions WHERE id = ?').get(doc.current_version_id);
   if (!v) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Versjonen finnes ikke.' });
   const inline = req.query.vis === '1' && /^(application\/pdf|image\/(png|jpeg|gif|webp)|text\/plain)$/.test(v.mime || '');
-  res.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+  // PDF-visning i nettleseren fungerer ikke i et sandboxet dokument, så PDF får en egen (fortsatt streng) policy
+  res.set('Content-Security-Policy', v.mime === 'application/pdf' && inline
+    ? "default-src 'none'; object-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+    : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
   const file = path.join(uploadDir, v.stored_name);
   const headers = { 'Content-Type': v.mime || 'application/octet-stream' };
   if (inline) {
