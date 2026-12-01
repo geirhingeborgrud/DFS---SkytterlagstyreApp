@@ -382,6 +382,43 @@ test('SkytterNorge: Skytterboka indekseres fra PDF og søk viser hvilke sider te
   assert.match(bad.text, /ikke en PDF/);
 });
 
+test('SkytterNorge: standplasslederinstrukser per program for bane og felt', async () => {
+  const list = await A.get('/skytternorge/standplassleder');
+  assert.equal(list.status, 200);
+  assert.match(list.text, /<h2>Bane<\/h2>/);
+  assert.match(list.text, /<h2>Felt<\/h2>/);
+  assert.match(list.text, /Felthurtig/);
+  assert.match(list.text, /Mangler instruks/);
+  const prog = app.db.prepare("SELECT * FROM range_programs WHERE name = 'Felthurtig'").get();
+  // Egen mappe og treff fra Skytterboka (indeksert i testen over)
+  const page = await A.get(`/skytternorge/standplassleder/${prog.id}`);
+  assert.match(page.text, /I Skytterboka/);
+  assert.match(page.text, /Side 4/);
+  const folder = app.db.prepare('SELECT f.name, p.key FROM range_programs r JOIN folders f ON f.id = r.folder_id JOIN folders p ON p.id = f.parent_id WHERE r.id = ?').get(prog.id);
+  assert.deepEqual({ ...folder }, { name: 'Bane – Felthurtig', key: 'standplassleder' });
+
+  await A.post(`/skytternorge/standplassleder/${prog.id}`, { name: 'Felthurtig', discipline: 'bane', instruction: 'Kommando 1\nKommando 2', source: 'Skytterboka 2027, s. 4', search_terms: 'standplassleder', reviewed: '1' });
+  let row = app.db.prepare('SELECT * FROM range_programs WHERE id = ?').get(prog.id);
+  assert.equal(row.instruction, 'Kommando 1\nKommando 2');
+  assert.ok(row.reviewed_at);
+  // Endret tekst uten ny kontroll fjerner «kontrollert»
+  await A.post(`/skytternorge/standplassleder/${prog.id}`, { name: 'Felthurtig', discipline: 'bane', instruction: 'Kommando 1 (endret)', source: 'Skytterboka 2027, s. 4' });
+  row = app.db.prepare('SELECT * FROM range_programs WHERE id = ?').get(prog.id);
+  assert.equal(row.reviewed_at, null);
+  const print = await A.get(`/skytternorge/standplassleder/${prog.id}/skriv-ut`);
+  assert.match(print.text, /Standplassleder – Felthurtig/);
+  assert.match(print.text, /Kommando 1 \(endret\)/);
+  // Kun lesetilgang: kan lese, ikke endre
+  const siri = await loginAs('siri@example.com');
+  assert.match((await siri.get(`/skytternorge/standplassleder/${prog.id}`)).text, /Kommando 1 \(endret\)/);
+  assert.equal((await siri.post(`/skytternorge/standplassleder/${prog.id}`, { instruction: 'x' })).status, 403);
+  // Nytt program for felt
+  await A.get('/skytternorge/standplassleder');
+  const r = await A.post('/skytternorge/standplassleder', { discipline: 'felt', name: 'Feltløype – minne', description: 'Test' });
+  assert.equal(r.status, 302);
+  assert.ok(app.db.prepare("SELECT 1 FROM range_programs WHERE discipline = 'felt' AND name = 'Feltløype – minne'").get());
+});
+
 test('SkytterNorge: Skytebaneguiden og kurskalender med kompetanseoversikt', async () => {
   const g = await A.get('/skytternorge/skytebaneguide');
   assert.match(g.text, /https:\/\/skytebaneguide\.no\//);

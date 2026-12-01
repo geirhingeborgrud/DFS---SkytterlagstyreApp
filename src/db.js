@@ -322,6 +322,23 @@ CREATE TABLE IF NOT EXISTS course_participants (
   PRIMARY KEY (course_id, member_id)
 );
 
+-- Standplasslederinstrukser per skyteprogram (bane/felt)
+CREATE TABLE IF NOT EXISTS range_programs (
+  id           INTEGER PRIMARY KEY,
+  discipline   TEXT NOT NULL CHECK (discipline IN ('bane','felt','annet')),
+  name         TEXT NOT NULL,
+  description  TEXT,
+  instruction  TEXT,                     -- teksten standplassleder leser/følger
+  source       TEXT,                     -- f.eks. «Skytterboka 2027, s. 45»
+  search_terms TEXT,                     -- søk i Skytterboka for dette programmet
+  folder_id    INTEGER REFERENCES folders(id) ON DELETE SET NULL,
+  reviewed_at  TEXT,
+  reviewed_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at   TEXT,
+  updated_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  sort         INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS activity_log (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -349,6 +366,7 @@ const DEFAULT_FOLDERS = [
   ['utlan', 'Utlånserklæringer', null],
   ['stillingsinstrukser', 'Stillingsinstrukser', null],
   ['skytterboka', 'Skytterboka', null],
+  ['standplassleder', 'Standplasslederinstrukser', null],
   ['okonomi', 'Økonomi', null],
   ['lover', 'Lover og vedtekter', null],
   ['annet', 'Annet', null],
@@ -410,6 +428,20 @@ ______________________________          ______________________________
 Utlåner ({lag})                          Låntaker ({navn})
 `;
 
+// Standard programliste – kan endres i appen. Instrukstekstene fylles inn fra Skytterboka / DFS.
+const DEFAULT_RANGE_PROGRAMS = [
+  ['bane', 'Grunnlag / innledende', 'Ordinært baneprogram, liggende/stående/knestående etter klasse.', 'standplassleder grunnlag'],
+  ['bane', 'Omgang', 'Omganger i baneskyting.', 'standplassleder omgang'],
+  ['bane', 'Finale', 'Finaleskyting.', 'standplassleder finale'],
+  ['bane', 'Stang', 'Stangskyting.', 'standplassleder stang'],
+  ['bane', 'Felthurtig', 'Felthurtig på bane.', 'standplassleder felthurtig'],
+  ['bane', 'Innskyting og prøveskudd', 'Innskyting / prøveserier før konkurranse og trening.', 'standplassleder prøveskudd'],
+  ['felt', 'Feltskyting – standplass', 'Kommandoer og prosedyre ved hvert hold i feltløypa.', 'standplassleder feltskyting'],
+  ['felt', 'Feltskyting – skifte og forflytning mellom hold', 'Våpenhåndtering ved forflytning mellom standplasser.', 'standplassleder forflytning'],
+  ['annet', 'Innendørs / miniatyr 15 m', 'Skyting på innendørsbane.', 'standplassleder miniatyr'],
+  ['annet', 'Trening og rekrutt', 'Trening, rekrutt- og ungdomsskyting.', 'standplassleder trening'],
+];
+
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -430,6 +462,11 @@ function seed(db) {
     if (taken) db.prepare('UPDATE folders SET key = ? WHERE id = ?').run(key, taken.id);
     else ins.run(key, name, parentId, i);
   });
+  // Programliste for standplasslederinstrukser (selve instrukstekstene legges inn av laget fra DFS sine kilder)
+  if (!db.prepare('SELECT 1 FROM range_programs LIMIT 1').get()) {
+    const insP = db.prepare('INSERT INTO range_programs (discipline, name, description, search_terms, sort) VALUES (?, ?, ?, ?, ?)');
+    DEFAULT_RANGE_PROGRAMS.forEach(([d, n, desc, terms], i) => insP.run(d, n, desc, terms, i));
+  }
   if (!db.prepare('SELECT 1 FROM reference_books LIMIT 1').get()) {
     db.prepare('INSERT INTO reference_books (title, year, issuu_url) VALUES (?, ?, ?)')
       .run('Skytterboka 2027', 2027, 'https://issuu.com/dfs.no/docs/skytterboka_2027');

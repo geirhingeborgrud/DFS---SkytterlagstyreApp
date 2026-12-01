@@ -21,7 +21,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Stevner** | Terminliste, påmeldingsfrist, deltakere fra laget med klasse og resultat |
 | **Årsmelding og årsrapport** | Egen mappe per år, nøkkeltall, og knapp som lager *utkast til hoveddokument* (RTF – åpnes i Word) fylt ut med styret, medlemstall, møter/saker, treninger, stevner og ammunisjon |
 | **Stillingsinstrukser** | Én side per verv med instruksdokumenter og sjekklister som kan krysses av og nullstilles hver sesong |
-| **SkytterNorge** | *Skytterboka* fra Issuu med tekstsøk som viser hvilke sider et ord står på · *Skytebaneguiden* · *Kurskalender* med deltakere og oversikt over kompetanse i laget |
+| **SkytterNorge** | *Skytterboka* fra Issuu med tekstsøk som viser hvilke sider et ord står på · *Skytebaneguiden* · *Standplassleder* (instrukser per program for bane og felt, med utskrift og kontrollmarkering) · *Kurskalender* med deltakere og oversikt over kompetanse i laget |
 | **Årshjul og oppgaver** | Forslag til årshjul (redigerbart), generering av årets oppgaver, ansvarlig og status |
 
 ## Tilganger

@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const multer = require('multer');
-const { tx, logActivity, getSetting, setSetting, folderIdByKey } = require('../db');
+const { tx, logActivity, getSetting, setSetting, folderIdByKey, ensureSubfolder } = require('../db');
+const { hasLevel } = require('../permissions');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
 const { str, int, today, asArray } = require('../helpers');
 const sb = require('../skytterbok');
@@ -180,6 +181,96 @@ router.post('/skytebaneguide', requireRole('styre'), (req, res) => {
   setSetting(db, 'own_range_url', safeUrl(req.body.own_range_url) || '');
   req.flash('ok', 'Lenkene er lagret.');
   res.redirect('/skytternorge/skytebaneguide');
+});
+
+// ---- Standplassleder ----------------------------------------------------------
+
+const DISCIPLINES = { bane: 'Bane', felt: 'Felt', annet: 'Annet' };
+
+function loadProgram(req, res) {
+  const p = req.app.locals.ctx.db.prepare(`SELECT r.*, u.name AS reviewed_by_name, e.name AS updated_by_name FROM range_programs r
+                                          LEFT JOIN users u ON u.id = r.reviewed_by LEFT JOIN users e ON e.id = r.updated_by
+                                          WHERE r.id = ?`).get(int(req.params.id));
+  if (!p) res.status(404).render('error', { title: 'Ikke funnet', message: 'Programmet finnes ikke.' });
+  return p;
+}
+
+/** Egen dokumentmappe per program under «Standplasslederinstrukser». */
+function programFolder(db, p) {
+  if (p.folder_id && db.prepare('SELECT 1 FROM folders WHERE id = ?').get(p.folder_id)) return p.folder_id;
+  const id = ensureSubfolder(db, 'standplassleder', `${DISCIPLINES[p.discipline]} – ${p.name}`);
+  db.prepare('UPDATE range_programs SET folder_id = ? WHERE id = ?').run(id, p.id);
+  return id;
+}
+
+router.get('/standplassleder', (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const programs = db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM documents d WHERE d.folder_id = r.folder_id) AS docs
+                               FROM range_programs r ORDER BY r.sort, r.name`).all();
+  const groups = Object.entries(DISCIPLINES).map(([k, label]) => ({ key: k, label, programs: programs.filter((p) => p.discipline === k) }))
+    .filter((g) => g.programs.length || g.key !== 'annet');
+  res.render('skytternorge/rangeofficer', { title: 'Standplassleder', groups, DISCIPLINES });
+});
+
+router.post('/standplassleder', requireRole('styre'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const name = str(req.body.name);
+  const discipline = DISCIPLINES[req.body.discipline] ? req.body.discipline : 'bane';
+  if (!name) { req.flash('error', 'Gi programmet et navn.'); return res.redirect('/skytternorge/standplassleder'); }
+  const sort = db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM range_programs').get().n;
+  const r = db.prepare('INSERT INTO range_programs (discipline, name, description, search_terms, sort) VALUES (?, ?, ?, ?, ?)')
+    .run(discipline, name, str(req.body.description), `standplassleder ${name.toLowerCase()}`, sort);
+  logActivity(db, req.user.id, 'standplassleder-program', name);
+  res.redirect(`/skytternorge/standplassleder/${r.lastInsertRowid}`);
+});
+
+router.get('/standplassleder/:id', (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const p = loadProgram(req, res);
+  if (!p) return;
+  const folderId = res.locals.canWrite ? programFolder(db, p) : p.folder_id;
+  const docs = folderId ? db.prepare('SELECT * FROM documents WHERE folder_id = ? ORDER BY title').all(folderId).filter((d) => hasLevel(db, req.user, d, 'read')) : [];
+  // Treff i Skytterboka (nyeste indekserte utgave) for programmets søkeord
+  const book = db.prepare(`SELECT * FROM reference_books b WHERE EXISTS (SELECT 1 FROM reference_pages p WHERE p.book_id = b.id)
+                           ORDER BY b.year DESC, b.id DESC LIMIT 1`).get();
+  const terms = p.search_terms || p.name;
+  const hits = book && terms ? sb.search(db, terms, { bookId: book.id }) : null;
+  res.render('skytternorge/rangeofficer-program', {
+    title: `Standplassleder – ${p.name}`, program: p, docs, folderId, book, hits, terms, DISCIPLINES, issuuPage: sb.issuuPage,
+  });
+});
+
+router.get('/standplassleder/:id/skriv-ut', (req, res) => {
+  const p = loadProgram(req, res);
+  if (!p) return;
+  res.render('skytternorge/rangeofficer-print', { title: `Standplassleder – ${p.name}`, program: p, DISCIPLINES, print: true });
+});
+
+router.post('/standplassleder/:id', requireRole('styre'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const p = loadProgram(req, res);
+  if (!p) return;
+  if (req.body.delete === '1') {
+    db.prepare('DELETE FROM range_programs WHERE id = ?').run(p.id);
+    logActivity(db, req.user.id, 'standplassleder-slettet', p.name);
+    req.flash('ok', `«${p.name}» er fjernet. Dokumentmappen er beholdt.`);
+    return res.redirect('/skytternorge/standplassleder');
+  }
+  const instruction = req.body.instruction != null ? String(req.body.instruction).replace(/\r\n/g, '\n').trim() || null : p.instruction;
+  const changed = instruction !== p.instruction;
+  const reviewed = req.body.reviewed === '1';
+  db.prepare(`UPDATE range_programs SET discipline = ?, name = ?, description = ?, instruction = ?, source = ?, search_terms = ?,
+              updated_at = CASE WHEN ? THEN datetime('now') ELSE updated_at END, updated_by = CASE WHEN ? THEN ? ELSE updated_by END,
+              reviewed_at = CASE WHEN ? THEN datetime('now') WHEN ? THEN NULL ELSE reviewed_at END,
+              reviewed_by = CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE reviewed_by END
+              WHERE id = ?`)
+    .run(DISCIPLINES[req.body.discipline] ? req.body.discipline : p.discipline, str(req.body.name) || p.name, str(req.body.description),
+      instruction, str(req.body.source), str(req.body.search_terms), changed ? 1 : 0, changed ? 1 : 0, req.user.id,
+      // Endret tekst uten ny kontroll nullstiller «kontrollert»
+      reviewed ? 1 : 0, changed ? 1 : 0, reviewed ? 1 : 0, req.user.id, changed ? 1 : 0, p.id);
+  logActivity(db, req.user.id, 'standplassleder-endret', `${p.name}${changed ? ' (instruks endret)' : ''}${reviewed ? ' (kontrollert)' : ''}`);
+  req.flash('ok', reviewed ? 'Lagret og markert som kontrollert mot gjeldende regelverk.' : 'Lagret.');
+  res.redirect(`/skytternorge/standplassleder/${p.id}`);
 });
 
 // ---- Kurskalender ----------------------------------------------------------

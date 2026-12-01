@@ -8,6 +8,16 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.2.0] – 2026-12-01
+
+### Lagt til
+- **SkytterNorge → Standplassleder**: standplasslederinstrukser per skyteprogram, gruppert i Bane, Felt og Annet
+  - Ferdig programliste (grunnlag, omgang, finale, stang, felthurtig, innskyting, feltskyting, forflytning i felt, innendørs, trening) som kan endres og utvides
+  - Instrukstekst, kilde og markering «kontrollert mot gjeldende regelverk» med dato og navn. Endres teksten uten ny kontroll, fjernes markeringen
+  - Utskrift i stor skrift for bruk på standplass
+  - Egen dokumentmappe per program, og relevante treff fra Skytterboka-søket
+  - Instrukstekstene er ikke forhåndsutfylt: de legges inn av laget fra DFS sine gjeldende kilder
+
 ## [1.1.0] – 2026-12-01
 
 ### Lagt til

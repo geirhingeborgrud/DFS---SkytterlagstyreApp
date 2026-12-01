@@ -1,0 +1,83 @@
+<%- include('../partials/header') %>
+<div class="crumbs"><a href="/skytternorge/standplassleder">Standplassleder</a> / <%= DISCIPLINES[program.discipline] %></div>
+<div class="page-head">
+  <div>
+    <h1><%= program.name %></h1>
+    <div class="muted small"><%= DISCIPLINES[program.discipline] %><%= program.description ? ' · ' + program.description : '' %></div>
+  </div>
+  <div class="actions">
+    <% if (program.instruction) { %><a class="btn" href="/skytternorge/standplassleder/<%= program.id %>/skriv-ut" target="_blank" rel="noopener">Utskrift for standplass</a><% } %>
+  </div>
+</div>
+<div class="grid grid-dash">
+  <div>
+    <div class="card">
+      <div class="page-head"><h2>Instruks</h2>
+        <div class="actions small">
+          <% if (program.reviewed_at) { %><span class="badge ok">Kontrollert <%= fmtDate(program.reviewed_at) %><%= program.reviewed_by_name ? ' av ' + program.reviewed_by_name : '' %></span>
+          <% } else if (program.instruction) { %><span class="badge warn">Ikke kontrollert</span><% } %>
+        </div></div>
+      <% if (program.instruction) { %>
+        <div class="instruction"><%= program.instruction %></div>
+        <p class="small muted">Kilde: <%= program.source || 'ikke oppgitt' %><%= program.updated_at ? ' · Sist endret ' + fmtDate(program.updated_at) + (program.updated_by_name ? ' av ' + program.updated_by_name : '') : '' %></p>
+      <% } else { %>
+        <p class="empty">Instruksen er ikke lagt inn ennå.</p>
+        <p class="small">Hent gjeldende tekst fra Skytterboka (se treff til høyre) eller DFS sine standplasslederinstrukser, og lim den inn<% if (!canWrite) { %> – gjøres av styret<% } %>. Du kan også laste opp instruksen som dokument.</p>
+      <% } %>
+    </div>
+
+    <% if (canWrite) { %>
+    <form class="card" method="post" action="/skytternorge/standplassleder/<%= program.id %>">
+      <%- include('../partials/csrf') %>
+      <h2>Rediger</h2>
+      <div class="row">
+        <div><label>Navn</label><input name="name" type="text" value="<%= program.name %>" required></div>
+        <div><label>Gren</label><select name="discipline"><% Object.entries(DISCIPLINES).forEach(([k, v]) => { %><option value="<%= k %>" <%= program.discipline === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+      </div>
+      <label>Kort beskrivelse</label><input name="description" type="text" value="<%= program.description || '' %>">
+      <label>Instrukstekst (kommandoer og fremgangsmåte, nøyaktig som i DFS sin instruks)</label>
+      <textarea name="instruction" class="tall" placeholder="Lim inn standplasslederinstruksen for <%= program.name %> fra gjeldende Skytterbok / DFS."><%= program.instruction || '' %></textarea>
+      <div class="row">
+        <div><label>Kilde</label><input name="source" type="text" value="<%= program.source || '' %>" placeholder="f.eks. Skytterboka 2027, side 45"></div>
+        <div><label>Søkeord i Skytterboka</label><input name="search_terms" type="text" value="<%= program.search_terms || '' %>" placeholder="standplassleder felthurtig"></div>
+      </div>
+      <label class="inline"><input type="checkbox" name="reviewed" value="1"> Jeg har kontrollert teksten mot gjeldende regelverk</label>
+      <p class="small muted">Endres teksten uten at denne er krysset av, fjernes markeringen «Kontrollert».</p>
+      <div class="form-actions"><button>Lagre</button></div>
+    </form>
+    <% } %>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>I Skytterboka</h2>
+      <% if (!book) { %>
+        <p class="small muted">Last opp Skytterboka som PDF under <a href="/skytternorge/skytterboka">Skytterboka</a>, så vises relevante sider her.</p>
+      <% } else if (!hits || !hits.results.length) { %>
+        <p class="small muted">Ingen treff på «<%= terms %>» i <%= book.title %>. <a href="/skytternorge/skytterboka?bok=<%= book.id %>">Søk selv</a></p>
+      <% } else { %>
+        <p class="small"><%= book.title %> – «<%= terms %>»<% if (hits.partial) { %> <span class="badge warn">delvise treff</span><% } %></p>
+        <ul class="list">
+        <% hits.results.slice(0, 6).forEach(r => { %>
+          <li><span><a href="/skytternorge/skytterboka/<%= book.id %>/side/<%= r.page %>?q=<%= encodeURIComponent(terms) %>">Side <%= r.page %></a>
+            <% if (r.snippets[0]) { %><div class="small muted"><%- include("snippet", { s: r.snippets[0] }) %></div><% } %></span>
+            <% if (issuuPage(book.issuu_url, r.page)) { %><a class="small" href="<%= issuuPage(book.issuu_url, r.page) %>" target="_blank" rel="noopener">Issuu</a><% } %></li>
+        <% }) %>
+        </ul>
+        <p class="small"><a href="/skytternorge/skytterboka?bok=<%= book.id %>&q=<%= encodeURIComponent(terms) %>">Alle treff</a></p>
+      <% } %>
+    </div>
+    <div class="card">
+      <h2>Dokumenter</h2>
+      <% if (!docs.length) { %><p class="empty">Ingen dokumenter.</p><% } %>
+      <ul class="list"><% docs.forEach(d => { %><li><a href="/dokumenter/<%= d.id %>"><%= d.title %></a><span class="small"><%= fmtDate(d.updated_at) %></span></li><% }) %></ul>
+      <% if (canWrite && folderId) { %><a class="btn small secondary" href="/dokumenter/ny?mappe=<%= folderId %>&retur=/skytternorge/standplassleder/<%= program.id %>">Last opp instruks / skjema</a><% } %>
+    </div>
+    <% if (currentUser.role === 'admin') { %>
+    <form class="card" method="post" action="/skytternorge/standplassleder/<%= program.id %>" data-confirm="Fjerne programmet «<%= program.name %>»?">
+      <%- include('../partials/csrf') %><input type="hidden" name="delete" value="1"><button class="danger small">Fjern program</button>
+    </form>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/footer') %>
