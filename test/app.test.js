@@ -770,6 +770,73 @@ test('regnskapsår: velges under Administrasjon og styrer årsdokumenter og stat
   app.db.prepare('DELETE FROM trainings WHERE id = ?').run(t1);
 });
 
+/** Leser en zip-fil (sentral katalog) og returnerer { navn: Buffer }. */
+function unzip(buf) {
+  const zlib = require('node:zlib');
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(eocd >= 0, 'mangler slutten av zip-filen');
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out = {};
+  for (let i = 0; i < count; i++) {
+    assert.equal(buf.readUInt32LE(p), 0x02014b50);
+    const method = buf.readUInt16LE(p + 10);
+    const crc = buf.readUInt32LE(p + 16);
+    const csize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extra = buf.readUInt16LE(p + 30);
+    const comment = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const body = buf.subarray(dataStart, dataStart + csize);
+    const data = method === 8 ? zlib.inflateRawSync(body) : Buffer.from(body);
+    assert.equal(zlib.crc32(data), crc, `feil sjekksum for ${name}`);
+    out[name] = data;
+    p += 46 + nameLen + extra + comment;
+  }
+  return out;
+}
+
+test('sikkerhetskopi: Skytterlagadmin laster ned database og vedlegg som zip', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  await A.get('/admin');
+  assert.match((await A.get('/admin')).text, /Ingen sikkerhetskopi tatt ennå/);
+  const full = await A.post('/admin/sikkerhetskopi', { vedlegg: '1' });
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get('content-type'), 'application/zip');
+  assert.match(full.headers.get('content-disposition'), /attachment; filename="styreapp-sikkerhetskopi-\d{4}-\d{2}-\d{2}\.zip"/);
+  const files = unzip(full.buf);
+  assert.match(files['LESMEG.txt'].toString(), /Slik legges kopien tilbake/);
+  const uploads = Object.keys(files).filter((n) => n.startsWith('uploads/'));
+  assert.equal(uploads.length, fs.readdirSync(path.join(app.dir, 'uploads')).length);
+  assert.ok(uploads.length > 0);
+  // Databasen i kopien kan åpnes, har dataene, men ingen innloggingsøkter
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-restore-'));
+  fs.writeFileSync(path.join(dir, 'styreapp.db'), files['styreapp.db']);
+  const copy = new DatabaseSync(path.join(dir, 'styreapp.db'));
+  assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM members').get().n, app.db.prepare('SELECT COUNT(*) AS n FROM members').get().n);
+  assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);
+  assert.ok(app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n > 0, 'appens egne økter skal ikke røres');
+  copy.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+  // Bare databasen
+  await A.get('/admin');
+  const small = await A.post('/admin/sikkerhetskopi', {});
+  const smallFiles = unzip(small.buf);
+  assert.deepEqual(Object.keys(smallFiles).sort(), ['LESMEG.txt', 'styreapp.db']);
+  assert.match((await A.get('/admin')).text, /Sist tatt .* av Ada Admin \(bare database/);
+  // Andre enn Skytterlagadmin får ikke kopi, og CSRF kreves
+  const kari = await loginAs('kari@example.com');
+  await kari.get('/');
+  assert.equal((await kari.post('/admin/sikkerhetskopi', { vedlegg: '1' })).status, 403);
+  const noCsrf = await fetch(app.base + '/admin/sikkerhetskopi', { method: 'POST', headers: { cookie: A.cookie }, body: new URLSearchParams({ vedlegg: '1' }), redirect: 'manual' });
+  assert.equal(noCsrf.status, 403);
+});
+
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
   const fs = require('node:fs');
   const os = require('node:os');

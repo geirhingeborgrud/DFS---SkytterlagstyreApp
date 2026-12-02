@@ -48,10 +48,11 @@ class Client {
     const res = await fetch(this.base + url, { method, headers, body: payload, redirect: 'manual' });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
-    const text = await res.text();
+    const buf = Buffer.from(await res.arrayBuffer());
+    const text = buf.toString('utf8');
     const m = /name="_csrf" value="([^"]+)"/.exec(text);
     if (m) this.csrf = m[1];
-    return { status: res.status, location: res.headers.get('location'), text, headers: res.headers };
+    return { status: res.status, location: res.headers.get('location'), text, buf, headers: res.headers };
   }
   get(url) { return this.req('GET', url); }
   post(url, body, opts) { return this.req('POST', url, body, opts); }

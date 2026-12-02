@@ -8,6 +8,14 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.9.0] – 2026-12-02
+
+### Lagt til
+- **Sikkerhetskopi** under Administrasjon. Skytterlagadmin kan laste ned en zip-fil med databasen og alle vedlegg, eller bare databasen.
+  - Kopien er et konsistent øyeblikksbilde, og innloggingsøkter er fjernet.
+  - Den har med en LESMEG-fil som forklarer hvordan den legges tilbake.
+  - Siden viser når siste kopi ble tatt, og av hvem.
+
 ## [1.8.0] – 2026-12-02
 
 ### Lagt til

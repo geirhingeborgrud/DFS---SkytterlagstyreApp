@@ -17,6 +17,16 @@
       <p class="small muted">Vises på innloggingssiden, i menyen og på forsiden. PNG med gjennomsiktig bakgrunn ser best ut.</p>
       <div class="form-actions"><button>Last opp logo</button><% if (hasLogo) { %><button class="secondary" name="remove" value="1" formnovalidate>Fjern logo</button><% } %></div>
     </form>
+    <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
+      <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og eventuelt alle opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>
+      <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier.</p>
+      <% if (lastBackup) { %><p class="small">Sist tatt <%= fmtDateTime(lastBackup.at) %> av <%= lastBackup.by %> (<%= lastBackup.withUploads ? 'med vedlegg' : 'bare database' %>, <%= fileSize(lastBackup.bytes) %>).</p>
+      <% } else { %><p class="small"><span class="badge warn">Ingen sikkerhetskopi tatt ennå</span></p><% } %>
+      <div class="actions">
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="vedlegg" value="1"><button>Last ned alt (database og vedlegg)</button></form>
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><button class="secondary">Bare databasen</button></form>
+      </div>
+    </div>
     <div class="card"><h2>Versjon</h2>
       <p>Styreappen <strong>v<%= appVersion.version %></strong><% if (appVersion.commit) { %> · commit <code><%= appVersion.commit %></code><% } %><br>
       <span class="small muted">Startet <%= fmtDateTime(appVersion.startedAt) %>. Endringer i hver versjon står i <code>CHANGELOG.md</code>.</span></p>

@@ -8,6 +8,8 @@ const multer = require('multer');
 const { setSetting, getSetting, logActivity } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
 const { str, int } = require('../helpers');
+const { sendBackup } = require('../backup');
+const appVersion = require('../version');
 
 const router = express.Router();
 router.use(requireLogin, requireRole('admin'));
@@ -20,7 +22,8 @@ router.get('/', (req, res) => {
                               ORDER BY COALESCE(p.sort, f.sort), f.parent_id IS NOT NULL, f.sort, f.name`).all();
   const log = db.prepare(`SELECT a.*, u.name AS user_name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                           ORDER BY a.id DESC LIMIT 100`).all();
-  res.render('admin', { title: 'Administrasjon', folders, log, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
+  const lastBackup = getSetting(db, 'last_backup');
+  res.render('admin', { title: 'Administrasjon', folders, log, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 router.post('/innstillinger', (req, res) => {
@@ -31,6 +34,21 @@ router.post('/innstillinger', (req, res) => {
   logActivity(db, req.user.id, 'innstillinger', club);
   req.flash('ok', 'Innstillingene er lagret.');
   res.redirect('/admin');
+});
+
+// Sikkerhetskopi: database (og vedlegg) som zip. POST + CSRF, slik at nedlasting ikke kan utløses av en lenke.
+router.post('/sikkerhetskopi', async (req, res, next) => {
+  const { db, uploadDir } = req.app.locals.ctx;
+  const withUploads = req.body.vedlegg === '1';
+  try {
+    const r = await sendBackup(res, { db, uploadDir, clubName: res.locals.clubName, version: appVersion.label, withUploads });
+    setSetting(db, 'last_backup', JSON.stringify({ at: new Date().toISOString(), by: req.user.name, withUploads, bytes: r.bytes }));
+    logActivity(db, req.user.id, 'sikkerhetskopi', withUploads ? 'database og vedlegg' : 'database');
+  } catch (err) {
+    if (res.headersSent) { res.destroy(err); return; }
+    if (err.status === 413) { req.flash('error', err.message); return res.redirect('/admin'); }
+    next(err);
+  }
 });
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];

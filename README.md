@@ -89,7 +89,7 @@ Søket bruker tekst fra en PDF av Skytterboka. Gå til *SkytterNorge → Skytter
 
 ### Drift
 
-- Alt lagres i `data/` (database `styreapp.db` og `uploads/`). **Ta jevnlig sikkerhetskopi av hele mappen.**
+- Alt lagres i `data/` (database `styreapp.db` og `uploads/`). **Ta jevnlig sikkerhetskopi** under *Administrasjon → Sikkerhetskopi*. Der laster du ned en zip med databasen og vedleggene. Filen `LESMEG.txt` i kopien forklarer hvordan den legges tilbake.
 - Kjør bak HTTPS (f.eks. Caddy eller nginx) og sett `SECURE_COOKIES=true` og `BASE_URL`.
 - Passord lagres med scrypt, alle skjema har CSRF-beskyttelse, og innloggingsforsøk begrenses.
 
