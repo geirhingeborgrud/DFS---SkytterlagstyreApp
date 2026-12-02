@@ -425,6 +425,51 @@ const DEFAULT_ANNUAL = [
   [12, null, 'Årsavslutning', 'Premieutdeling og oppsummering av året.', 'Styret'],
 ];
 
+// Sjekklister fra lagets instrukser for tillitsvalgte (2026). Legges inn én gang, og bare
+// for verv som ikke har sjekklister fra før.
+const DEFAULT_CHECKLISTS = {
+  vapenansvarlig: ['Våpenkontroll og internkontroll', [
+    'Gyldig våpenkort ved utlån: låntaker har vist gyldig våpenkort for kaliberet før utlån eller overlevering av lagsvåpen',
+    'Avstemming med register: lagets oversikt over lagsvåpen og våpendeler er avstemt mot Våpenregisteret i Brønnøysund',
+    'Hovedtelling: fysisk telling av rifler, vitale våpendeler og patroner i alle kaliber før regnskapsavslutning 30.09',
+    'Lagring og alarm: våpenrom, FG-godkjente skap og forsikringsgodkjent alarm fungerer, og tilgangslogg føres',
+    'Hovedpuss: grundig puss og kontroll av mekanisk funksjon og sikkerhetsmekanismer på alle lagsvåpen',
+  ]],
+  ammunisjonsansvarlig: ['Ammunisjonskontroll og varetelling', [
+    'Hovedtelling 30.09: fullstendig telling av varelager for patroner i alle kaliber til regnskapsavslutningen',
+    'Regnskapsavstemming: inntekter fra ammunisjonssalg er avstemt mot bilag og kasseoppgjør sammen med kasserer',
+  ]],
+  ungdomsleder: ['Internkontroll i ungdomsarbeidet', [
+    'Politiattest: gyldig barneomsorgsattest er innhentet for ungdomsleder og alle trenere/instruktører med ansvar for mindreårige',
+    'Utstyr, lagsvåpen og ammunisjon: rekruttvåpen, remmer, jakker og hørselvern er kontrollert og tilpasset, og utlån er fulgt opp med våpen- og ammunisjonsansvarlig',
+    'Trenerkompetanse: minst én ansvarlig instruktør på trening har DFS ungdomslederkurs eller tilsvarende',
+    'Tilskudd og Frifond: søknad og rapportering for Frifond og kommunale tilskudd er levert innen fristen',
+    'Kommunikasjon: terminliste, treningstider og stevneinformasjon er delt med skyttere og foresatte i god tid',
+  ]],
+  valgkomite: ['Valgkomiteens arbeid mot årsmøtet i november', [
+    'Mai–juni (oppstart): komiteen har møttes og har oversikt over verv som står på valg',
+    'Juli–august (kartlegging): kontakt med tillitsvalgte som står for tur til å fratre – gjenvalg eller avløsning er avklart',
+    'September–oktober (nominasjon): ledige verv er besatt, og kandidatene har takket ja; kompetanse og kjønnsbalanse er vurdert',
+    'November (innstilling): innstillingen er ferdig, godkjent i appen og sendt til styret med sakspapirene til årsmøtet',
+    'Habilitet: medlemmer som selv er foreslått, eller er nær familie med en kandidat, har ikke deltatt i behandlingen av vervet',
+  ]],
+};
+
+// Milepæler fra instruksene som legges inn i årshjulet (én gang).
+const INSTRUCTION_ANNUAL = [
+  [5, null, 'Valgkomiteen: oppstart', 'Møte i valgkomiteen og oversikt over verv som står på valg.', 'Valgkomité'],
+  [7, null, 'Valgkomiteen: kartlegging', 'Dialog med sittende tillitsvalgte om gjenvalg eller avløsning.', 'Valgkomité'],
+  [9, null, 'Valgkomiteen: nominasjon', 'Søk etter nye kandidater og avklaringer.', 'Valgkomité'],
+  [11, null, 'Valgkomiteens innstilling', 'Ferdig valgliste til styret og årsmøtet i november.', 'Valgkomité'],
+  [4, null, 'Vårklargjøring og innskyting av lagsvåpen', 'Innskyting bane 100 m / 200 m før utendørssesongen.', 'Våpenansvarlig'],
+  [8, null, 'Hovedpuss av våpen og våpendeler', 'Hovedpuss og kontroll av alle lagsvåpen (juli–september).', 'Våpenansvarlig'],
+  [9, 30, 'Hovedtelling av våpen, deler og ammunisjon', 'Fysisk telling av rifler, vitale våpendeler og patroner i alle kaliber til regnskapsavslutningen 30.09.', 'Våpenansvarlig / ammunisjonsansvarlig'],
+  [8, null, 'Innkjøp av ammunisjon til innendørssesongen', 'Sikre tilstrekkelig lager av .22 LR til 15 m (august–desember).', 'Ammunisjonsansvarlig'],
+  [10, 1, 'Frifond-rapportering', 'Frist for rapportering av Frifond-midler.', 'Ungdomsleder'],
+  [10, null, 'Ungdom: nytt skytterår og Skyteskole 1', 'Ungdomsutvalgets årsberetning ferdigstilles. Oppstart innendørs 15 m og høstens Skyteskole 1.', 'Ungdomsleder'],
+  [11, null, 'Ungdomsutvalget konstitueres', 'Fordele treneroppgaver og hente inn politiattester for nye instruktører.', 'Ungdomsleder'],
+];
+
 // Standardmal for utlånserklæring. Laget bør erstatte denne med gjeldende mal fra
 // MittDFS (Administrasjon → Innstillinger → Utlånsmal), slik at ordlyden er oppdatert.
 const DEFAULT_LOAN_TEMPLATE = `ERKLÆRING OM UTLÅN AV VÅPEN
@@ -467,7 +512,6 @@ const DEFAULT_RANGE_PROGRAMS = [
   ['bane', 'Innskyting og prøveskudd', 'Innskyting / prøveserier før konkurranse og trening.', 'standplassleder prøveskudd'],
   ['felt', 'Feltskyting – standplass', 'Kommandoer og prosedyre ved hvert hold i feltløypa.', 'standplassleder feltskyting'],
   ['felt', 'Feltskyting – skifte og forflytning mellom hold', 'Våpenhåndtering ved forflytning mellom standplasser.', 'standplassleder forflytning'],
-  ['annet', 'Innendørs / miniatyr 15 m', 'Skyting på innendørsbane.', 'standplassleder miniatyr'],
   ['annet', 'Trening og rekrutt', 'Trening, rekrutt- og ungdomsskyting.', 'standplassleder trening'],
 ];
 
@@ -484,6 +528,12 @@ function openDb(file) {
 
 /** Oppgraderinger av eksisterende databaser. */
 function migrate(db) {
+  // v1.7.0: standplasslederinstruksen for bane gjelder også innendørs 15 m / 50 m – fjern det
+  // tomme innendørsprogrammet (beholdes hvis laget har lagt inn tekst eller dokumenter)
+  const indoor = db.prepare("SELECT id, folder_id FROM range_programs WHERE discipline = 'annet' AND name = 'Innendørs / miniatyr 15 m' AND (instruction IS NULL OR TRIM(instruction) = '')").get();
+  if (indoor && !(indoor.folder_id && db.prepare('SELECT 1 FROM documents WHERE folder_id = ?').get(indoor.folder_id))) {
+    db.prepare('DELETE FROM range_programs WHERE id = ?').run(indoor.id);
+  }
   // v1.6.0: «Årsrapport» heter nå «Årsberetning»
   db.exec("UPDATE folders SET name = 'Årsberetning' WHERE key = 'arsrapport' AND name = 'Årsrapport'");
   // v1.5.0: nytt tilgangsnivå «valg» (valgkomité) – SQLite kan ikke endre CHECK, så users-tabellen bygges om
@@ -535,6 +585,21 @@ function seed(db) {
   if (!hasAnnual) {
     const ins = db.prepare('INSERT INTO annual_items (month, day, title, description, responsible) VALUES (?, ?, ?, ?, ?)');
     for (const row of DEFAULT_ANNUAL) ins.run(...row);
+  }
+  if (!getSetting(db, 'seed_instrukser_v1')) {
+    tx(db, () => {
+      for (const [role, [title, items]] of Object.entries(DEFAULT_CHECKLISTS)) {
+        if (db.prepare('SELECT 1 FROM checklists WHERE role = ?').get(role)) continue;
+        const id = db.prepare('INSERT INTO checklists (role, title) VALUES (?, ?)').run(role, title).lastInsertRowid;
+        items.forEach((t, i) => db.prepare('INSERT INTO checklist_items (checklist_id, text, sort) VALUES (?, ?, ?)').run(id, t, i));
+      }
+      for (const row of INSTRUCTION_ANNUAL) {
+        if (!db.prepare('SELECT 1 FROM annual_items WHERE title = ?').get(row[2])) {
+          db.prepare('INSERT INTO annual_items (month, day, title, description, responsible) VALUES (?, ?, ?, ?, ?)').run(...row);
+        }
+      }
+      setSetting(db, 'seed_instrukser_v1', '1');
+    });
   }
 }
 

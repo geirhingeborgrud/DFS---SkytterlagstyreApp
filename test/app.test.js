@@ -634,7 +634,7 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   assert.equal(redirect.location, url);
   const page = await siri.get(url);
   assert.equal(page.status, 200);
-  assert.match(page.text, /Valgkomiteens innstilling til årsmøtet 2027/);
+  assert.match(page.text, /Valgkomiteens innstilling til årsmøtet i november 2026/);
   assert.match(page.text, /href="\/arsdokumenter\/beretning\/valgkomite"/); // i menyen
 
   // Utkast er bare synlig for valgkomiteen
@@ -679,14 +679,17 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   // Ungdomsleder og revisor (her via verv)
   app.db.prepare("INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, 'ungdomsleder'), (?, 'revisor')").run(ids.kari, ids.kari);
   const uurl = '/arsdokumenter/2026/beretning/ungdom';
-  assert.match((await kari.get(uurl)).text, /Ungdomsleders beretning for 2026/);
+  assert.match((await kari.get(uurl)).text, /Ungdomsutvalgets årsberetning for skytteråret 01\.10\.2025–30\.09\.2026/);
   await kari.post(uurl, { action: 'godkjenn', text: 'Ungdomsgruppen har hatt en god sesong.', confirm: '1' });
   await siri.get(uurl);
   assert.equal((await siri.post(uurl, { action: 'lagre', text: 'x' })).status, 403);
   const rurl = '/arsdokumenter/2026/beretning/revisjon';
   const tpl = (await kari.get(rurl)).text;
-  assert.match(tpl, /Revisjonsberetning for Østre Bærum Skytterlag – regnskapsåret 2026/);
-  assert.match(tpl, /anbefaler at årsmøtet godkjenner regnskapet for 2026/);
+  assert.match(tpl, /REVISJONSBERETNING FOR ØSTRE BÆRUM SKYTTERLAG/);
+  assert.match(tpl, /for perioden 01\.10\.2025 til 30\.09\.2026/);
+  assert.match(tpl, /anbefaler at årsmøtet godkjenner årsregnskapet for Østre Bærum Skytterlag/);
+  assert.match(tpl, /Ammunisjonsbeholdning per 30\.09\.2026/);
+  assert.doesNotMatch(tpl, /Raumnes/);
   await kari.post(rurl, { action: 'godkjenn', text: 'Regnskapet er revidert uten merknader.', confirm: '1', place: 'Bærum' });
   pub = (await A.get('/arsdokumenter/2026/beretning')).text;
   assert.match(pub, /Ungdomsgruppen har hatt en god sesong/);
@@ -701,6 +704,35 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   assert.match(rtf, /Revisjonsberetning/);
   assert.match(rtf, /Regnskapet er revidert uten merknader/);
   app.db.prepare("DELETE FROM member_roles WHERE member_id = ? AND role IN ('ungdomsleder','revisor')").run(ids.kari);
+});
+
+test('instrukser: sjekklister og årshjul fra lagets instrukser, ammunisjonsansvarlig og standplassleder for bane', async () => {
+  const lists = app.db.prepare('SELECT role, COUNT(i.id) AS n FROM checklists c JOIN checklist_items i ON i.checklist_id = c.id GROUP BY c.role').all();
+  const n = Object.fromEntries(lists.map((l) => [l.role, l.n]));
+  assert.ok(n.ammunisjonsansvarlig === 2 && n.ungdomsleder === 5 && n.valgkomite === 5, JSON.stringify(n));
+  assert.ok(app.db.prepare("SELECT 1 FROM annual_items WHERE title = 'Hovedtelling av våpen, deler og ammunisjon' AND month = 9 AND day = 30").get());
+  assert.ok(app.db.prepare("SELECT 1 FROM annual_items WHERE title = 'Årsmøte'").get(), 'standard årshjul skal fortsatt være lagt inn');
+  const page = await A.get('/stillinger/ammunisjonsansvarlig');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Hovedtelling 30\.09/);
+  // Ammunisjonsansvarlig kan registrere ammunisjon
+  const { boardRoleFromText } = require('../src/verv-import');
+  assert.equal(boardRoleFromText('Ammunisjonsansvarlig'), 'ammunisjonsansvarlig');
+  assert.equal(boardRoleFromText('Våpen- og ammunisjonsansvarlig'), 'vapenansvarlig');
+  const { hasBoardRole } = require('../src/auth');
+  assert.equal(hasBoardRole({ role: 'styre', boardRoles: ['ammunisjonsansvarlig'] }, 'vapenansvarlig', 'ammunisjonsansvarlig', 'kasserer'), true);
+  // Valgkomiteen ser og krysser av i sin egen sjekkliste, men ikke andres
+  const siri = await loginAs('siri@example.com');
+  assert.equal((await siri.get('/stillinger/valgkomite')).status, 200);
+  assert.equal((await siri.get('/stillinger/kasserer')).status, 403);
+  const item = app.db.prepare("SELECT i.id FROM checklist_items i JOIN checklists c ON c.id = i.checklist_id WHERE c.role = 'valgkomite' LIMIT 1").get();
+  await siri.get('/stillinger/valgkomite');
+  await siri.post(`/stillinger/valgkomite/punkt/${item.id}/kryss`, {});
+  assert.ok(app.db.prepare('SELECT done_at FROM checklist_items WHERE id = ?').get(item.id).done_at);
+  // Standplassleder: baneinstruksen gjelder 100/200/300 m og innendørs 15/50 m
+  const spl = await A.get('/skytternorge/standplassleder');
+  assert.match(spl.text, /Gjelder 100 m, 200 m og 300 m ute, og innendørs 15 m og 50 m/);
+  assert.doesNotMatch(spl.text, /Innendørs \/ miniatyr 15 m/);
 });
 
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {

@@ -21,6 +21,7 @@ function loadRole(req, res) {
 
 /** Medlemmet med vervet kan krysse av i egne sjekklister; styret kan redigere alt. */
 function canTick(req, role) {
+  if (role === 'valgkomite' && req.user.role === 'valg') return true;
   return req.user.role === 'admin' || req.user.role === 'styre' || (req.user.boardRoles || []).includes(role);
 }
 

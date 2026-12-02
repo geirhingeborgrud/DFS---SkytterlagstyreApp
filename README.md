@@ -33,7 +33,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 - **Revisor** – leser alt som trengs for revisjon (dokumenter som ikke er private, møter og protokoller, medlemmer, våpen- og ammoregister), men kan ikke endre noe, bortsett fra å skrive og signere revisjonsberetningen.
 - **Valgkomité** – ser styret og utvalg, medlemmer med e-post og telefon, og SkytterNorge, og skriver valgkomiteens innstilling i årsberetningen. Ingen tilgang til møter, dokumenter, registre eller e-post, og kan ikke endre noe. Startsiden er *Styret og utvalg*.
 
-**Verv** gir i tillegg rettigheter: *våpenansvarlig* kan endre våpenregister og utlån, *våpenansvarlig og kasserer* kan registrere ammunisjon, og den som har vervet kan krysse av i vervets sjekklister.
+**Verv** gir i tillegg rettigheter: *våpenansvarlig* kan endre våpenregister og utlån, *våpenansvarlig, ammunisjonsansvarlig og kasserer* kan registrere ammunisjon, og den som har vervet kan krysse av i vervets sjekklister.
 
 **Per dokument** – den som laster opp blir *eier*:
 

@@ -15,7 +15,7 @@ const router = express.Router();
 router.use(requireLogin, (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : requireRole('styre')(req, res, next)));
 const canEditWeapons = requireBoardRole('vapenansvarlig');
 // Ammunisjon: våpenansvarlig og kasserer
-const canEditAmmo = requireBoardRole('vapenansvarlig', 'kasserer');
+const canEditAmmo = requireBoardRole('vapenansvarlig', 'ammunisjonsansvarlig', 'kasserer');
 
 const KINDS = { rifle: 'Rifle', del: 'Våpendel' };
 const PART_TYPES = ['Pipe', 'Sluttstykke', 'Låskasse', 'Mekanisme', 'Magasin', 'Annet'];
@@ -120,7 +120,7 @@ router.get('/ammo', (req, res) => {
     if (t.kind === 'salg') { totals.salg += sum; if (!t.paid) totals.ubetalt += sum; }
   }
   const members = db.prepare('SELECT id, first_name, last_name, shooter_id FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
-  res.render('weapons/ammo', { title: 'Ammunisjon', stock, transactions: tx_, totals, members, year, now: today(), canEdit: hasBoardRole(req.user, 'vapenansvarlig', 'kasserer') });
+  res.render('weapons/ammo', { title: 'Ammunisjon', stock, transactions: tx_, totals, members, year, now: today(), canEdit: hasBoardRole(req.user, 'vapenansvarlig', 'ammunisjonsansvarlig', 'kasserer') });
 });
 
 router.post('/ammo/typer', canEditAmmo, (req, res) => {

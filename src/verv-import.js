@@ -26,6 +26,7 @@ function boardRoleFromText(text, { inBoard = true } = {}) {
   if (/sekret/.test(t)) return 'sekretar';
   if (/kasserer|okonomiansvarlig|okonomileder/.test(t)) return 'kasserer';
   if (/ungdom/.test(t)) return 'ungdomsleder';
+  if (/ammunisjon|ammo/.test(t) && !/vapen/.test(t)) return 'ammunisjonsansvarlig';
   if (/vapen/.test(t)) return 'vapenansvarlig';
   if (/bane(ansvarlig|sjef|leder)/.test(t)) return 'baneansvarlig';
   if (/vara/.test(t)) return 'varamedlem';

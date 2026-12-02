@@ -13,7 +13,7 @@
  * Styret og Skytterlagadmin kan ikke skrive eller godkjenne disse avsnittene (uavhengighet),
  * med mindre de selv har vervet. De ser bare den godkjente teksten.
  */
-const { fullName, BOARD_ROLES, BOARD_CORE, fmtDate } = require('./helpers');
+const { fullName, BOARD_ROLES, fmtDate } = require('./helpers');
 
 const SECTIONS = {
   valgkomite: {
@@ -77,80 +77,103 @@ function holders(db, role) {
                      WHERE r.role = ? AND m.active = 1 ORDER BY m.last_name, m.first_name`).all(role);
 }
 
-/** Mal for et avsnitt, fylt med det appen vet om laget. */
+/** Skytteråret i DFS går fra 1. oktober til 30. september. Årsberetningen for år X dekker 01.10.(X-1)–30.09.X. */
+function dfsYear(year) {
+  return { from: `${year - 1}-10-01`, to: `${year}-09-30`, label: `01.10.${year - 1}–30.09.${year}` };
+}
+
+/** Ungdomsklasser i DFS: nybegynner ung, rekrutt, eldre rekrutt, junior. */
+const YOUTH_CLASSES = { NU: 'Nybegynner ung (NU)', R: 'Rekrutt (R)', ER: 'Eldre rekrutt (ER)', J: 'Junior (J)' };
+
+function youthClassCounts(db) {
+  const rows = db.prepare("SELECT UPPER(TRIM(class)) AS c, COUNT(*) AS n FROM members WHERE active = 1 AND class IS NOT NULL GROUP BY UPPER(TRIM(class))").all();
+  return Object.entries(YOUTH_CLASSES).map(([k, label]) => ({ label, n: (rows.find((r) => r.c === k) || { n: 0 }).n }));
+}
+
+/** Mal for et avsnitt, fylt med det appen vet om laget. Malene bygger på lagets egne instrukser. */
 function template(db, key, year, clubName, stats) {
-  const next = year + 1;
+  const period = dfsYear(year);
   if (key === 'valgkomite') {
     const lines = [
-      `Valgkomiteens innstilling til årsmøtet ${next}`,
+      `Valgkomiteens innstilling til årsmøtet i november ${year}`,
       '',
-      `Valgkomiteen har bestått av: [navn]`,
+      `Valgkomiteen har bestått av: [leder], [medlem], [medlem]`,
       '',
-      `Valgkomiteen har hatt [antall] møter og vært i kontakt med [beskriv]. Komiteen legger fram følgende innstilling:`,
+      'Valgkomiteen er valgt av årsmøtet og har arbeidet uavhengig av det sittende styret, i tråd med Skytterboka kap. 1.600 § 6-12. Komiteen har hatt [antall] møter, vært i dialog med tillitsvalgte som står for tur til å fratre, og forespurt nye kandidater. Alle foreslåtte kandidater har takket ja til nominasjon.',
       '',
+      '[Kort om vurderingene: kontinuitet og fornyelse, kompetanse og sammensetning]',
+      '',
+      'Innstilling (verv – kandidat – gjenvalg/ny – periode):',
     ];
-    for (const role of [...BOARD_CORE, 'revisor', 'valgkomite']) {
+    const roles = ['styreleder', 'nestleder', 'kasserer', 'sekretar', 'ungdomsleder', 'vapenansvarlig', 'ammunisjonsansvarlig', 'baneansvarlig', 'styremedlem', 'varamedlem'];
+    for (const role of roles) {
       const now = holders(db, role);
-      const label = BOARD_ROLES[role];
-      if (!now.length) { lines.push(`${label}: [kandidat] – valgt for [1/2] år`); continue; }
-      for (const m of now) lines.push(`${label}: ${fullName(m)} – [gjenvalg / ikke på valg / ny: kandidat] – [1/2] år`);
+      if (!now.length) { if (['baneansvarlig', 'ammunisjonsansvarlig'].includes(role)) continue; lines.push(`- ${BOARD_ROLES[role]}: [kandidat] – [ny/gjenvalg] – [1/2] år`); continue; }
+      for (const m of now) lines.push(`- ${BOARD_ROLES[role]}: ${fullName(m)} – [gjenvalg / ikke på valg / ny: kandidat] – [1/2] år`);
     }
-    lines.push('', '[Eventuelle kommentarer til innstillingen]');
+    const rev = holders(db, 'revisor');
+    for (let i = 0; i < Math.max(2, rev.length); i++) lines.push(`- Revisor ${i + 1}: ${rev[i] ? `${fullName(rev[i])} – [gjenvalg / ny: kandidat]` : '[kandidat] – [ny/gjenvalg]'} – 1 år`);
+    lines.push(
+      '',
+      'Valgkomité (forslag fra styret, velges av årsmøtet; 3 år med rotasjon):',
+    );
+    const vk = holders(db, 'valgkomite');
+    for (let i = 0; i < Math.max(3, vk.length); i++) lines.push(`- Medlem ${i + 1}${i === 0 ? ' (leder)' : ''}: ${vk[i] ? fullName(vk[i]) : '[navn]'} – [på valg / ikke på valg]`);
+    lines.push('', 'Medlemmer av valgkomiteen som selv er foreslått, eller er nær familie med en kandidat, har ikke deltatt i behandlingen av det aktuelle vervet.', '', '[Eventuelle kommentarer til innstillingen]');
     return lines.join('\n');
   }
   if (key === 'ungdom') {
-    const young = stats ? stats.ages.under17 + stats.ages['17-20'] : '[antall]';
-    return [
-      `Ungdomsleders beretning for ${year}`,
+    const classes = youthClassCounts(db);
+    const courses = db.prepare('SELECT title, date FROM courses WHERE date BETWEEN ? AND ? ORDER BY date').all(period.from, period.to);
+    const lines = [
+      `Ungdomsutvalgets årsberetning for skytteråret ${period.label}`,
       '',
-      'Ungdomsgruppen',
-      `Laget hadde ${young} medlemmer under 21 år ved utgangen av ${year}. [Kommenter rekruttering og frafall]`,
-      '',
-      'Treninger og aktiviteter',
-      '[Treningstider, antall treninger, instruktører/hjelpere og spesielle aktiviteter]',
-      '',
-      'Stevner og resultater',
-      '[Stevner ungdommene har deltatt på, gode resultater, ferdighetsmerker og premier]',
+      'Ungdomsutvalgets sammensetning og møtevirksomhet',
+      '- Ungdomsleder: ' + (holders(db, 'ungdomsleder').map(fullName).join(', ') || '[navn]'),
+      '- Øvrige medlemmer og trenere: [navn]',
+      '- Utvalget har hatt [antall] møter.',
+      '- Politiattest er innhentet for alle trenere og instruktører med ansvar for mindreårige: [ja/nei]',
       '',
       'Kurs',
-      '[Rekruttkurs, våpenkurs og andre kurs]',
+    ];
+    if (courses.length) for (const c of courses) lines.push(`- ${c.title} (${fmtDate(c.date)})`);
+    else lines.push('- Skyteskole 1: [tidspunkt, antall deltakere]', '- Skyteskole 2: [tidspunkt, antall deltakere]');
+    lines.push('- Instruktørkurs (DFS ungdomslederkurs trinn 1/2): [navn]',
       '',
-      `Planer for ${next}`,
-      '[Mål og planer for neste sesong]',
-    ].join('\n');
+      'Treningsaktivitet, rekruttering og aktive ungdomsskyttere',
+      '[Treningstider og antall treninger innendørs (15 m) og ute (100 m bane og felt)]',
+      'Aktive ungdomsskyttere per klasse (fra medlemsregisteret):');
+    for (const c of classes) lines.push(`- ${c.label}: ${c.n}`);
+    if (stats) lines.push(`- Medlemmer under 21 år totalt: ${stats.ages.under17 + stats.ages['17-20']}`);
+    lines.push('[Rekruttering og frafall]',
+      '',
+      'Stevner og resultater',
+      '[Egne arrangementer, samlagsstevner, landsdelskretsstevner og Landsskytterstevnet (LS): deltakelse og resultater]',
+      '',
+      'Sosiale tiltak, utstyr og tilskudd',
+      '[Sosiale tiltak, status for rekruttvåpen og utstyr, bruk av Frifond og kommunale tilskudd]',
+      '',
+      'Planer for kommende skytterår',
+      '[Mål og planer]');
+    return lines.join('\n');
   }
   if (key === 'revisjon') {
-    const stock = ammoStockAt(db, `${year}-12-31`);
-    const lines = [
-      `Revisjonsberetning for ${clubName} – regnskapsåret ${year}`,
+    return [
+      `REVISJONSBERETNING FOR ${clubName.toUpperCase()}`,
+      `ÅR: ${year}`,
       '',
-      `Til årsmøtet i ${clubName}`,
+      `Vi har som årsmøtevalgte revisorer gjennomgått årsregnskapet for ${clubName} for perioden ${period.label.replace('–', ' til ')}.`,
       '',
-      `Jeg/vi har revidert regnskapet for ${clubName} for regnskapsåret ${year}. Regnskapet består av resultatregnskap og balanse per 31.12.${year} og viser et [overskudd/underskudd] på kr [beløp].`,
+      'Revisjonen er utført i samsvar med Skytterbokas bestemmelser og DFS’ regnskaps- og revisjonsbestemmelser. Vi har kontrollert at regnskapet er ført i samsvar med god skikk, og at det er i overensstemmelse med skytterlagets bøker, bilag og bankoppstillinger. Vi har også påsett at beholdninger av kasse, bank, varelager, ladekomponenter, medaljer og ammunisjon er til stede og stemmer med opptellinger.',
       '',
-      'Styrets ansvar',
-      'Styret er ansvarlig for å føre regnskapet og for at det gir et riktig bilde av lagets økonomi.',
+      'Denne revisjonsberetningen følger Regnskaps- og revisjonsbetingelsene for Det frivillige Skyttervesen (1), og vi har ikke funnet forhold som gir grunnlag for merknader. Vi mener at det framlagte regnskapet gir et rettvisende bilde av skytterlagets økonomiske stilling og drift i perioden.',
       '',
-      'Utført revisjon',
-      'Revisjonen er utført ved gjennomgang av bilag, kontoutskrifter og avstemminger, og ved kontroll av at inntekter og utgifter er i samsvar med vedtak i styret og årsmøtet. [Beskriv stikkprøver og andre kontrollhandlinger]',
+      `Vi anbefaler at årsmøtet godkjenner årsregnskapet for ${clubName} (2).`,
       '',
-      'Kontrollerte poster',
-      `- Bankinnskudd per 31.12.${year} er avstemt mot kontoutskrift: kr [beløp]`,
-      '- Kontantbeholdning: kr [beløp]',
-    ];
-    if (stock.length) {
-      lines.push(`- Ammunisjonsbeholdning per 31.12.${year} ifølge lagets register (kontrollert mot telling: [stemmer / avvik]):`);
-      for (const a of stock) lines.push(`    ${a.name}: ${a.stock} ${a.unit}`);
-    }
-    lines.push(
-      '- [Andre poster]',
-      '',
-      'Konklusjon',
-      `Etter min/vår mening er regnskapet ført på en ordentlig måte og gir et riktig uttrykk for lagets økonomiske stilling per 31.12.${year} og resultatet for regnskapsåret. [Eventuelle merknader]`,
-      '',
-      `Jeg/vi anbefaler at årsmøtet godkjenner regnskapet for ${year}.`,
-    );
-    return lines.join('\n');
+      'Fotnoter:',
+      '(1) Skytterboka kap. 1.600, § 6-12 (Revisorer): Årsmøtet velger to revisorer med ett års funksjonstid. Revisjonsberetning skal følge regnskapene og legges fram for årsmøtet.',
+      '(2) Framlegging av reviderte regnskaper etter kapittel 1.600, § 6-6 bokstav b og Regnskaps- og revisjonsbetingelsene for Det frivillige Skyttervesen: Det ordinære årsmøtet skal behandle og godkjenne det reviderte regnskapet. Revisjonen skal sikre at midler forvaltes i tråd med skytterlagets formål og DFS’ regelverk.',
+    ].join('\n');
   }
   return '';
 }
@@ -181,5 +204,5 @@ function signatureText(s) {
 
 module.exports = {
   SECTIONS, SECTION_KEYS, canEditSection, editableSections, getSection, sectionStatus,
-  template, sectionBlocks, signatureText, ammoStockAt,
+  template, sectionBlocks, signatureText, ammoStockAt, dfsYear,
 };

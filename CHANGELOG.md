@@ -8,6 +8,22 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.7.0] – 2026-12-02
+
+### Lagt til
+- Nytt verv **Ammunisjonsansvarlig**, som kan registrere innkjøp og salg av ammunisjon.
+- Sjekklister fra lagets instrukser for våpenansvarlig, ammunisjonsansvarlig, ungdomsleder og valgkomiteen. De legges inn én gang, og bare for verv som ikke har sjekklister fra før.
+- Milepæler fra instruksene i årshjulet, blant annet hovedtelling 30.09, Frifond-frist 1.10 og valgkomiteens faser.
+- Valgkomiteen kan se og krysse av i sin egen sjekkliste under Stillingsinstrukser.
+- Revisor ser ammunisjonsbeholdningen per 30.09 ifølge registeret, til kontroll mot tellingen.
+
+### Endret
+- Malene i årsberetningen bygger nå på lagets instrukser og revisjonsmal:
+  - Revisjonsberetningen følger lagets mal. Den dekker skytteråret 01.10–30.09.
+  - Valgkomiteens innstilling gjelder årsmøtet i november, med to revisorer og en valgkomité på tre med rotasjon.
+  - Ungdomsutvalgets årsberetning har innholdet fra Skytterboka § 6-6, med ungdomsskyttere per klasse (NU, R, ER, J) og årets kurs.
+- Standplassleder: instruksene for bane gjelder 100 m, 200 m og 300 m, og innendørs 15 m og 50 m. Det tomme programmet «Innendørs / miniatyr 15 m» er fjernet.
+
 ## [1.6.0] – 2026-12-02
 
 ### Endret

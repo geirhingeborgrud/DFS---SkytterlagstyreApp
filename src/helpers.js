@@ -19,6 +19,7 @@ const BOARD_ROLES = {
   kasserer: 'Kasserer',
   ungdomsleder: 'Ungdomsleder',
   vapenansvarlig: 'Våpenansvarlig',
+  ammunisjonsansvarlig: 'Ammunisjonsansvarlig',
   baneansvarlig: 'Baneansvarlig',
   styremedlem: 'Styremedlem',
   varamedlem: 'Varamedlem',

@@ -186,6 +186,12 @@ router.post('/skytebaneguide', requireRole('styre'), (req, res) => {
 // ---- Standplassleder ----------------------------------------------------------
 
 const DISCIPLINES = { bane: 'Bane', felt: 'Felt', annet: 'Annet' };
+/** Hvilke hold/baner instruksene i hver gren gjelder for. */
+const DISCIPLINE_SCOPE = {
+  bane: 'Gjelder 100 m, 200 m og 300 m ute, og innendørs 15 m og 50 m.',
+  felt: 'Gjelder feltskyting (finfelt og grovfelt).',
+  annet: '',
+};
 
 function loadProgram(req, res) {
   const p = req.app.locals.ctx.db.prepare(`SELECT r.*, u.name AS reviewed_by_name, e.name AS updated_by_name FROM range_programs r
@@ -209,7 +215,7 @@ router.get('/standplassleder', (req, res) => {
                                FROM range_programs r ORDER BY r.sort, r.name`).all();
   const groups = Object.entries(DISCIPLINES).map(([k, label]) => ({ key: k, label, programs: programs.filter((p) => p.discipline === k) }))
     .filter((g) => g.programs.length || g.key !== 'annet');
-  res.render('skytternorge/rangeofficer', { title: 'Standplassleder', groups, DISCIPLINES });
+  res.render('skytternorge/rangeofficer', { title: 'Standplassleder', groups, DISCIPLINES, DISCIPLINE_SCOPE });
 });
 
 router.post('/standplassleder', requireRole('styre'), (req, res) => {
@@ -236,14 +242,14 @@ router.get('/standplassleder/:id', (req, res) => {
   const terms = p.search_terms || p.name;
   const hits = book && terms ? sb.search(db, terms, { bookId: book.id }) : null;
   res.render('skytternorge/rangeofficer-program', {
-    title: `Standplassleder – ${p.name}`, program: p, docs, folderId, book, hits, terms, DISCIPLINES, issuuPage: sb.issuuPage,
+    title: `Standplassleder – ${p.name}`, program: p, docs, folderId, book, hits, terms, DISCIPLINES, DISCIPLINE_SCOPE, issuuPage: sb.issuuPage,
   });
 });
 
 router.get('/standplassleder/:id/skriv-ut', (req, res) => {
   const p = loadProgram(req, res);
   if (!p) return;
-  res.render('skytternorge/rangeofficer-print', { title: `Standplassleder – ${p.name}`, program: p, DISCIPLINES, print: true });
+  res.render('skytternorge/rangeofficer-print', { title: `Standplassleder – ${p.name}`, program: p, DISCIPLINES, DISCIPLINE_SCOPE, print: true });
 });
 
 router.post('/standplassleder/:id', requireRole('styre'), (req, res) => {

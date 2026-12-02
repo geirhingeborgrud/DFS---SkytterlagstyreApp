@@ -242,6 +242,8 @@ router.get('/:year/beretning/:section', (req, res) => {
   res.render('yearly-section', {
     title: `${ctx.def.title} ${ctx.year}`, ...ctx, sec, status, draft, signed, years, fromTemplate: req.query.mal === '1',
     signatureText: sections.signatureText(sec),
+    ammoStock: ctx.key === 'revisjon' ? sections.ammoStockAt(db, sections.dfsYear(ctx.year).to) : null,
+    period: sections.dfsYear(ctx.year),
   });
 });
 

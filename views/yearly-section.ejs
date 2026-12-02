@@ -6,6 +6,13 @@
 <p><span class="badge <%= status.key === 'godkjent' ? 'ok' : (status.key === 'tom' ? '' : 'warn') %>"><%= status.label %></span>
   <% if (sec && sec.approved_at) { %><span class="small muted"> · sist godkjent <%= fmtDateTime(sec.approved_at) %></span><% } %></p>
 
+<% if (canEdit && ammoStock && ammoStock.length) { %>
+<div class="card">
+  <h2>Ammunisjonsbeholdning per <%= fmtDate(period.to) %> ifølge registeret</h2>
+  <p class="small muted">Til kontroll mot hovedtellingen per 30.09. Vises bare for revisor, og tas ikke med i beretningen.</p>
+  <ul class="list"><% ammoStock.forEach(a => { %><li><%= a.name %><strong><%= a.stock %> <%= a.unit %></strong></li><% }) %></ul>
+</div>
+<% } %>
 <% if (canEdit) { %>
 <div class="card">
   <h2><%= sec && sec.approved_text != null ? 'Rediger' : 'Skriv' %></h2>
