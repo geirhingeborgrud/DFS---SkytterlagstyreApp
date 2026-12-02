@@ -1,5 +1,5 @@
 <%- include('partials/header') %>
-<div class="page-head"><h1>Styret og tilganger</h1>
+<div class="page-head"><h1><%= currentUser.role === 'valg' ? 'Styret og utvalg' : 'Styret og tilganger' %></h1>
   <% if (currentUser.role === 'admin') { %><a class="btn secondary" href="/styret/importer-verv">Les inn styre og utvalg fra MittDFS</a><% } %></div>
 <% if (inviteLink) { %>
 <div class="flash <%= inviteLink.sent ? 'ok' : 'warn' %>">
@@ -15,7 +15,7 @@
     <thead><tr><th></th><th>Navn</th><th>Verv</th><th>Kontakt</th><th>Innlogging</th></tr></thead>
     <% board.forEach(m => { %>
       <tr><td><span class="dot <%= isOnline(m) ? 'online' : '' %>" title="<%= isOnline(m) ? 'Pålogget nå' : '' %>"></span></td>
-        <td><% if (canWrite) { %><a href="/medlemmer/<%= m.id %>"><%= fullName(m) %></a><% } else { %><%= fullName(m) %><% } %></td>
+        <td><a href="/medlemmer/<%= m.id %>"><%= fullName(m) %></a></td>
         <td><% m.roles.forEach(r => { %><span class="badge navy"><%= BOARD_ROLES[r] %></span> <% }) %></td>
         <td class="small"><% if (m.email) { %><a href="mailto:<%= m.email %>"><%= m.email %></a><br><% } %><% if (m.phone) { %><a href="tel:<%= m.phone %>"><%= m.phone %></a><% } %></td>
         <td class="small"><%= m.user_id ? (isOnline(m) ? 'Pålogget nå' : 'Har tilgang') : 'Ingen bruker' %></td></tr>
@@ -34,7 +34,7 @@
       <% if (!c.members.length) { %><p class="empty small">Ingen medlemmer.</p><% } %>
       <ul class="list">
       <% c.members.forEach(m => { %>
-        <li><span><% if (canWrite) { %><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a><% } else { %><%= m.first_name %> <%= m.last_name %><% } %>
+        <li><span><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a>
           <span class="small muted"><%= m.role %></span></span>
           <% if (currentUser.role === 'admin') { %><form method="post" action="/styret/utvalg/<%= c.id %>"><%- include('partials/csrf') %><input type="hidden" name="remove_member" value="<%= m.id %>"><button class="link small danger" title="Fjern fra utvalget">×</button></form><% } %></li>
       <% }) %>
@@ -94,7 +94,7 @@
     <div><label>Velg medlem</label><select name="member_id"><option value="">(eller fyll inn navn/e-post)</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.email ? '' : ' (mangler e-post)' %></option><% }) %></select></div>
     <div><label>Navn</label><input name="name" type="text" placeholder="hentes fra medlem"></div>
     <div><label>E-post</label><input name="email" type="email" placeholder="hentes fra medlem"></div>
-    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Tillitsvalgt</option><option value="les">Revisor</option><option value="admin">Skytterlagadmin</option></select></div>
+    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Tillitsvalgt</option><option value="les">Revisor</option><option value="valg">Valgkomité</option><option value="admin">Skytterlagadmin</option></select></div>
   </div>
   <div class="form-actions"><button>Opprett og send invitasjon</button></div>
 </form>

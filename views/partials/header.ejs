@@ -15,6 +15,11 @@
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
       <nav class="nav">
+        <% if (currentUser && currentUser.role === 'valg') { %>
+        <div class="group">Laget</div>
+        <%- nav('/styret', 'Styret og utvalg') %>
+        <%- nav('/medlemmer', 'Medlemmer') %>
+        <% } else { %>
         <%- nav('/', 'Oversikt', true) %>
         <%- nav('/kalender', 'Kalender') %>
         <div class="group">Styret</div>
@@ -32,6 +37,7 @@
         <%- nav('/vapen', 'Våpen og ammo') %>
         <%- nav('/treninger', 'Treninger') %>
         <%- nav('/stevner', 'Stevner') %>
+        <% } %>
         <div class="group">SkytterNorge</div>
         <%- nav('/skytternorge/skytterboka', 'Skytterboka') %>
         <%- nav('/skytternorge/skytebaneguide', 'Skytebaneguiden') %>

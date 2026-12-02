@@ -580,6 +580,72 @@ test('nivåer: Skytterlagadmin tildeler Tillitsvalgt/Revisor, og Revisor kan les
   assert.equal(app.db.prepare('SELECT role FROM users WHERE id = ?').get(siriUser.id).role, 'les');
 });
 
+test('nivå Valgkomité: ser styret/utvalg, medlemmer med kontaktinfo og SkytterNorge – ikke noe annet', async () => {
+  const siriUser = app.db.prepare('SELECT * FROM users WHERE email = ?').get('siri@example.com');
+  const kari = await loginAs('kari@example.com');
+  assert.equal((await kari.post(`/styret/brukere/${siriUser.id}`, { role: 'valg', active: '1' })).status, 403);
+  await A.get('/styret');
+  await A.post(`/styret/brukere/${siriUser.id}`, { name: siriUser.name, email: siriUser.email, role: 'valg', active: '1', member_id: siriUser.member_id });
+  assert.equal(app.db.prepare('SELECT role FROM users WHERE id = ?').get(siriUser.id).role, 'valg');
+
+  const siri = await loginAs('siri@example.com');
+  const home = await siri.get('/');
+  assert.equal(home.status, 302);
+  assert.equal(home.headers.get('location'), '/styret');
+  const styret = await siri.get('/styret');
+  assert.equal(styret.status, 200);
+  assert.match(styret.text, /Styret og utvalg/);
+  assert.match(styret.text, /Valgkomité/);
+  assert.doesNotMatch(styret.text, /href="\/dokumenter"/);
+  const ola = app.db.prepare('SELECT * FROM members WHERE id = ?').get(ids.ola);
+  const list = await siri.get('/medlemmer');
+  assert.equal(list.status, 200);
+  if (ola.email) assert.match(list.text, new RegExp(ola.email.replace('.', '\\.')));
+  const show = await siri.get(`/medlemmer/${ids.ola}`);
+  assert.equal(show.status, 200);
+  assert.match(show.text, /E-post:/);
+  assert.match(show.text, /Mobil:/);
+  assert.doesNotMatch(show.text, /Ammunisjonskjøp/);
+  for (const url of ['/skytternorge/skytterboka', '/skytternorge/skytebaneguide', '/skytternorge/standplassleder', '/skytternorge/kurs', '/profil']) {
+    assert.equal((await siri.get(url)).status, 200, url);
+  }
+  for (const url of ['/kalender', '/moter', '/arsmoter', '/dokumenter', '/oppgaver', '/vapen', '/vapen/ammo', '/treninger', '/stevner', '/epost/ny', '/admin', '/styret/brukere', '/arsdokumenter', '/stillinger']) {
+    assert.equal((await siri.get(url)).status, 403, url);
+  }
+  // Dokumenter som er delt direkte med brukeren kan leses, ellers ikke
+  assert.equal((await siri.get(`/dokumenter/${ids.doc}`)).status, 200);
+  app.db.prepare('DELETE FROM document_permissions WHERE document_id = ? AND user_id = ?').run(ids.doc, siriUser.id);
+  assert.notEqual((await siri.get(`/dokumenter/${ids.doc}`)).status, 200);
+  // Kan ikke endre noe
+  assert.equal((await siri.post(`/medlemmer/${ids.ola}`, { ...ola })).status, 403);
+  assert.equal((await siri.post('/skytternorge/kurs', { title: 'Test' })).status, 403);
+});
+
+test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const { openDb } = require('../src/db');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-mig-'));
+  const file = path.join(dir, 'gammel.db');
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE members (id INTEGER PRIMARY KEY, first_name TEXT);
+            CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT,
+              role TEXT NOT NULL DEFAULT 'styre' CHECK (role IN ('admin','styre','les')), phone TEXT,
+              member_id INTEGER REFERENCES members(id) ON DELETE SET NULL, last_seen INTEGER, active INTEGER NOT NULL DEFAULT 1,
+              invite_token TEXT, invite_expires TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+            INSERT INTO users (name, email, role) VALUES ('Gammel Admin', 'gammel@example.com', 'admin');`);
+  old.close();
+  const db = openDb(file);
+  assert.equal(db.prepare('SELECT role FROM users WHERE email = ?').get('gammel@example.com').role, 'admin');
+  db.prepare("INSERT INTO users (name, email, role) VALUES ('Valg', 'valg@example.com', 'valg')").run();
+  assert.throws(() => db.prepare("INSERT INTO users (name, email, role) VALUES ('X', 'x@example.com', 'tull')").run());
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {
   const url = new URL(googleCalendarUrl({ title: 'Styremøte', startsAt: '2026-12-03T18:00', location: 'Klubbhuset', guests: ['a@x.no', 'b@x.no'] }));
   assert.equal(url.searchParams.get('dates'), '20261203T180000/20261203T200000');

@@ -157,7 +157,9 @@ router.get('/:id', (req, res) => {
   const user = db.prepare('SELECT id, role, last_seen FROM users WHERE member_id = ?').get(member.id);
   const committees = db.prepare(`SELECT c.id, c.name, cm.role FROM committee_members cm JOIN committees c ON c.id = cm.committee_id
                                  WHERE cm.member_id = ? ORDER BY c.name`).all(member.id);
-  res.render('members/show', { title: fullName(member), member, roles, purchases, loans, competitions, courses, committees, linkedUser: user });
+  // Valgkomiteen skal ikke se våpen- og ammoregisteret
+  const valg = req.user.role === 'valg';
+  res.render('members/show', { title: fullName(member), member, roles, purchases: valg ? [] : purchases, loans: valg ? [] : loans, competitions, courses, committees, linkedUser: user });
 });
 
 router.post('/:id', (req, res) => {

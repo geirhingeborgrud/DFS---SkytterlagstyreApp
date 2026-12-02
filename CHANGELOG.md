@@ -8,6 +8,12 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.5.0] – 2026-12-02
+
+### Lagt til
+- Nytt tilgangsnivå **Valgkomité**, som tildeles av Skytterlagadmin. Valgkomiteen ser styret og utvalg, medlemsregisteret med e-post og telefon, og SkytterNorge (Skytterboka, Skytebaneguiden, Standplassleder, Kurskalender). Den kan ikke endre noe og har ikke tilgang til møter, dokumenter, kalender, våpen/ammo, treninger, stevner eller e-post. Enkeltdokumenter kan likevel deles direkte med en bruker i valgkomiteen.
+- Eksisterende databaser oppgraderes automatisk ved oppstart.
+
 ## [1.4.0] – 2026-12-02
 
 ### Endret

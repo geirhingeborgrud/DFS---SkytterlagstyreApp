@@ -28,6 +28,7 @@
   </form>
   <% } %>
   <div>
+    <% if (currentUser.role !== 'valg') { %>
     <div class="card"><h2>Utlån</h2>
       <% if (!loans.length) { %><p class="empty">Ingen.</p><% } %>
       <ul class="list"><% loans.forEach(l => { %><li><a href="/vapen/utlan/<%= l.id %>"><%= [l.manufacturer, l.model].filter(Boolean).join(' ') %> <%= l.serial_number || '' %></a><span class="badge <%= l.status === 'aktiv' ? 'warn' : '' %>"><%= l.status %></span></li><% }) %></ul>
@@ -36,13 +37,14 @@
       <% if (!purchases.length) { %><p class="empty">Ingen.</p><% } %>
       <ul class="list"><% purchases.forEach(p => { %><li><span><%= fmtDate(p.date) %> · <%= p.quantity %> <%= p.unit %> <%= p.ammo_name %></span><span class="badge <%= p.paid ? 'ok' : 'warn' %>"><%= p.paid ? 'betalt' : 'ubetalt' %></span></li><% }) %></ul>
     </div>
+    <% } %>
     <div class="card"><h2>Kurs</h2>
       <% if (!courses.length) { %><p class="empty">Ingen.</p><% } %>
       <ul class="list"><% courses.forEach(c => { %><li><a href="/skytternorge/kurs/<%= c.id %>"><%= c.title %></a><span class="small"><%= fmtDate(c.date) %> <span class="badge <%= c.status === 'bestatt' ? 'ok' : '' %>"><%= { pameldt: 'Påmeldt', bestatt: 'Bestått', ikke_bestatt: 'Ikke bestått', trukket: 'Trukket' }[c.status] %></span></span></li><% }) %></ul>
     </div>
     <div class="card"><h2>Stevner</h2>
       <% if (!competitions.length) { %><p class="empty">Ingen.</p><% } %>
-      <ul class="list"><% competitions.forEach(c => { %><li><a href="/stevner/<%= c.id %>"><%= c.name %></a><span class="small"><%= fmtDate(c.date) %><%= c.result ? ' · ' + c.result : '' %></span></li><% }) %></ul>
+      <ul class="list"><% competitions.forEach(c => { %><li><% if (currentUser.role === 'valg') { %><span><%= c.name %></span><% } else { %><a href="/stevner/<%= c.id %>"><%= c.name %></a><% } %><span class="small"><%= fmtDate(c.date) %><%= c.result ? ' · ' + c.result : '' %></span></li><% }) %></ul>
     </div>
   </div>
 </div>

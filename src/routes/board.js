@@ -10,7 +10,7 @@ const { issueInvite, baseUrl } = require('./auth');
 const router = express.Router();
 router.use(requireLogin);
 
-const ROLES = ['admin', 'styre', 'les'];
+const ROLES = ['admin', 'styre', 'les', 'valg'];
 
 /** Styremedlemmer (medlemmer med styreverv), med verv og ev. tilknyttet bruker. */
 function boardMembers(db) {

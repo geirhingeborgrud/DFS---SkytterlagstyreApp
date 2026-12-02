@@ -118,6 +118,15 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     next();
   });
 
+  // Valgkomiteen ser bare styret/utvalg, medlemmer og SkytterNorge (pluss egen profil)
+  const VALG_ALLOWED = /^\/(styret\/?$|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
+  app.use((req, res, next) => {
+    if (!req.user || req.user.role !== 'valg') return next();
+    if (req.path === '/') return res.redirect('/styret');
+    if (VALG_ALLOWED.test(req.path)) return next();
+    return res.status(403).render('error', { title: 'Ingen tilgang', message: 'Valgkomiteen har tilgang til styret og utvalg, medlemmer og SkytterNorge.' });
+  });
+
   // CSRF for vanlige skjema (multipart-ruter sjekker selv etter opplasting)
   app.use((req, res, next) => {
     if (req.is('multipart/form-data')) return next();

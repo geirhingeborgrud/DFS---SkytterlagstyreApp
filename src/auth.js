@@ -53,8 +53,8 @@ function requireLogin(req, res, next) {
   return res.redirect('/logg-inn');
 }
 
-/** Globale roller: admin > styre > les */
-const ROLE_RANK = { les: 1, styre: 2, admin: 3 };
+/** Globale roller: admin > styre > les. Valgkomité står utenfor rekken og får bare egne sider. */
+const ROLE_RANK = { valg: 0, les: 1, styre: 2, admin: 3 };
 
 function requireRole(role) {
   return (req, res, next) => {
@@ -68,7 +68,7 @@ function requireRole(role) {
 function hasBoardRole(user, ...roles) {
   if (!user) return false;
   if (user.role === 'admin') return true;
-  if (user.role === 'les') return false;
+  if (user.role === 'les' || user.role === 'valg') return false;
   return (user.boardRoles || []).some((r) => roles.includes(r));
 }
 function requireBoardRole(...roles) {

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS users (
   name           TEXT NOT NULL,
   email          TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash  TEXT,
-  role           TEXT NOT NULL DEFAULT 'styre' CHECK (role IN ('admin','styre','les')),
+  role           TEXT NOT NULL DEFAULT 'styre' CHECK (role IN ('admin','styre','les','valg')),
   phone          TEXT,
   member_id      INTEGER REFERENCES members(id) ON DELETE SET NULL,
   last_seen      INTEGER,
@@ -463,8 +463,31 @@ function openDb(file) {
   db.exec('PRAGMA foreign_keys = ON;');
   if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  migrate(db);
   seed(db);
   return db;
+}
+
+/** Oppgraderinger av eksisterende databaser. */
+function migrate(db) {
+  // v1.5.0: nytt tilgangsnivå «valg» (valgkomité) – SQLite kan ikke endre CHECK, så users-tabellen bygges om
+  const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get().sql;
+  if (!usersSql.includes("'valg'")) {
+    const createSql = SCHEMA.match(/CREATE TABLE IF NOT EXISTS users \([\s\S]*?\n\);/)[0]
+      .replace('CREATE TABLE IF NOT EXISTS users', 'CREATE TABLE users_new');
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      tx(db, () => {
+        db.exec(createSql);
+        const cols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name).join(', ');
+        db.exec(`INSERT INTO users_new (${cols}) SELECT ${cols} FROM users`);
+        db.exec('DROP TABLE users');
+        db.exec('ALTER TABLE users_new RENAME TO users');
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
 }
 
 function seed(db) {
