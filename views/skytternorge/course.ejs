@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<div class="crumbs"><a href="/skytternorge/kurs">Kurskalender</a></div>
+<div class="page-head"><h1><%= course.title %></h1>
+  <div class="actions"><span class="badge"><%= fmtDate(course.date) %><%= course.end_date ? '–' + fmtDate(course.end_date) : '' %><%= course.start_time ? ' kl. ' + course.start_time : '' %></span>
+    <% if (course.course_type) { %><span class="badge navy"><%= course.course_type %></span><% } %>
+    <% if (course.url) { %><a class="btn secondary" href="<%= course.url %>" target="_blank" rel="noopener">Kursets side</a><% } %></div></div>
+<div class="grid grid-2">
+  <div class="card" id="deltakere">
+    <h2>Deltakere fra laget (<%= participants.length %>)</h2>
+    <% if (!participants.length) { %><p class="empty">Ingen påmeldt.</p><% } %>
+    <div class="table-wrap"><table>
+    <% participants.forEach(p => { %>
+      <tr><td><a href="/medlemmer/<%= p.member_id %>"><%= p.first_name %> <%= p.last_name %></a><div class="small muted"><%= p.shooter_id || '' %></div></td>
+        <td><% if (canWrite) { %>
+          <form method="post" action="/skytternorge/kurs/<%= course.id %>/deltakere/<%= p.member_id %>" class="actions"><%- include('../partials/csrf') %>
+            <select name="status" data-autosubmit><% Object.entries(PART_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= p.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+            <noscript><button class="small">OK</button></noscript>
+            <button class="link small danger" name="remove" value="1">Fjern</button>
+          </form>
+        <% } else { %><span class="badge <%= p.status === 'bestatt' ? 'ok' : '' %>"><%= PART_STATUS[p.status] %></span><% } %></td></tr>
+    <% }) %>
+    </table></div>
+    <% if (canWrite && members.length) { %>
+    <form method="post" action="/skytternorge/kurs/<%= course.id %>/deltakere"><%- include('../partials/csrf') %>
+      <details><summary class="small">Meld på skyttere fra laget</summary>
+        <div class="check-list"><% members.forEach(m => { %><label><input type="checkbox" name="member_ids" value="<%= m.id %>"> <%= m.last_name %>, <%= m.first_name %></label><% }) %></div>
+        <div class="form-actions"><button class="small">Legg til</button></div></details>
+    </form>
+    <% } %>
+  </div>
+  <% if (canWrite) { %>
+  <div>
+    <form class="card" method="post" action="/skytternorge/kurs/<%= course.id %>"><%- include('../partials/csrf') %><h2>Detaljer</h2>
+      <%- include('course-fields', { c: course }) %><div class="form-actions"><button>Lagre</button></div></form>
+    <form class="card" method="post" action="/skytternorge/kurs/<%= course.id %>" data-confirm="Slette kurset?"><%- include('../partials/csrf') %><input type="hidden" name="delete" value="1"><button class="danger small">Slett kurs</button></form>
+  </div>
+  <% } else { %>
+  <div class="card"><p><%= course.location || '' %><br><%= course.organizer || '' %></p><p class="pre"><%= course.notes || '' %></p></div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

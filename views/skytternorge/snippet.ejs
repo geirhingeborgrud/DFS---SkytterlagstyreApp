@@ -1,0 +1,1 @@
+<p class="snippet"><%= s.before ? '… ' : '' %><% s.segs.forEach(g => { %><% if (g.hit) { %><mark><%= g.text %></mark><% } else { %><%= g.text %><% } %><% }) %><%= s.after ? ' …' : '' %></p>

@@ -1,0 +1,11 @@
+<%- include('../partials/head') %>
+<body>
+<div class="print-page">
+  <p class="no-print"><a href="/skytternorge/standplassleder/<%= program.id %>">← Tilbake</a> · <a href="#" data-print>Skriv ut / lagre som PDF</a></p>
+  <div class="print-instruction-head">
+    <h1>Standplassleder – <%= program.name %></h1>
+    <div><%= clubName %> · <%= DISCIPLINES[program.discipline] %><%= program.source ? ' · Kilde: ' + program.source : '' %><%= program.reviewed_at ? ' · Kontrollert ' + fmtDate(program.reviewed_at) : '' %></div>
+  </div>
+  <div class="print-instruction"><%= program.instruction || '' %></div>
+</div>
+</body></html>

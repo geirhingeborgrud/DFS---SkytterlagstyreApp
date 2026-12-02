@@ -32,6 +32,11 @@
         <% if (canWrite) { %><%- nav('/vapen', 'Våpen og ammo') %><% } %>
         <%- nav('/treninger', 'Treninger') %>
         <%- nav('/stevner', 'Stevner') %>
+        <div class="group">SkytterNorge</div>
+        <%- nav('/skytternorge/skytterboka', 'Skytterboka') %>
+        <%- nav('/skytternorge/skytebaneguide', 'Skytebaneguiden') %>
+        <%- nav('/skytternorge/standplassleder', 'Standplassleder') %>
+        <%- nav('/skytternorge/kurs', 'Kurskalender') %>
         <% if (currentUser && currentUser.role === 'admin') { %><div class="group">System</div><%- nav('/admin', 'Administrasjon') %><% } %>
       </nav>
       <% if (currentUser) { %>

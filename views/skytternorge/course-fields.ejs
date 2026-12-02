@@ -1,0 +1,14 @@
+<label>Kursnavn</label><input name="title" type="text" value="<%= c.title || '' %>" required placeholder="f.eks. Skytelederkurs">
+<div class="row">
+  <div><label>Type</label><select name="course_type"><option value="">–</option><% COURSE_TYPES.forEach(t => { %><option <%= c.course_type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></div>
+  <div><label>Dato</label><input name="date" type="date" value="<%= c.date || '' %>" required></div>
+  <div><label>Til dato</label><input name="end_date" type="date" value="<%= c.end_date || '' %>"></div>
+  <div><label>Klokkeslett</label><input name="start_time" type="time" value="<%= c.start_time || '' %>"></div>
+</div>
+<div class="row">
+  <div><label>Sted</label><input name="location" type="text" value="<%= c.location || '' %>"></div>
+  <div><label>Arrangør</label><input name="organizer" type="text" value="<%= c.organizer || '' %>" placeholder="DFS, krets, eget lag …"></div>
+  <div><label>Påmeldingsfrist</label><input name="signup_deadline" type="date" value="<%= c.signup_deadline || '' %>"></div>
+</div>
+<label>Lenke til kurset / påmelding</label><input name="url" type="url" value="<%= c.url || '' %>">
+<label>Notater</label><textarea name="notes"><%= c.notes || '' %></textarea>

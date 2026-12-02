@@ -35,7 +35,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'same-origin');
-    res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'");
+    res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://e.issuu.com https://issuu.com https://skytebaneguide.no https://www.skytebaneguide.no");
     next();
   });
 
@@ -129,6 +129,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   app.use('/treninger', require('./routes/trainings'));
   app.use('/stevner', require('./routes/competitions'));
   app.use('/stillinger', require('./routes/positions'));
+  app.use('/skytternorge', require('./routes/skytternorge'));
   app.use('/admin', require('./routes/admin'));
 
   app.use((req, res) => {

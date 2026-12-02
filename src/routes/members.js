@@ -140,8 +140,10 @@ router.get('/:id', (req, res) => {
                             WHERE l.member_id = ? ORDER BY l.from_date DESC`).all(member.id);
   const competitions = db.prepare(`SELECT c.*, p.class AS p_class, p.result FROM competitions c JOIN competition_participants p ON p.competition_id = c.id
                                    WHERE p.member_id = ? ORDER BY c.date DESC`).all(member.id);
+  const courses = db.prepare(`SELECT c.*, p.status FROM courses c JOIN course_participants p ON p.course_id = c.id
+                              WHERE p.member_id = ? ORDER BY c.date DESC`).all(member.id);
   const user = db.prepare('SELECT id, role, last_seen FROM users WHERE member_id = ?').get(member.id);
-  res.render('members/show', { title: fullName(member), member, roles, purchases, loans, competitions, linkedUser: user });
+  res.render('members/show', { title: fullName(member), member, roles, purchases, loans, competitions, courses, linkedUser: user });
 });
 
 router.post('/:id', (req, res) => {

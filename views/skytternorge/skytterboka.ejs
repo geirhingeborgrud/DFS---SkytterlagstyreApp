@@ -1,0 +1,99 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>SkytterNorge</h1>
+  <% if (books.length > 1) { %>
+  <form method="get" action="/skytternorge/skytterboka"><select name="bok" data-autosubmit aria-label="Velg bok"><% books.forEach(b => { %><option value="<%= b.id %>" <%= current && b.id === current.id ? 'selected' : '' %>><%= b.title %></option><% }) %></select></form>
+  <% } %>
+</div>
+<%- include('tabs') %>
+
+<% if (!current) { %>
+  <div class="card"><p class="empty">Ingen bok er lagt inn.</p></div>
+<% } else { %>
+<div class="card">
+  <h2>Søk i <%= current.title %></h2>
+  <form method="get" action="/skytternorge/skytterboka">
+    <input type="hidden" name="bok" value="<%= current.id %>">
+    <div class="search-big">
+      <input type="search" name="q" value="<%= q || '' %>" placeholder="Hva lurer du på? F.eks. skyteleder, ungdom, «felthurtig»" aria-label="Søk i Skytterboka" autofocus>
+      <button>Søk</button>
+    </div>
+    <% if (books.length > 1) { %><label class="inline small"><input type="checkbox" name="alle" value="1" <%= searchAll ? 'checked' : '' %>> Søk i alle utgaver</label><% } %>
+    <p class="small muted">Flere ord gir sider der alle ordene står. Bruk anførselstegn for et uttrykk: <code>"sikre banen"</code>. Delord gir også treff – <code>skytele</code> finner «skyteleder» og «skytelederen».</p>
+  </form>
+
+  <% if (!current.indexed_pages) { %>
+    <div class="flash warn">Søk er ikke aktivert for <%= current.title %> ennå: last opp boka som PDF nedenfor<% if (!canWrite) { %> (gjøres av styret)<% } %>. Appen leser da teksten side for side.</div>
+  <% } %>
+
+  <% if (result) { %>
+    <% if (!result.results.length) { %>
+      <p class="empty">Fant ikke «<%= q %>»<%= searchAll ? '' : ' i ' + current.title %>.</p>
+    <% } else { %>
+      <p><strong><%= result.total %> treff på <%= result.results.length %> side<%= result.results.length === 1 ? '' : 'r' %></strong>
+        <% if (result.partial) { %><span class="badge warn">Ingen side har alle ordene – viser sider med minst ett av dem</span><% } %></p>
+      <p class="small">Sider:
+        <% result.results.forEach((r, i) => { %><a href="#treff-<%= r.book.id %>-<%= r.page %>"><%= searchAll ? r.book.year + ':' : '' %><%= r.page %></a><%= i < result.results.length - 1 ? ', ' : '' %><% }) %></p>
+      <% result.results.forEach(r => { %>
+        <div class="card hit-page" id="treff-<%= r.book.id %>-<%= r.page %>">
+          <div class="page-head">
+            <h3>Side <%= r.page %><% if (r.book.page_offset) { %> <span class="small muted">(trykt side <%= r.printedPage %>)</span><% } %><%= searchAll ? ' · ' + r.book.title : '' %></h3>
+            <div class="actions">
+              <span class="small muted"><%= r.counts.map((c, i) => result.terms[i] + ': ' + c).join(' · ') %></span>
+              <a class="btn small secondary" href="/skytternorge/skytterboka/<%= r.book.id %>/side/<%= r.page %>?q=<%= encodeURIComponent(q) %>">Hele siden</a>
+              <% if (issuuPage(r.book.issuu_url, r.page)) { %><a class="btn small secondary" href="<%= issuuPage(r.book.issuu_url, r.page) %>" target="_blank" rel="noopener">Åpne i Issuu</a><% } %>
+              <% if (r.book.document_id) { %><a class="btn small secondary" href="/dokumenter/<%= r.book.document_id %>/last-ned?vis=1#page=<%= r.page %>" target="_blank" rel="noopener">PDF</a><% } %>
+            </div>
+          </div>
+          <% r.snippets.forEach(s => { %><%- include('snippet', { s }) %><% }) %>
+        </div>
+      <% }) %>
+    <% } %>
+  <% } %>
+</div>
+
+<% if (embed) { %>
+<div class="card">
+  <div class="page-head"><h2><%= current.title %></h2><a class="btn small secondary" href="<%= current.issuu_url %>" target="_blank" rel="noopener">Åpne på issuu.com</a></div>
+  <iframe class="embed-frame" src="<%= embed %>" title="<%= current.title %> på Issuu" allowfullscreen loading="lazy"></iframe>
+  <p class="small muted">Vises boka ikke her, åpner du den med knappen over.</p>
+</div>
+<% } %>
+
+<% if (canWrite) { %>
+<div class="grid grid-2">
+  <form class="card" method="post" action="/skytternorge/skytterboka/<%= current.id %>/pdf" enctype="multipart/form-data">
+    <%- include('../partials/csrf') %>
+    <h2>Gjør boka søkbar</h2>
+    <p class="small"><%= current.indexed_pages ? `Indeksert ${fmtDateTime(current.indexed_at)}: ${current.page_count} sider.` : 'Ikke indeksert.' %></p>
+    <label>PDF av <%= current.title %> (maks 200 MB)</label>
+    <input name="pdf" type="file" accept="application/pdf,.pdf" required>
+    <p class="small muted">PDF-en lagres under Dokumenter → Skytterboka, og teksten på hver side gjøres søkbar. Issuu-dokumenter kan ofte lastes ned som PDF når utgiveren har tillatt det; ellers kan DFS eller kretsen spørres om PDF-utgaven.</p>
+    <div class="form-actions"><button>Last opp og indekser</button></div>
+  </form>
+  <div>
+    <form class="card" method="post" action="/skytternorge/skytterboka/<%= current.id %>">
+      <%- include('../partials/csrf') %>
+      <h2>Innstillinger for boka</h2>
+      <div class="row"><div><label>Navn</label><input name="title" type="text" value="<%= current.title %>"></div><div><label>År</label><input name="year" type="number" value="<%= current.year || '' %>"></div></div>
+      <label>Issuu-lenke</label><input name="issuu_url" type="url" value="<%= current.issuu_url || '' %>" placeholder="https://issuu.com/dfs.no/docs/skytterboka_2027">
+      <label>Sideforskyvning</label><input name="page_offset" type="number" value="<%= current.page_offset %>">
+      <p class="small muted">Hvis side 1 i PDF-en er omslaget og trykt side 1 er PDF-side 3, settes forskyvningen til 2. Da vises trykt sidetall ved siden av treffene.</p>
+      <div class="form-actions"><button class="secondary">Lagre</button></div>
+    </form>
+    <% if (currentUser.role === 'admin') { %>
+    <form class="card" method="post" action="/skytternorge/skytterboka/<%= current.id %>" data-confirm="Fjerne <%= current.title %> og søkeindeksen? PDF-en blir liggende under Dokumenter.">
+      <%- include('../partials/csrf') %><input type="hidden" name="delete" value="1"><button class="danger small">Fjern <%= current.title %></button>
+    </form>
+    <% } %>
+    <form class="card" method="post" action="/skytternorge/skytterboka">
+      <%- include('../partials/csrf') %>
+      <h2>Ny utgave</h2>
+      <div class="row"><div><label>Navn</label><input name="title" type="text" placeholder="Skytterboka 2028" required></div><div><label>År</label><input name="year" type="number" placeholder="2028"></div></div>
+      <label>Issuu-lenke</label><input name="issuu_url" type="url" placeholder="https://issuu.com/dfs.no/docs/skytterboka_2028">
+      <div class="form-actions"><button class="secondary">Legg til</button></div>
+    </form>
+  </div>
+</div>
+<% } %>
+<% } %>
+<%- include('../partials/footer') %>

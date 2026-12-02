@@ -21,6 +21,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Stevner** | Terminliste, påmeldingsfrist, deltakere fra laget med klasse og resultat |
 | **Årsmelding og årsrapport** | Egen mappe per år, nøkkeltall, og knapp som lager *utkast til hoveddokument* (RTF – åpnes i Word) fylt ut med styret, medlemstall, møter/saker, treninger, stevner og ammunisjon |
 | **Stillingsinstrukser** | Én side per verv med instruksdokumenter og sjekklister som kan krysses av og nullstilles hver sesong |
+| **SkytterNorge** | *Skytterboka* fra Issuu med tekstsøk som viser hvilke sider et ord står på · *Skytebaneguiden* · *Standplassleder* (instrukser per program for bane og felt, med utskrift og kontrollmarkering) · *Kurskalender* med deltakere og oversikt over kompetanse i laget |
 | **Årshjul og oppgaver** | Forslag til årshjul (redigerbart), generering av årets oppgaver, ansvarlig og status |
 
 ## Tilganger
@@ -74,6 +75,10 @@ Uten SMTP-oppsett blir e-post bare logget («simulert»), og invitasjonslenker v
 ### MittDFS
 
 MittDFS har ikke et åpent API, så medlemmer hentes via CSV-eksport. Importen kjenner igjen vanlige kolonnenavn (Skytter-ID, Fornavn, Etternavn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse), takler både UTF-8 og Excel-format, og oppdaterer eksisterende medlemmer i stedet for å lage duplikater.
+
+### Skytterboka-søk
+
+Søket bruker tekst fra en PDF av Skytterboka. Gå til *SkytterNorge → Skytterboka*, last opp PDF-en under «Gjør boka søkbar», og teksten indekseres side for side. Issuu-dokumenter kan ofte lastes ned som PDF når utgiveren har tillatt det. Ellers kan DFS eller kretsen spørres om PDF-utgaven. Skannede PDF-er uten tekst kan ikke søkes i. Ny utgave hvert år legges til med egen Issuu-lenke.
 
 ### Drift
 

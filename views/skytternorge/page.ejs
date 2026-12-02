@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<div class="crumbs"><a href="/skytternorge/skytterboka?bok=<%= book.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>">← Tilbake til søket</a></div>
+<div class="page-head"><h1><%= book.title %> – side <%= page %><% if (book.page_offset) { %> <span class="muted small">(trykt side <%= printedPage %>)</span><% } %></h1>
+  <div class="actions">
+    <% if (prev) { %><a class="btn secondary" href="/skytternorge/skytterboka/<%= book.id %>/side/<%= prev %><%= q ? '?q=' + encodeURIComponent(q) : '' %>">‹ Side <%= prev %></a><% } %>
+    <% if (next) { %><a class="btn secondary" href="/skytternorge/skytterboka/<%= book.id %>/side/<%= next %><%= q ? '?q=' + encodeURIComponent(q) : '' %>">Side <%= next %> ›</a><% } %>
+    <% if (issuuPage(book.issuu_url, page)) { %><a class="btn" href="<%= issuuPage(book.issuu_url, page) %>" target="_blank" rel="noopener">Åpne i Issuu</a><% } %>
+  </div></div>
+<div class="card">
+  <p class="small muted">Teksten er hentet automatisk fra PDF-en og kan mangle tabeller, bilder og oppsett. Se originalen for full sammenheng.</p>
+  <div class="page-text"><% if (segs) { %><% segs.segs.forEach(g => { %><% if (g.hit) { %><mark><%= g.text %></mark><% } else { %><%= g.text %><% } %><% }) %><% } else { %><%= text || '(ingen tekst på denne siden)' %><% } %></div>
+</div>
+<%- include('../partials/footer') %>
