@@ -24,7 +24,7 @@ router.get('/', requireLogin, (req, res) => {
   const overdue = db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE status != 'ferdig' AND due_date < ?`).get(now).n;
   const annual = db.prepare('SELECT * FROM annual_items WHERE month = ? ORDER BY day, id').all(month);
   const docs = visibleDocuments(db, req.user).slice(0, 6);
-  const lowAmmo = req.user.role === 'les' ? [] : db.prepare(`SELECT a.name, a.unit, a.min_stock,
+  const lowAmmo = db.prepare(`SELECT a.name, a.unit, a.min_stock,
       COALESCE((SELECT SUM(CASE t.kind WHEN 'kjop' THEN t.quantity WHEN 'salg' THEN -t.quantity ELSE t.quantity END)
                 FROM ammo_transactions t WHERE t.ammo_type_id = a.id), 0) AS stock
       FROM ammo_types a WHERE a.active = 1 AND a.min_stock IS NOT NULL`).all().filter((a) => a.stock < a.min_stock);

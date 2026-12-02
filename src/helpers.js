@@ -1,7 +1,13 @@
 'use strict';
 
 const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
-const ROLE_LABELS = { admin: 'Administrator', styre: 'Styremedlem', les: 'Kun lesetilgang' };
+// Tilgangsnivåer (interne nøkler beholdes for bakoverkompatibilitet)
+const ROLE_LABELS = { admin: 'Skytterlagadmin', styre: 'Tillitsvalgt', les: 'Revisor' };
+const ROLE_DESCRIPTIONS = {
+  admin: 'Full tilgang: brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter.',
+  styre: 'Bruker alle styrefunksjonene: møter, dokumenter, e-post, medlemmer, treninger, stevner m.m.',
+  les: 'Leser alt som er nødvendig for revisjon (dokumenter, møter, medlemmer, våpen- og ammoregister), men kan ikke endre noe.',
+};
 const TASK_STATUS = { apen: 'Åpen', pagar: 'Pågår', ferdig: 'Ferdig' };
 const MEETING_STATUS = { planlagt: 'Planlagt', gjennomfort: 'Gjennomført', avlyst: 'Avlyst' };
 // Verv i laget. Et medlem kan ha flere.
@@ -91,7 +97,7 @@ function caseNo(item) {
 }
 
 module.exports = {
-  MONTHS, ROLE_LABELS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
+  MONTHS, ROLE_LABELS, ROLE_DESCRIPTIONS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
   fullName, ageOn, money, isOnline, WEEKDAYS,
   fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,
 };

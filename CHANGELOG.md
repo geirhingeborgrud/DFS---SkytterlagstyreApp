@@ -8,6 +8,13 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.4.0] – 2026-12-02
+
+### Endret
+- **Tilgangsnivåene heter nå Skytterlagadmin, Tillitsvalgt og Revisor** (tidligere Administrator, Styremedlem og Kun lesetilgang). Eksisterende brukere beholder nivået sitt med nytt navn. Bare Skytterlagadmin kan tildele nivåer.
+- **Revisor** kan nå lese alt som trengs for revisjon: dokumenter som ikke er private, møter og protokoller, medlemsregisteret og våpen- og ammoregisteret. Revisor kan ikke endre noe eller sende e-post.
+- Beskrivelse av hvert nivå vises under *Styret og tilganger*.
+
 ## [1.3.0] – 2026-12-02
 
 ### Lagt til

@@ -11,7 +11,8 @@ const DEFAULT_MITTDFS_MEMBERS_URL = 'https://mittdfs.no/hovedside/vkskl/medlemme
 
 const router = express.Router();
 // Medlemsregisteret inneholder personopplysninger – kun for styret
-router.use(requireLogin, requireRole('styre'));
+// Alle innloggede (også revisor) kan lese; endringer krever tillitsvalgt eller mer
+router.use(requireLogin, (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : requireRole('styre')(req, res, next)));
 
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
@@ -45,7 +46,7 @@ router.get('/', (req, res) => {
   res.render('members/list', { title: 'Medlemmer', members, q, showInactive, now: today() });
 });
 
-router.get('/ny', (req, res) => {
+router.get('/ny', requireRole('styre'), (req, res) => {
   res.render('members/form', { title: 'Nytt medlem', member: { active: 1 }, roles: [] });
 });
 
@@ -68,7 +69,7 @@ router.post('/ny', (req, res) => {
   res.redirect(`/medlemmer/${id}`);
 });
 
-router.get('/import', (req, res) => {
+router.get('/import', requireRole('styre'), (req, res) => {
   res.render('members/import', { title: 'Importer medlemmer', mittdfsUrl: getSetting(req.app.locals.ctx.db, 'mittdfs_members_url', DEFAULT_MITTDFS_MEMBERS_URL) });
 });
 

@@ -64,7 +64,7 @@ function requireRole(role) {
   };
 }
 
-/** Administrator, eller styremedlem med ett av de angitte vervene (f.eks. 'vapenansvarlig'). */
+/** Skytterlagadmin, eller tillitsvalgt med ett av de angitte vervene (f.eks. 'vapenansvarlig'). */
 function hasBoardRole(user, ...roles) {
   if (!user) return false;
   if (user.role === 'admin') return true;

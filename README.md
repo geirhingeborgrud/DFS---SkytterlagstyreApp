@@ -28,9 +28,9 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 
 **Tilgangsnivå per bruker** (settes under *Styret og tilganger*):
 
-- **Administrator** – alt, inkludert brukere, verv, mapper, logo og alle dokumenter.
-- **Styremedlem** – bruker alle styrefunksjonene og får dokumentenes standardtilgang.
-- **Kun lesetilgang** – f.eks. revisor eller valgkomité: ser kalender, møter og bare de dokumentene de får tilgang til eksplisitt.
+- **Skytterlagadmin** – alt, inkludert brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter. Bare Skytterlagadmin kan tildele nivåer.
+- **Tillitsvalgt** – bruker alle styrefunksjonene og får dokumentenes standardtilgang.
+- **Revisor** – leser alt som trengs for revisjon (dokumenter som ikke er private, møter og protokoller, medlemmer, våpen- og ammoregister), men kan ikke endre noe.
 
 **Verv** gir i tillegg rettigheter: *våpenansvarlig* kan endre våpenregister og utlån, *våpenansvarlig og kasserer* kan registrere ammunisjon, og den som har vervet kan krysse av i vervets sjekklister.
 

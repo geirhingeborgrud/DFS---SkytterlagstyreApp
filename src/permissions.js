@@ -7,8 +7,8 @@
  * Effektivt nivå for en bruker på et dokument er det høyeste av:
  *  - 'owner' hvis brukeren er administrator eller dokumentets eier
  *  - eksplisitt tildelt nivå i document_permissions
- *  - dokumentets standardtilgang ("hele styret") – gjelder kun brukere med rolle admin/styre,
- *    ikke brukere med ren lesetilgang (f.eks. revisor/valgkomité), som må gis tilgang eksplisitt.
+ *  - dokumentets standardtilgang ("hele styret") for tillitsvalgte
+ *  - lesetilgang for revisor på alle dokumenter som ikke er private (standardtilgang «ingen»)
  *
  *  les     : se og laste ned dokumentet, legge det ved i e-post
  *  rediger : i tillegg laste opp nye versjoner og endre tittel/beskrivelse/mappe
@@ -26,6 +26,8 @@ function effectiveLevel(db, user, doc) {
   if (user.role === 'admin' || doc.owner_id === user.id) return 'owner';
   let level = 'none';
   if (user.role === 'styre') level = maxLevel(level, doc.default_access || 'none');
+  // Revisor leser alt styret kan se, men får aldri mer enn lesetilgang via standardtilgangen
+  if (user.role === 'les' && doc.default_access && doc.default_access !== 'none') level = maxLevel(level, 'read');
   const perm = db.prepare('SELECT level FROM document_permissions WHERE document_id = ? AND user_id = ?').get(doc.id, user.id);
   if (perm) level = maxLevel(level, perm.level);
   return level;

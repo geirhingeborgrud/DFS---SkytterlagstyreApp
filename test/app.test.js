@@ -131,8 +131,15 @@ test('dokumenttilganger: les / rediger / eier og «kun lesetilgang»', async () 
   const denied = await kari.post(`/dokumenter/${docId}/ny-versjon`, { file: { blob: new Blob(['x']), name: 'x.txt' } }, { multipart: true });
   assert.equal(denied.status, 403);
 
-  // Revisor (kun lesetilgang) ser ikke dokumentet uten eksplisitt tilgang
-  assert.equal((await revisor.get(`/dokumenter/${docId}`)).status, 404);
+  // Revisor leser dokumenter styret ser, men kan ikke endre dem
+  assert.equal((await revisor.get(`/dokumenter/${docId}`)).status, 200);
+  assert.equal((await revisor.post(`/dokumenter/${docId}/rediger`, { title: 'x' })).status, 403);
+  // …men ikke private dokumenter (standardtilgang «ingen»)
+  await A.get('/dokumenter/ny');
+  const priv = await A.post('/dokumenter/ny', { title: 'Privat notat', default_access: 'none', file: { blob: new Blob(['p']), name: 'p.txt' } }, { multipart: true });
+  const privId = Number(priv.location.split('/').pop());
+  assert.equal((await revisor.get(`/dokumenter/${privId}`)).status, 404);
+  assert.equal((await kari.get(`/dokumenter/${privId}`)).status, 404);
 
   // Eier gir Kari redigering og revisor lesing
   const kariUser = app.db.prepare('SELECT id FROM users WHERE member_id = ?').get(ids.kari).id;
@@ -541,6 +548,36 @@ test('medlemsimport fra lagret MittDFS-side (HTML) og innlimt tabell', async () 
   const pasted = 'Skytter-ID\tFornavn\tEtternavn\tE-post\n2002\tTor\tLund\ttor@example.com\n';
   const r2 = await A.submit('/medlemmer/import', { text: pasted, file: { blob: new Blob([]), name: '' } }, { multipart: true });
   assert.match(r2.text, /1 nye, 0 oppdatert/);
+});
+
+test('nivåer: Skytterlagadmin tildeler Tillitsvalgt/Revisor, og Revisor kan lese men ikke endre', async () => {
+  const styret = await A.get('/styret');
+  assert.match(styret.text, /Skytterlagadmin/);
+  assert.match(styret.text, /Tillitsvalgt/);
+  assert.match(styret.text, /Revisor/);
+  const siri = await loginAs('siri@example.com');
+  // Revisor leser medlemmer, våpen og ammo
+  for (const url of ['/medlemmer', `/medlemmer/${ids.ola}`, '/vapen', '/vapen/ammo', '/vapen/utlan', '/moter']) {
+    assert.equal((await siri.get(url)).status, 200, url);
+  }
+  const ms = await siri.get(`/medlemmer/${ids.ola}`);
+  assert.doesNotMatch(ms.text, /action="\/medlemmer\/\d+"/);
+  // …men kan ikke endre eller sende e-post
+  assert.equal((await siri.get('/medlemmer/ny')).status, 403);
+  assert.equal((await siri.get('/medlemmer/import')).status, 403);
+  const m = app.db.prepare('SELECT * FROM members WHERE id = ?').get(ids.ola);
+  assert.equal((await siri.post(`/medlemmer/${ids.ola}`, { ...m })).status, 403);
+  assert.equal((await siri.post('/vapen/ammo', { kind: 'kjop', ammo_type_id: 1, quantity: 5 })).status, 403);
+  assert.equal((await siri.get('/epost/ny')).status, 403);
+  // Bare Skytterlagadmin kan endre nivåer
+  const kari = await loginAs('kari@example.com');
+  const siriUser = app.db.prepare('SELECT * FROM users WHERE email = ?').get('siri@example.com');
+  assert.equal((await kari.post(`/styret/brukere/${siriUser.id}`, { role: 'admin', active: '1' })).status, 403);
+  await A.get('/styret');
+  await A.post(`/styret/brukere/${siriUser.id}`, { name: siriUser.name, email: siriUser.email, role: 'styre', active: '1', member_id: siriUser.member_id });
+  assert.equal(app.db.prepare('SELECT role FROM users WHERE id = ?').get(siriUser.id).role, 'styre');
+  await A.post(`/styret/brukere/${siriUser.id}`, { name: siriUser.name, email: siriUser.email, role: 'les', active: '1', member_id: siriUser.member_id });
+  assert.equal(app.db.prepare('SELECT role FROM users WHERE id = ?').get(siriUser.id).role, 'les');
 });
 
 test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {

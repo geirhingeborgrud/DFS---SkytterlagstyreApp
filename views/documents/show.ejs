@@ -56,7 +56,7 @@
     <form class="card" method="post" action="/dokumenter/<%= doc.id %>/tilgang">
       <%- include('../partials/csrf') %>
       <h2>Tilganger</h2>
-      <label for="da">Hele styret (brukere med rolle Styremedlem/Administrator)</label>
+      <label for="da">Hele styret (tillitsvalgte). Revisor får lesetilgang når denne ikke er «Ingen tilgang».</label>
       <select id="da" name="default_access">
         <% [['none','Ingen tilgang'],['read','Les'],['edit','Rediger']].forEach(([v,l]) => { %><option value="<%= v %>" <%= doc.default_access === v ? 'selected' : '' %>><%= l %></option><% }) %>
       </select>
@@ -65,7 +65,7 @@
         <thead><tr><th>Person</th><th>Eksplisitt tilgang</th><th>Effektiv</th></tr></thead>
         <% users.forEach(u => { %>
           <tr><td><%= u.name %><div class="small muted"><%= ROLE_LABELS[u.role] %></div></td>
-            <td><% if (u.id === doc.owner_id) { %><span class="badge navy">Eier</span><% } else if (u.role === 'admin') { %><span class="small muted">Administrator</span><% } else { %>
+            <td><% if (u.id === doc.owner_id) { %><span class="badge navy">Eier</span><% } else if (u.role === 'admin') { %><span class="small muted">Skytterlagadmin</span><% } else { %>
               <select name="perm_<%= u.id %>">
                 <option value="">(standard)</option>
                 <% [['read','Les'],['edit','Rediger'],['owner','Medeier']].forEach(([v,l]) => { %><option value="<%= v %>" <%= u.explicit === v ? 'selected' : '' %>><%= l %></option><% }) %>

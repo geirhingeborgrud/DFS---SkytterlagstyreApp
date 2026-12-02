@@ -11,7 +11,8 @@ const { str, int, today, fullName, fmtDate, WEAPON_STATUS } = require('../helper
 
 const router = express.Router();
 // Våpenregisteret er tilgjengelig for styret. Endringer krever administrator eller våpenansvarlig.
-router.use(requireLogin, requireRole('styre'));
+// Alle innloggede (også revisor) kan lese; endringer krever tillitsvalgt eller mer
+router.use(requireLogin, (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : requireRole('styre')(req, res, next)));
 const canEditWeapons = requireBoardRole('vapenansvarlig');
 // Ammunisjon: våpenansvarlig og kasserer
 const canEditAmmo = requireBoardRole('vapenansvarlig', 'kasserer');
