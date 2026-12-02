@@ -110,11 +110,31 @@ async function writeZip(out, entries, now = new Date()) {
   await write(end);
 }
 
-function readme({ clubName, version, withUploads, when, counts }) {
+function readme({ clubName, version, withUploads, readable, readableOnly, when, counts }) {
+  const lesbar = readable ? `
+Lesbar kopi (mappen Lesbar)
+  Kan åpnes uten appen:
+  - Dokumenter/  alle dokumenter med riktige navn, ordnet i samme mapper som
+                 i appen – åpnes i Word, Excel, PDF-leser osv.
+  - *.csv        medlemmer, styret/utvalg, våpen, ammunisjon og utlån – åpnes i Excel
+  - *.md         møter, årsberetning, stillingsinstrukser, årshjul og oppgaver
+  - Obsidian:    velg «Open folder as vault» og pek på mappen Lesbar.
+                 Start med notatet «Start her».
+  Den lesbare kopien er et arkiv. Den kan ikke legges tilbake i appen.
+` : '';
+  if (readableOnly) {
+    return `Lesbar kopi av styreappen for ${clubName}
+Laget: ${when}
+Appversjon: ${version}
+
+VIKTIG: Filen inneholder personopplysninger (medlemsregister med kontaktinformasjon)
+og lagets dokumenter. Oppbevar den trygt, og slett den når den ikke trengs.
+${lesbar}`;
+  }
   return `Sikkerhetskopi av styreappen for ${clubName}
 Laget: ${when}
 Appversjon: ${version}
-Innhold: database${withUploads ? ` og ${counts.uploads} vedlegg` : ' (uten vedlegg)'}
+Innhold: database${withUploads ? ` og ${counts.uploads} vedlegg` : ' (uten vedlegg)'}${readable ? ', pluss lesbar kopi' : ''}
 Medlemmer: ${counts.members} · Brukere: ${counts.users} · Dokumenter: ${counts.documents}
 
 VIKTIG: Filen inneholder personopplysninger (medlemsregister med kontaktinformasjon),
@@ -128,25 +148,27 @@ Innhold
 Slik legges kopien tilbake
   1. Stopp appen.
   2. Pakk ut zip-filen i datamappen (DATA_DIR, standard ./data), slik at
-     styreapp.db og uploads/ erstatter de eksisterende.
+     styreapp.db og uploads/ erstatter de eksisterende (mappen Lesbar trengs ikke).
   3. Slett eventuelle filer styreapp.db-wal og styreapp.db-shm i samme mappe.
   4. Start appen. Alle må logge inn på nytt.
-`;
+${lesbar}`;
 }
 
 /**
  * Sender sikkerhetskopien som nedlasting.
  * @returns {Promise<{ files: number, bytes: number }>}
  */
-async function sendBackup(res, { db, uploadDir, clubName, version, withUploads }) {
-  const uploads = withUploads ? listUploads(uploadDir) : [];
+async function sendBackup(res, { db, uploadDir, clubName, version, withUploads, readable, readableOnly }) {
+  const uploads = withUploads && !readableOnly ? listUploads(uploadDir) : [];
+  const lesbar = readable || readableOnly ? readable() : null;
   const snap = snapshotDatabase(db);
   try {
     const dbSize = fs.statSync(snap.file).size;
-    const total = dbSize + uploads.reduce((s, u) => s + u.size, 0);
+    const total = (readableOnly ? 0 : dbSize) + uploads.reduce((s, u) => s + u.size, 0) + (lesbar ? lesbar.entries.reduce((s, e) => s + e.size, 0) : 0);
     if (total > MAX_ZIP_BYTES) {
       const err = new Error('Sikkerhetskopien blir større enn 4 GB. Last ned bare databasen, og ta kopi av vedleggene direkte fra serveren.');
       err.status = 413;
+      if (lesbar) err.message = 'Sikkerhetskopien blir større enn 4 GB. Last ned uten lesbar kopi, eller bare databasen.';
       throw err;
     }
     const when = new Date();
@@ -158,16 +180,16 @@ async function sendBackup(res, { db, uploadDir, clubName, version, withUploads }
       uploads: uploads.length,
     };
     const stamp = when.toISOString().slice(0, 10);
-    const fileName = `styreapp-sikkerhetskopi-${stamp}${withUploads ? '' : '-database'}.zip`;
+    const fileName = readableOnly ? `styreapp-lesbar-kopi-${stamp}.zip` : `styreapp-sikkerhetskopi-${stamp}${withUploads ? '' : '-database'}.zip`;
     res.set({
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${fileName}"`,
       'Cache-Control': 'no-store',
     });
     const entries = [
-      { name: 'LESMEG.txt', data: Buffer.from(readme({ clubName, version, withUploads, when: when.toLocaleString('nb-NO', { timeZone: 'Europe/Oslo' }), counts }), 'utf8') },
-      { name: 'styreapp.db', path: snap.file },
-      ...uploads,
+      { name: 'LESMEG.txt', data: Buffer.from(readme({ clubName, version, withUploads, readable: !!lesbar, readableOnly, when: when.toLocaleString('nb-NO', { timeZone: 'Europe/Oslo' }), counts }), 'utf8') },
+      ...(readableOnly ? [] : [{ name: 'styreapp.db', path: snap.file }, ...uploads]),
+      ...(lesbar ? lesbar.entries : []),
     ];
     await writeZip(res, entries, when);
     res.end();

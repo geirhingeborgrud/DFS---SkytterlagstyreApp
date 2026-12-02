@@ -9,6 +9,9 @@ const { setSetting, getSetting, logActivity } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
 const { str, int } = require('../helpers');
 const { sendBackup } = require('../backup');
+const { buildReadable } = require('../readable-export');
+const { beretningBlocks } = require('./yearly');
+const { currentFiscalYear } = require('../fiscal');
 const appVersion = require('../version');
 
 const router = express.Router();
@@ -40,10 +43,17 @@ router.post('/innstillinger', (req, res) => {
 router.post('/sikkerhetskopi', async (req, res, next) => {
   const { db, uploadDir } = req.app.locals.ctx;
   const withUploads = req.body.vedlegg === '1';
+  const readableOnly = req.body.type === 'lesbar';
+  const wantReadable = readableOnly || req.body.lesbar === '1';
+  const clubName = res.locals.clubName;
+  // Årsberetninger: årene som har avsnitt fra valgkomité/ungdomsleder/revisor, pluss inneværende regnskapsår
+  const years = [...new Set([currentFiscalYear(db), ...db.prepare('SELECT DISTINCT year FROM report_sections').all().map((r) => r.year)])].sort((a, b) => b - a);
+  const readable = wantReadable ? () => buildReadable(db, uploadDir, { clubName, version: appVersion.label, beretningBlocks, years }) : null;
   try {
-    const r = await sendBackup(res, { db, uploadDir, clubName: res.locals.clubName, version: appVersion.label, withUploads });
-    setSetting(db, 'last_backup', JSON.stringify({ at: new Date().toISOString(), by: req.user.name, withUploads, bytes: r.bytes }));
-    logActivity(db, req.user.id, 'sikkerhetskopi', withUploads ? 'database og vedlegg' : 'database');
+    const r = await sendBackup(res, { db, uploadDir, clubName, version: appVersion.label, withUploads, readable, readableOnly });
+    const what = readableOnly ? 'lesbar kopi' : `${withUploads ? 'database og vedlegg' : 'bare database'}${wantReadable ? ' + lesbar kopi' : ''}`;
+    setSetting(db, 'last_backup', JSON.stringify({ at: new Date().toISOString(), by: req.user.name, withUploads, what, bytes: r.bytes }));
+    logActivity(db, req.user.id, 'sikkerhetskopi', what);
   } catch (err) {
     if (res.headersSent) { res.destroy(err); return; }
     if (err.status === 413) { req.flash('error', err.message); return res.redirect('/admin'); }

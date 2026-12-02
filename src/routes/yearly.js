@@ -303,3 +303,4 @@ router.post('/:year/beretning/:section', (req, res) => {
 
 module.exports = router;
 module.exports.yearStats = yearStats;
+module.exports.beretningBlocks = beretningBlocks;

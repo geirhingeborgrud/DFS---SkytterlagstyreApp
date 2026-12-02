@@ -8,6 +8,16 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.10.0] – 2026-12-02
+
+### Lagt til
+- **Lesbar kopi** i sikkerhetskopien (mappen `Lesbar`). Den kan åpnes uten appen:
+  - alle dokumenter med riktige navn, i samme mappetre som i appen (Word, Excel, PDF)
+  - medlemmer, styret og utvalg, våpen, ammunisjon og utlån som CSV for Excel, med æøå riktig
+  - møter med saksliste, vedtak, notater og lenker til dokumentene, årsberetninger, stillingsinstrukser med sjekklister, årshjul, oppgaver og utlånserklæringer som Markdown-notater
+  - mappen kan åpnes direkte i **Obsidian** («Open folder as vault»), og notatet «Start her» lenker til alt
+- Knapp for å laste ned bare den lesbare kopien.
+
 ## [1.9.0] – 2026-12-02
 
 ### Lagt til

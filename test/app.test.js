@@ -837,6 +837,55 @@ test('sikkerhetskopi: Skytterlagadmin laster ned database og vedlegg som zip', a
   assert.equal(noCsrf.status, 403);
 });
 
+test('sikkerhetskopi: lesbar kopi for Word, Excel og Obsidian med lenker som virker', async () => {
+  const path = require('node:path');
+  await A.get('/admin');
+  const r = await A.post('/admin/sikkerhetskopi', { vedlegg: '1', lesbar: '1' });
+  assert.equal(r.status, 200);
+  const files = unzip(r.buf);
+  const names = Object.keys(files);
+  assert.ok(files['styreapp.db'], 'databasen skal fortsatt være med');
+  assert.ok(files['Lesbar/Start her.md']);
+  assert.ok(files['Lesbar/.obsidian/app.json']);
+  assert.match(files['LESMEG.txt'].toString(), /Open folder as vault/);
+  // Excel: BOM, semikolon og æøå
+  const members = files['Lesbar/Medlemmer.csv'].toString('utf8');
+  assert.equal(members.charCodeAt(0), 0xfeff);
+  assert.match(members, /^﻿Fornavn;Etternavn;Skytter-ID/);
+  assert.match(members, /Bjørn/);
+  for (const f of ['Styret og utvalg.csv', 'Våpen og våpendeler.csv', 'Ammunisjon – transaksjoner.csv', 'Utlån.csv', 'Årshjul.md', 'Oppgaver.md']) assert.ok(files[`Lesbar/${f}`], f);
+  // Dokumenter med riktige navn i mappetreet
+  const budget = names.find((n) => /^Lesbar\/Dokumenter\/Større saker\/Budsjett 2027\.txt$/.test(n));
+  assert.ok(budget, names.filter((n) => n.includes('Dokumenter')).join('\n'));
+  const docCount = app.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE current_version_id IS NOT NULL').get().n;
+  assert.equal(names.filter((n) => n.startsWith('Lesbar/Dokumenter/')).length, docCount);
+  // Møter, årsberetning og stillingsinstrukser som notater
+  const meeting = names.find((n) => n.startsWith('Lesbar/Møter/Styremøter/') && n.endsWith('.md'));
+  assert.ok(meeting);
+  assert.match(files[meeting].toString(), /^---\ntype: "styremøte"/);
+  assert.match(files[meeting].toString(), /## Saksliste/);
+  const report = names.find((n) => n.startsWith('Lesbar/Årsberetning/'));
+  assert.match(files[report].toString(), /Regnskapet er revidert uten merknader/);
+  assert.match(files['Lesbar/Stillingsinstrukser/Ammunisjonsansvarlig.md'].toString(), /- \[ \] Hovedtelling 30\.09/);
+  // Alle lenker i notatene peker på filer (eller mappen Dokumenter) i kopien
+  let checked = 0;
+  for (const n of names.filter((x) => x.startsWith('Lesbar/') && x.endsWith('.md'))) {
+    for (const m of files[n].toString().matchAll(/\]\(([^)]+)\)/g)) {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(n), decodeURIComponent(m[1])));
+      assert.ok(files[target] || names.some((x) => x.startsWith(`${target}/`)), `brutt lenke i ${n}: ${m[1]}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 10, `for få lenker sjekket: ${checked}`);
+  // Bare lesbar kopi: ingen database
+  await A.get('/admin');
+  const only = unzip((await A.post('/admin/sikkerhetskopi', { type: 'lesbar' })).buf);
+  assert.ok(!only['styreapp.db']);
+  assert.ok(!Object.keys(only).some((n) => n.startsWith('uploads/')));
+  assert.ok(only['Lesbar/Start her.md']);
+  assert.match((await A.get('/admin')).text, /lesbar kopi/);
+});
+
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
   const fs = require('node:fs');
   const os = require('node:os');
