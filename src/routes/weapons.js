@@ -1,4 +1,5 @@
 'use strict';
+const { fiscalPeriod, fiscalYearOf } = require('../fiscal');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -107,12 +108,15 @@ function ammoStock(db) {
 
 router.get('/ammo', (req, res) => {
   const { db } = req.app.locals.ctx;
-  const year = int(req.query.ar) || Number(today().slice(0, 4));
+  const year = int(req.query.ar) || fiscalYearOf(db, today());
+  const period = fiscalPeriod(db, year);
+  const years = [];
+  for (let y = fiscalYearOf(db, today()) + 1; y >= fiscalYearOf(db, today()) - 5; y--) years.push({ y, name: fiscalPeriod(db, y).name });
   const stock = ammoStock(db);
   const tx_ = db.prepare(`SELECT t.*, a.name AS ammo_name, a.unit, m.first_name || ' ' || m.last_name AS member_name, m.shooter_id
                           FROM ammo_transactions t JOIN ammo_types a ON a.id = t.ammo_type_id
                           LEFT JOIN members m ON m.id = t.member_id
-                          WHERE substr(t.date,1,4) = ? ORDER BY t.date DESC, t.id DESC`).all(String(year));
+                          WHERE t.date BETWEEN ? AND ? ORDER BY t.date DESC, t.id DESC`).all(period.from, period.to);
   const totals = { kjop: 0, salg: 0, ubetalt: 0 };
   for (const t of tx_) {
     const sum = (t.unit_price || 0) * t.quantity;
@@ -120,7 +124,7 @@ router.get('/ammo', (req, res) => {
     if (t.kind === 'salg') { totals.salg += sum; if (!t.paid) totals.ubetalt += sum; }
   }
   const members = db.prepare('SELECT id, first_name, last_name, shooter_id FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
-  res.render('weapons/ammo', { title: 'Ammunisjon', stock, transactions: tx_, totals, members, year, now: today(), canEdit: hasBoardRole(req.user, 'vapenansvarlig', 'ammunisjonsansvarlig', 'kasserer') });
+  res.render('weapons/ammo', { title: 'Ammunisjon', stock, transactions: tx_, totals, members, year, period, years, now: today(), canEdit: hasBoardRole(req.user, 'vapenansvarlig', 'ammunisjonsansvarlig', 'kasserer') });
 });
 
 router.post('/ammo/typer', canEditAmmo, (req, res) => {

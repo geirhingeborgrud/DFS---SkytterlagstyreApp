@@ -1,4 +1,5 @@
 'use strict';
+const { FISCAL_OPTIONS, fiscalStart } = require('../fiscal');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,13 +20,14 @@ router.get('/', (req, res) => {
                               ORDER BY COALESCE(p.sort, f.sort), f.parent_id IS NOT NULL, f.sort, f.name`).all();
   const log = db.prepare(`SELECT a.*, u.name AS user_name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                           ORDER BY a.id DESC LIMIT 100`).all();
-  res.render('admin', { title: 'Administrasjon', folders, log, smtp: mailer.configured, mailFrom: mailer.from });
+  res.render('admin', { title: 'Administrasjon', folders, log, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 router.post('/innstillinger', (req, res) => {
   const { db } = req.app.locals.ctx;
   const club = str(req.body.club);
   if (club) setSetting(db, 'club_name', club);
+  if (FISCAL_OPTIONS[req.body.fiscal_start]) setSetting(db, 'fiscal_start_month', String(Number(req.body.fiscal_start)));
   logActivity(db, req.user.id, 'innstillinger', club);
   req.flash('ok', 'Innstillingene er lagret.');
   res.redirect('/admin');

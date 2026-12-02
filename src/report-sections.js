@@ -14,6 +14,7 @@
  * med mindre de selv har vervet. De ser bare den godkjente teksten.
  */
 const { fullName, BOARD_ROLES, fmtDate } = require('./helpers');
+const { fiscalPeriod } = require('./fiscal');
 
 const SECTIONS = {
   valgkomite: {
@@ -77,11 +78,6 @@ function holders(db, role) {
                      WHERE r.role = ? AND m.active = 1 ORDER BY m.last_name, m.first_name`).all(role);
 }
 
-/** Skytteråret i DFS går fra 1. oktober til 30. september. Årsberetningen for år X dekker 01.10.(X-1)–30.09.X. */
-function dfsYear(year) {
-  return { from: `${year - 1}-10-01`, to: `${year}-09-30`, label: `01.10.${year - 1}–30.09.${year}` };
-}
-
 /** Ungdomsklasser i DFS: nybegynner ung, rekrutt, eldre rekrutt, junior. */
 const YOUTH_CLASSES = { NU: 'Nybegynner ung (NU)', R: 'Rekrutt (R)', ER: 'Eldre rekrutt (ER)', J: 'Junior (J)' };
 
@@ -92,10 +88,11 @@ function youthClassCounts(db) {
 
 /** Mal for et avsnitt, fylt med det appen vet om laget. Malene bygger på lagets egne instrukser. */
 function template(db, key, year, clubName, stats) {
-  const period = dfsYear(year);
+  const period = fiscalPeriod(db, year);
+  const meetingText = period.calendar ? `årsmøtet i ${year + 1}` : `årsmøtet høsten ${year}`;
   if (key === 'valgkomite') {
     const lines = [
-      `Valgkomiteens innstilling til årsmøtet i november ${year}`,
+      `Valgkomiteens innstilling til ${meetingText}`,
       '',
       `Valgkomiteen har bestått av: [leder], [medlem], [medlem]`,
       '',
@@ -126,7 +123,7 @@ function template(db, key, year, clubName, stats) {
     const classes = youthClassCounts(db);
     const courses = db.prepare('SELECT title, date FROM courses WHERE date BETWEEN ? AND ? ORDER BY date').all(period.from, period.to);
     const lines = [
-      `Ungdomsutvalgets årsberetning for skytteråret ${period.label}`,
+      `Ungdomsutvalgets årsberetning for perioden ${period.label}`,
       '',
       'Ungdomsutvalgets sammensetning og møtevirksomhet',
       '- Ungdomsleder: ' + (holders(db, 'ungdomsleder').map(fullName).join(', ') || '[navn]'),
@@ -160,7 +157,7 @@ function template(db, key, year, clubName, stats) {
   if (key === 'revisjon') {
     return [
       `REVISJONSBERETNING FOR ${clubName.toUpperCase()}`,
-      `ÅR: ${year}`,
+      `ÅR: ${period.name}`,
       '',
       `Vi har som årsmøtevalgte revisorer gjennomgått årsregnskapet for ${clubName} for perioden ${period.label.replace('–', ' til ')}.`,
       '',
@@ -204,5 +201,5 @@ function signatureText(s) {
 
 module.exports = {
   SECTIONS, SECTION_KEYS, canEditSection, editableSections, getSection, sectionStatus,
-  template, sectionBlocks, signatureText, ammoStockAt, dfsYear,
+  template, sectionBlocks, signatureText, ammoStockAt,
 };

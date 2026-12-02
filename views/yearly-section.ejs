@@ -1,8 +1,9 @@
 <%- include('partials/header') %>
-<div class="crumbs no-print"><% if (currentUser.role !== 'valg') { %><a href="/arsdokumenter?ar=<%= year %>">Årsmelding og årsberetning</a> · <% } %><a href="/arsdokumenter/<%= year %>/beretning">Årsberetning <%= year %></a></div>
-<div class="page-head"><h1><%= def.title %> <%= year %></h1>
-  <form method="get" action="/arsdokumenter/beretning/<%= key %>" class="no-print"><select name="ar" aria-label="År" data-autosubmit><% years.forEach(y => { %><option value="<%= y %>" <%= y === year ? 'selected' : '' %>><%= y %></option><% }) %></select></form></div>
+<div class="crumbs no-print"><% if (currentUser.role !== 'valg') { %><a href="/arsdokumenter?ar=<%= year %>">Årsmelding og årsberetning</a> · <% } %><a href="/arsdokumenter/<%= year %>/beretning">Årsberetning <%= period.name %></a></div>
+<div class="page-head"><h1><%= def.title %> <%= period.name %></h1>
+  <form method="get" action="/arsdokumenter/beretning/<%= key %>" class="no-print"><select name="ar" aria-label="År" data-autosubmit><% years.forEach(y => { %><option value="<%= y %>" <%= y === year ? 'selected' : '' %>><%= yearName(y) %></option><% }) %></select></form></div>
 
+<p class="muted small">Regnskapsår <%= period.label %></p>
 <p><span class="badge <%= status.key === 'godkjent' ? 'ok' : (status.key === 'tom' ? '' : 'warn') %>"><%= status.label %></span>
   <% if (sec && sec.approved_at) { %><span class="small muted"> · sist godkjent <%= fmtDateTime(sec.approved_at) %></span><% } %></p>
 

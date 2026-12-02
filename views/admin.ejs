@@ -5,6 +5,9 @@
     <form class="card" method="post" action="/admin/innstillinger"><%- include('partials/csrf') %>
       <h2>Skytterlaget</h2>
       <label>Navn</label><input name="club" type="text" value="<%= clubName %>" required>
+      <label for="fiscal_start">Regnskapsår</label>
+      <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
+      <p class="small muted">Styrer årsmelding, årsberetning, revisjonsberetning, ammunisjonsregnskap og all årsstatistikk. Regnskapsåret får navn etter året det slutter i, f.eks. 2025/26.</p>
       <div class="form-actions"><button>Lagre</button></div>
     </form>
     <form class="card" method="post" action="/admin/logo" enctype="multipart/form-data"><%- include('partials/csrf') %>

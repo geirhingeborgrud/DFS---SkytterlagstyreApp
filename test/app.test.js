@@ -283,8 +283,8 @@ test('årsmelding og årsberetning: mappe per år og utkast som RTF', async () =
   const page = await A.get('/arsdokumenter?ar=2026');
   assert.equal(page.status, 200);
   const r = await A.submit('/arsdokumenter/2026/utkast', { type: 'melding' });
-  assert.match(r.text, /Årsmelding 2026 – utkast/);
-  const doc = app.db.prepare("SELECT d.*, f.name AS folder, p.key FROM documents d JOIN folders f ON f.id = d.folder_id JOIN folders p ON p.id = f.parent_id WHERE d.title = 'Årsmelding 2026 – utkast'").get();
+  assert.match(r.text, /Årsmelding 2025\/26 – utkast/);
+  const doc = app.db.prepare("SELECT d.*, f.name AS folder, p.key FROM documents d JOIN folders f ON f.id = d.folder_id JOIN folders p ON p.id = f.parent_id WHERE d.title = 'Årsmelding 2025/26 – utkast'").get();
   assert.equal(doc.folder, '2026');
   assert.equal(doc.key, 'arsmeldinger');
   const dl = await A.get(`/dokumenter/${doc.id}/last-ned`);
@@ -295,7 +295,7 @@ test('årsmelding og årsberetning: mappe per år og utkast som RTF', async () =
   await A.post('/arsdokumenter/2026/utkast', { type: 'melding' });
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ?').get(doc.id).n, 2);
   await A.post('/arsdokumenter/2026/utkast', { type: 'rapport' });
-  assert.ok(app.db.prepare("SELECT 1 FROM documents WHERE title = 'Årsberetning 2026 – utkast'").get());
+  assert.ok(app.db.prepare("SELECT 1 FROM documents WHERE title = 'Årsberetning 2025/26 – utkast'").get());
 });
 
 test('stillingsinstrukser: sjekkliste som innehaver av vervet kan krysse av', async () => {
@@ -634,7 +634,7 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   assert.equal(redirect.location, url);
   const page = await siri.get(url);
   assert.equal(page.status, 200);
-  assert.match(page.text, /Valgkomiteens innstilling til årsmøtet i november 2026/);
+  assert.match(page.text, /Valgkomiteens innstilling til årsmøtet høsten 2026/);
   assert.match(page.text, /href="\/arsdokumenter\/beretning\/valgkomite"/); // i menyen
 
   // Utkast er bare synlig for valgkomiteen
@@ -679,7 +679,7 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   // Ungdomsleder og revisor (her via verv)
   app.db.prepare("INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, 'ungdomsleder'), (?, 'revisor')").run(ids.kari, ids.kari);
   const uurl = '/arsdokumenter/2026/beretning/ungdom';
-  assert.match((await kari.get(uurl)).text, /Ungdomsutvalgets årsberetning for skytteråret 01\.10\.2025–30\.09\.2026/);
+  assert.match((await kari.get(uurl)).text, /Ungdomsutvalgets årsberetning for perioden 01\.10\.2025–30\.09\.2026/);
   await kari.post(uurl, { action: 'godkjenn', text: 'Ungdomsgruppen har hatt en god sesong.', confirm: '1' });
   await siri.get(uurl);
   assert.equal((await siri.post(uurl, { action: 'lagre', text: 'x' })).status, 403);
@@ -699,7 +699,7 @@ test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner 
   // Word-utkastet tar med de godkjente avsnittene
   await A.get('/arsdokumenter?ar=2026');
   await A.post('/arsdokumenter/2026/utkast', { type: 'rapport' });
-  const doc = app.db.prepare("SELECT id FROM documents WHERE title = 'Årsberetning 2026 – utkast'").get();
+  const doc = app.db.prepare("SELECT id FROM documents WHERE title = 'Årsberetning 2025/26 – utkast'").get();
   const rtf = (await A.get(`/dokumenter/${doc.id}/last-ned`)).text;
   assert.match(rtf, /Revisjonsberetning/);
   assert.match(rtf, /Regnskapet er revidert uten merknader/);
@@ -733,6 +733,41 @@ test('instrukser: sjekklister og årshjul fra lagets instrukser, ammunisjonsansv
   const spl = await A.get('/skytternorge/standplassleder');
   assert.match(spl.text, /Gjelder 100 m, 200 m og 300 m ute, og innendørs 15 m og 50 m/);
   assert.doesNotMatch(spl.text, /Innendørs \/ miniatyr 15 m/);
+});
+
+test('regnskapsår: velges under Administrasjon og styrer årsdokumenter og statistikk', async () => {
+  const { fiscalPeriod, fiscalYearOf } = require('../src/fiscal');
+  const { setSetting } = require('../src/db');
+  const { yearStats } = require('../src/routes/yearly');
+  // Standard er 1.10–30.9
+  assert.deepEqual([fiscalPeriod(app.db, 2026).from, fiscalPeriod(app.db, 2026).to, fiscalPeriod(app.db, 2026).name], ['2025-10-01', '2026-09-30', '2025/26']);
+  assert.equal(fiscalYearOf(app.db, '2025-10-01'), 2026);
+  assert.equal(fiscalYearOf(app.db, '2025-09-30'), 2025);
+  const t1 = app.db.prepare("INSERT INTO trainings (title, date, discipline) VALUES ('Høsttrening', '2025-11-04', 'Regnskapsårtest')").run().lastInsertRowid;
+  const count = (y) => (yearStats(app.db, y).trainings.find((t) => t.discipline === 'Regnskapsårtest') || { n: 0 }).n;
+  assert.equal(count(2026), 1);
+  assert.equal(count(2025), 0);
+  // Admin velger 1.11–31.10
+  await A.get('/admin');
+  assert.match((await A.get('/admin')).text, /1\. oktober – 30\. september \(vanligst\)/);
+  await A.post('/admin/innstillinger', { club: 'Østre Bærum Skytterlag', fiscal_start: '11' });
+  assert.deepEqual([fiscalPeriod(app.db, 2026).from, fiscalPeriod(app.db, 2026).to], ['2025-11-01', '2026-10-31']);
+  assert.equal(count(2026), 1);
+  // …og kalenderår: høsttreningen 2025 hører da til 2025
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Østre Bærum Skytterlag', fiscal_start: '1' });
+  assert.equal(fiscalPeriod(app.db, 2026).name, '2026');
+  assert.equal(count(2026), 0);
+  assert.equal(count(2025), 1);
+  const page = await A.get('/arsdokumenter?ar=2025');
+  assert.match(page.text, /Regnskapsår 01\.01\.2025–31\.12\.2025/);
+  assert.match((await A.get('/vapen/ammo?ar=2025')).text, /Regnskapsår 01\.01\.2025–31\.12\.2025/);
+  // Ugyldig valg ignoreres
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Østre Bærum Skytterlag', fiscal_start: '7' });
+  assert.equal(fiscalPeriod(app.db, 2026).start, 1);
+  setSetting(app.db, 'fiscal_start_month', '10');
+  app.db.prepare('DELETE FROM trainings WHERE id = ?').run(t1);
 });
 
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {

@@ -8,6 +8,15 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.8.0] – 2026-12-02
+
+### Lagt til
+- **Regnskapsår** velges under Administrasjon: 1.1–31.12, 1.10–30.9 (standard, vanligst) eller 1.11–31.10.
+- Valget styrer årsmelding, årsberetning, revisjonsberetning, ungdomsutvalgets og valgkomiteens maler, ammunisjonsregnskapet og all årsstatistikk (møter, saker, treninger, stevner, ammunisjon). Et regnskapsår som ikke følger kalenderåret, vises som f.eks. «2025/26».
+
+### Endret
+- Årsoversiktene viser hvilken periode tallene gjelder.
+
 ## [1.7.0] – 2026-12-02
 
 ### Lagt til
