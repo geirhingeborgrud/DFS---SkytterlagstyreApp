@@ -8,6 +8,18 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.3.0] – 2026-12-02
+
+### Lagt til
+- **DFS Skytter-ID ved innlogging:** brukere uten registrert Skytter-ID blir bedt om å legge den inn etter innlogging (kan utsettes til neste innlogging). Feltet finnes også ved første gangs oppsett, i invitasjonen og under Min profil.
+- **Innlogging med Skytter-ID** som alternativ til e-post.
+- **Utvalg:** stevneutvalg, ungdomsutvalg o.l. med medlemmer og verv i utvalget, vist under Styret og på medlemssiden.
+- **Les inn styre og utvalg fra MittDFS:** lim inn (eller last opp) oversikten over tillitsvalgte fra mittdfs.no. Appen foreslår medlem og verv, viser en forhåndsvisning og lagrer etter bekreftelse, med valg om å erstatte dagens verv.
+- **Medlemsimport fra MittDFS-siden:** knapp som åpner medlemslisten i MittDFS, og import ved å lime inn tabellen eller laste opp lagret side (HTML) i tillegg til CSV.
+
+### Sikkerhet
+- En bruker kobles bare automatisk til et eksisterende medlem via Skytter-ID når e-postadressen stemmer, slik at ingen kan overta et annet medlems verv og rettigheter.
+
 ## [1.2.0] – 2026-12-01
 
 ### Lagt til

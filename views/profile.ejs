@@ -10,6 +10,17 @@
     <p class="small muted">Tilgangsnivå: <%= ROLE_LABELS[currentUser.role] %>. Verv: <%= (currentUser.boardRoles || []).map(r => BOARD_ROLES[r]).join(', ') || 'ingen registrert' %>.</p>
     <div class="form-actions"><button>Lagre</button></div>
   </form>
+  <form class="card" method="post" action="/profil/skytter-id">
+    <%- include('partials/csrf') %>
+    <h2>DFS Skytter-ID</h2>
+    <% if (currentUser.shooterId) { %>
+      <p class="stat"><%= currentUser.shooterId %></p>
+      <p class="small muted">Du kan også logge inn med Skytter-ID. Feil ID? Kontakt administrator.</p>
+    <% } else { %>
+      <input name="shooter_id" type="text" inputmode="numeric" required placeholder="Finnes på mittdfs.no">
+      <div class="form-actions"><button>Lagre</button></div>
+    <% } %>
+  </form>
   <form class="card" method="post" action="/profil/passord">
     <%- include('partials/csrf') %>
     <h2>Bytt passord</h2>

@@ -1,0 +1,14 @@
+<%- include('partials/auth-top') %>
+<p>Hei <%= currentUser.name.split(' ')[0] %>! Registrer DFS Skytter-ID-en din, så kobles du til riktig medlem i laget.</p>
+<form method="post" action="/skytter-id">
+  <%- include('partials/csrf') %>
+  <label for="shooter_id">DFS Skytter-ID</label>
+  <input id="shooter_id" name="shooter_id" type="text" inputmode="numeric" pattern="[0-9 .\-]{3,14}" value="<%= value %>" autocomplete="off" autofocus required>
+  <p class="small muted">Du finner Skytter-ID på <a href="https://www.mittdfs.no" target="_blank" rel="noopener">mittdfs.no</a> under «Min profil», og på startkortet ditt.</p>
+  <button type="submit">Lagre</button>
+</form>
+<form method="post" action="/skytter-id">
+  <%- include('partials/csrf') %><input type="hidden" name="later" value="1">
+  <p class="center"><button class="link small" type="submit">Senere</button></p>
+</form>
+<%- include('partials/auth-bottom') %>

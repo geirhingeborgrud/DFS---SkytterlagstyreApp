@@ -3,6 +3,7 @@ const express = require('express');
 const { setSetting, logActivity, tx } = require('../db');
 const auth = require('../auth');
 const { str } = require('../helpers');
+const shooter = require('../shooterid');
 
 const router = express.Router();
 
@@ -29,10 +30,11 @@ router.get('/oppsett', (req, res) => {
 router.post('/oppsett', (req, res) => {
   const { db } = req.app.locals.ctx;
   if (db.prepare('SELECT 1 FROM users LIMIT 1').get()) return res.redirect('/');
-  const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email) };
+  const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email), shooter_id: shooter.cleanShooterId(req.body.shooter_id) || null };
   const pwErr = auth.validatePassword(req.body.password);
   let error = null;
   if (!values.club || !values.name || !values.email) error = 'Fyll ut alle felt.';
+  else if (values.shooter_id && !shooter.validShooterId(values.shooter_id)) error = 'Skytter-ID består av 3–10 siffer.';
   else if (pwErr) error = pwErr;
   else if (req.body.password !== req.body.password2) error = 'Passordene er ikke like.';
   if (error) return res.status(400).render('setup', { title: 'Oppsett', values, error });
@@ -41,7 +43,7 @@ router.post('/oppsett', (req, res) => {
     setSetting(db, 'club_name', values.club);
     const parts = values.name.split(/\s+/);
     const last = parts.length > 1 ? parts.pop() : '';
-    const m = db.prepare('INSERT INTO members (first_name, last_name, email) VALUES (?, ?, ?)').run(parts.join(' '), last, values.email);
+    const m = db.prepare('INSERT INTO members (first_name, last_name, email, shooter_id) VALUES (?, ?, ?, ?)').run(parts.join(' '), last, values.email, values.shooter_id);
     const r = db.prepare("INSERT INTO users (name, email, password_hash, role, member_id) VALUES (?, ?, ?, 'admin', ?)")
       .run(values.name, values.email, auth.hashPassword(req.body.password), m.lastInsertRowid);
     return Number(r.lastInsertRowid);
@@ -68,7 +70,11 @@ router.post('/logg-inn', (req, res) => {
   if (auth.tooManyAttempts(key)) {
     return res.status(429).render('login', { title: 'Logg inn', email, error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' });
   }
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  // Innlogging med e-post eller DFS Skytter-ID
+  const sid = shooter.cleanShooterId(email);
+  const user = shooter.validShooterId(sid)
+    ? db.prepare('SELECT u.* FROM users u JOIN members m ON m.id = u.member_id WHERE m.shooter_id = ?').get(sid)
+    : db.prepare('SELECT * FROM users WHERE email = ?').get(email);
   if (!user || !user.active || !auth.verifyPassword(req.body.password || '', user.password_hash)) {
     auth.registerFailure(key);
     return res.status(401).render('login', { title: 'Logg inn', email, error: 'Feil e-post eller passord.' });
@@ -125,15 +131,20 @@ function findInvite(db, token) {
 router.get('/invitasjon/:token', (req, res) => {
   const u = findInvite(req.app.locals.ctx.db, req.params.token);
   if (!u) return res.status(404).render('error', { title: 'Ugyldig lenke', message: 'Lenken er ugyldig eller utløpt. Be administrator om en ny.' });
-  res.render('set-password', { title: 'Velg passord', invitee: u, token: req.params.token });
+  res.render('set-password', { title: 'Velg passord', invitee: u, token: req.params.token, shooterId: shooter.userShooterId(req.app.locals.ctx.db, u) });
 });
 
 router.post('/invitasjon/:token', (req, res) => {
   const { db } = req.app.locals.ctx;
   const u = findInvite(db, req.params.token);
   if (!u) return res.status(404).render('error', { title: 'Ugyldig lenke', message: 'Lenken er ugyldig eller utløpt. Be administrator om en ny.' });
-  const err = auth.validatePassword(req.body.password) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
-  if (err) return res.status(400).render('set-password', { title: 'Velg passord', invitee: u, token: req.params.token, error: err });
+  const existingId = shooter.userShooterId(db, u);
+  let err = auth.validatePassword(req.body.password) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
+  if (!err && !existingId && str(req.body.shooter_id)) {
+    const r = shooter.saveShooterId(db, u, req.body.shooter_id);
+    if (r.error) err = r.error;
+  }
+  if (err) return res.status(400).render('set-password', { title: 'Velg passord', invitee: u, token: req.params.token, shooterId: existingId, shooterValue: req.body.shooter_id, error: err });
   db.prepare('UPDATE users SET password_hash = ?, invite_token = NULL, invite_expires = NULL WHERE id = ?')
     .run(auth.hashPassword(req.body.password), u.id);
   logActivity(db, u.id, 'passord-satt', null);
@@ -142,6 +153,30 @@ router.post('/invitasjon/:token', (req, res) => {
     req.flash('ok', 'Passordet er lagret. Velkommen!');
     res.redirect('/');
   });
+});
+
+// ---- DFS Skytter-ID ---------------------------------------------------------
+
+router.get('/skytter-id', auth.requireLogin, (req, res) => {
+  if (req.user.shooterId) return res.redirect('/');
+  res.render('shooter-id', { title: 'DFS Skytter-ID', value: '' });
+});
+
+router.post('/skytter-id', auth.requireLogin, (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const next = req.session.afterShooterId && req.session.afterShooterId.startsWith('/') && !req.session.afterShooterId.startsWith('//') ? req.session.afterShooterId : '/';
+  if (req.body.later === '1') {
+    // Spør igjen ved neste innlogging
+    req.session.skipShooterId = true;
+    delete req.session.afterShooterId;
+    return res.redirect(next);
+  }
+  const r = shooter.saveShooterId(db, req.user, req.body.shooter_id);
+  if (r.error) return res.status(400).render('shooter-id', { title: 'DFS Skytter-ID', value: req.body.shooter_id || '', error: r.error });
+  logActivity(db, req.user.id, 'skytterid-registrert', shooter.cleanShooterId(req.body.shooter_id));
+  delete req.session.afterShooterId;
+  req.flash('ok', 'Skytter-ID er lagret. Takk!');
+  res.redirect(next);
 });
 
 // ---- Min profil -----------------------------------------------------------
@@ -156,6 +191,12 @@ router.post('/profil', auth.requireLogin, (req, res) => {
   if (!name) { req.flash('error', 'Navn kan ikke være tomt.'); return res.redirect('/profil'); }
   db.prepare('UPDATE users SET name = ?, phone = ? WHERE id = ?').run(name, str(req.body.phone), req.user.id);
   req.flash('ok', 'Profilen er oppdatert.');
+  res.redirect('/profil');
+});
+
+router.post('/profil/skytter-id', auth.requireLogin, (req, res) => {
+  const r = shooter.saveShooterId(req.app.locals.ctx.db, req.user, req.body.shooter_id);
+  if (r.error) req.flash('error', r.error); else req.flash('ok', 'Skytter-ID er lagret.');
   res.redirect('/profil');
 });
 

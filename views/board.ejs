@@ -1,5 +1,6 @@
 <%- include('partials/header') %>
-<h1>Styret og tilganger</h1>
+<div class="page-head"><h1>Styret og tilganger</h1>
+  <% if (currentUser.role === 'admin') { %><a class="btn secondary" href="/styret/importer-verv">Les inn styre og utvalg fra MittDFS</a><% } %></div>
 <% if (inviteLink) { %>
 <div class="flash <%= inviteLink.sent ? 'ok' : 'warn' %>">
   <% if (inviteLink.sent) { %>Invitasjon sendt til <%= inviteLink.name %>.<% } else { %>E-post ble ikke sendt (SMTP ikke konfigurert). Del lenken med <%= inviteLink.name %> selv:<% } %>
@@ -20,6 +21,42 @@
         <td class="small"><%= m.user_id ? (isOnline(m) ? 'Pålogget nå' : 'Har tilgang') : 'Ingen bruker' %></td></tr>
     <% }) %>
   </table></div>
+</div>
+
+<div class="card" id="utvalg">
+  <h2>Utvalg</h2>
+  <% if (!committees.length) { %><p class="empty">Ingen utvalg registrert.</p><% } %>
+  <div class="grid grid-3">
+  <% committees.forEach(c => { %>
+    <div class="card">
+      <h3><%= c.name %></h3>
+      <% if (c.description) { %><p class="small muted"><%= c.description %></p><% } %>
+      <% if (!c.members.length) { %><p class="empty small">Ingen medlemmer.</p><% } %>
+      <ul class="list">
+      <% c.members.forEach(m => { %>
+        <li><span><% if (canWrite) { %><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a><% } else { %><%= m.first_name %> <%= m.last_name %><% } %>
+          <span class="small muted"><%= m.role %></span></span>
+          <% if (currentUser.role === 'admin') { %><form method="post" action="/styret/utvalg/<%= c.id %>"><%- include('partials/csrf') %><input type="hidden" name="remove_member" value="<%= m.id %>"><button class="link small danger" title="Fjern fra utvalget">×</button></form><% } %></li>
+      <% }) %>
+      </ul>
+      <% if (currentUser.role === 'admin') { %>
+      <details><summary class="small">Legg til / endre</summary>
+        <form method="post" action="/styret/utvalg/<%= c.id %>"><%- include('partials/csrf') %>
+          <select name="member_id" aria-label="Medlem"><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %></option><% }) %></select>
+          <input name="role" type="text" value="Medlem" aria-label="Verv i utvalget">
+          <div class="form-actions"><button class="small">Legg til</button></div>
+        </form>
+        <form method="post" action="/styret/utvalg/<%= c.id %>" data-confirm="Slette utvalget «<%= c.name %>»?"><%- include('partials/csrf') %><input type="hidden" name="delete" value="1"><button class="link small danger">Slett utvalget</button></form>
+      </details>
+      <% } %>
+    </div>
+  <% }) %>
+  </div>
+  <% if (currentUser.role === 'admin') { %>
+  <form method="post" action="/styret/utvalg" class="actions"><%- include('partials/csrf') %>
+    <input name="name" type="text" placeholder="Nytt utvalg, f.eks. Stevneutvalg" required aria-label="Navn på utvalg"><button class="small">Opprett utvalg</button>
+  </form>
+  <% } %>
 </div>
 
 <% if (currentUser.role === 'admin') { %>

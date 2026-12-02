@@ -70,6 +70,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
         if (!u.last_seen || Date.now() - u.last_seen > 60 * 1000) {
           db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(Date.now(), u.id);
         }
+        u.shooterId = u.member_id ? (db.prepare('SELECT shooter_id FROM members WHERE id = ?').get(u.member_id) || {}).shooter_id || null : null;
         req.user = u;
       } else delete req.session.userId;
     }
@@ -104,6 +105,16 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   app.use((req, res, next) => {
     const hasUsers = db.prepare('SELECT 1 FROM users LIMIT 1').get();
     if (!hasUsers && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
+    next();
+  });
+
+  // Be innloggede brukere uten DFS Skytter-ID om å registrere den (kan utsettes til neste innlogging)
+  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|invitasjon\/)/;
+  app.use((req, res, next) => {
+    if (req.user && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
+      req.session.afterShooterId = req.originalUrl;
+      return res.redirect('/skytter-id');
+    }
     next();
   });
 

@@ -221,3 +221,4 @@ mark { background: #fff1a8; color: inherit; padding: 0 .1rem; border-radius: 2px
 .print-instruction { white-space: pre-wrap; font-size: 15pt; line-height: 1.6; color: #000; }
 .print-instruction-head { border-bottom: 3px solid #000; padding-bottom: .4rem; margin-bottom: 1rem; }
 .program-card { display: block; text-decoration: none; color: var(--text); }
+.auth-card button.link { width: auto; padding: 0; margin-top: .5rem; }

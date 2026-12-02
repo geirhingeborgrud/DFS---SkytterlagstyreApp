@@ -1,0 +1,69 @@
+<%- include('partials/header') %>
+<div class="crumbs"><a href="/styret">Styret og tilganger</a></div>
+<h1>Les inn styre og utvalg fra MittDFS</h1>
+
+<% if (!rows) { %>
+<div class="grid grid-dash">
+  <form class="card" method="post" action="/styret/importer-verv" enctype="multipart/form-data">
+    <%- include('partials/csrf') %>
+    <label for="text">Lim inn oversikten over tillitsvalgte</label>
+    <textarea id="text" name="text" class="tall" placeholder="Verv&#9;Navn&#9;Skytter-ID&#10;Leder&#9;Bjørn Ås&#9;1003&#10;Kasserer&#9;Kari Nordmann&#9;1001&#10;…"><%= text %></textarea>
+    <label for="file">…eller last opp en eksportert fil (CSV/tekst)</label>
+    <input id="file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain">
+    <div class="form-actions"><button>Vis forhåndsvisning</button></div>
+    <p class="small muted">Ingenting lagres før du har sett over forhåndsvisningen og bekreftet.</p>
+  </form>
+  <div>
+    <div class="card">
+      <h2>Slik gjør du</h2>
+      <ol>
+        <li>Logg inn på <a href="https://www.mittdfs.no" target="_blank" rel="noopener">mittdfs.no</a> med din egen bruker.</li>
+        <li>Åpne oversikten over lagets styre og tillitsvalgte (verv/utvalg).</li>
+        <li>Marker tabellen med musen, kopier (Ctrl+C / ⌘C) og lim den inn her. Finnes det en «Eksporter»-knapp, kan du laste opp filen i stedet.</li>
+      </ol>
+      <p class="small muted">Appen henter ikke data direkte fra MittDFS: sidene krever innlogging, og DFS har ikke et åpent grensesnitt for dette. Du trenger derfor ikke gi appen passordet ditt til MittDFS.</p>
+    </div>
+    <div class="card">
+      <h2>Formater som forstås</h2>
+      <p class="small">Tabell med kolonner som <code>Verv</code>, <code>Navn</code> (eller <code>Fornavn</code>/<code>Etternavn</code>), <code>Skytter-ID</code>, <code>Utvalg</code> – eller enkle linjer:</p>
+      <pre class="small">Styret
+Leder: Bjørn Ås
+Kasserer – Kari Nordmann
+Stevneutvalg
+Leder: Ola Hansen
+Medlem: Siri Lie</pre>
+      <p class="small muted">Medlemmer finnes via Skytter-ID, ellers via navn. Importer medlemslisten først under <a href="/medlemmer/import">Medlemmer</a>.</p>
+    </div>
+  </div>
+</div>
+<% } else { %>
+<form method="post" action="/styret/importer-verv/lagre">
+  <%- include('partials/csrf') %>
+  <div class="card">
+    <h2>Forhåndsvisning (<%= rows.length %> rader)</h2>
+    <p class="small muted">Kontroller at riktig medlem er valgt. Rader uten medlem hoppes over. Verv som ikke gjenkjennes, kan settes manuelt på medlemmet etterpå.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Ta med</th><th>Fra MittDFS</th><th>Blir lagt inn som</th><th>Medlem i appen</th></tr></thead>
+      <% rows.forEach((r, i) => { const usable = r.boardRole || r.committee; %>
+      <tr>
+        <td><input type="checkbox" name="include" value="<%= i %>" aria-label="Ta med rad <%= i + 1 %>" <%= usable && r.memberId ? 'checked' : '' %> <%= usable ? '' : 'disabled' %>></td>
+        <td><strong><%= r.name %></strong><div class="small muted"><%= [r.roleText, r.group, r.shooterId].filter(Boolean).join(' · ') %></div></td>
+        <td><% if (r.boardRole) { %><span class="badge navy"><%= BOARD_ROLES[r.boardRole] %></span>
+            <% } else if (r.committee) { %><span class="badge"><%= r.committee %></span> <span class="small"><%= r.committeeRole %></span>
+            <% } else { %><span class="badge warn">Ukjent verv</span><% } %></td>
+        <td>
+          <select name="member[<%= i %>]" aria-label="Medlem for <%= r.name %>">
+            <option value="">– ikke funnet –</option>
+            <% members.forEach(m => { %><option value="<%= m.id %>" <%= m.id === r.memberId ? 'selected' : '' %>><%= m.last_name %>, <%= m.first_name %><%= m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %>
+          </select>
+          <div class="small muted"><%= r.memberId ? 'Funnet via ' + r.how : (r.ambiguous ? r.ambiguous + ' medlemmer har dette navnet – velg riktig' : 'Velg medlem manuelt') %></div>
+        </td>
+      </tr>
+      <% }) %>
+    </table></div>
+    <label class="inline"><input type="checkbox" name="replace" value="1"> Erstatt dagens styreverv og medlemmer i utvalgene som er med (anbefales etter årsmøtet)</label>
+    <div class="form-actions"><button>Lagre verv og utvalg</button><a class="btn secondary" href="/styret/importer-verv">Start på nytt</a></div>
+  </div>
+</form>
+<% } %>
+<%- include('partials/footer') %>

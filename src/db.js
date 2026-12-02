@@ -339,6 +339,21 @@ CREATE TABLE IF NOT EXISTS range_programs (
   sort         INTEGER NOT NULL DEFAULT 0
 );
 
+-- Utvalg (stevneutvalg, ungdomsutvalg …) med medlemmer og verv i utvalget
+CREATE TABLE IF NOT EXISTS committees (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  description TEXT,
+  sort        INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS committee_members (
+  committee_id INTEGER NOT NULL REFERENCES committees(id) ON DELETE CASCADE,
+  member_id    INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  role         TEXT NOT NULL DEFAULT 'Medlem',
+  PRIMARY KEY (committee_id, member_id)
+);
+
 CREATE TABLE IF NOT EXISTS activity_log (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,

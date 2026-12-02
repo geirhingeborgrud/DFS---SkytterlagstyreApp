@@ -16,7 +16,7 @@ before(async () => {
   app = await startApp();
   A = admin();
   await A.get('/oppsett');
-  const r = await A.submit('/oppsett', { club: 'Østre Bærum Skytterlag', name: 'Ada Admin', email: 'ada@example.com', password: 'hemmelig-passord', password2: 'hemmelig-passord' });
+  const r = await A.submit('/oppsett', { club: 'Østre Bærum Skytterlag', name: 'Ada Admin', email: 'ada@example.com', shooter_id: '9001', password: 'hemmelig-passord', password2: 'hemmelig-passord' });
   assert.equal(r.status, 200);
   assert.match(r.text, /Østre Bærum Skytterlag/);
 });
@@ -438,6 +438,109 @@ test('SkytterNorge: Skytebaneguiden og kurskalender med kompetanseoversikt', asy
   assert.match(cal.text, /18:00 Skytelederkurs/);
   assert.match(cal.text, /Påmeldingsfrist kurs: Skytelederkurs/);
   assert.match((await A.get(`/medlemmer/${ids.ola}`)).text, /Skytelederkurs[\s\S]*Bestått/);
+});
+
+test('DFS Skytter-ID: spørres om ved innlogging, kan brukes til innlogging, og kan ikke kapre andres', async () => {
+  // Ny bruker uten medlem og uten Skytter-ID
+  await A.get('/styret');
+  await A.post('/styret/brukere', { name: 'Per Ny', email: 'per@example.com', role: 'styre' });
+  const tok = inviteToken('per@example.com');
+  const per = new Client(app.base);
+  const inv = await per.get(`/invitasjon/${tok}`);
+  assert.match(inv.text, /DFS Skytter-ID/);
+  // Andres Skytter-ID (Kari, annen e-post) avvises
+  const bad = await per.post(`/invitasjon/${tok}`, { shooter_id: '1001', password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.text, /annen e-postadresse/);
+  // Uten Skytter-ID: passord lagres, men bruker blir spurt etter innlogging
+  const ok = await per.post(`/invitasjon/${tok}`, { password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
+  assert.equal(ok.status, 302);
+  const home = await per.get('/oppgaver');
+  assert.equal(home.status, 302);
+  assert.equal(home.location, '/skytter-id');
+  const prompt = await per.get('/skytter-id');
+  assert.match(prompt.text, /Registrer DFS Skytter-ID/);
+  // «Senere» slipper brukeren videre til siden de skulle til
+  const later = await per.post('/skytter-id', { later: '1' });
+  assert.equal(later.location, '/oppgaver');
+  assert.equal((await per.get('/oppgaver')).status, 200);
+  // Ved ny innlogging spørres det igjen; nå registreres ID og et medlem opprettes
+  const per2 = await loginAs('per@example.com');
+  assert.equal((await per2.get('/')).location, '/skytter-id');
+  await per2.get('/skytter-id');
+  const saved = await per2.post('/skytter-id', { shooter_id: '55 66 77' });
+  assert.equal(saved.status, 302);
+  const m = app.db.prepare("SELECT m.* FROM users u JOIN members m ON m.id = u.member_id WHERE u.email = 'per@example.com'").get();
+  assert.equal(m.shooter_id, '556677');
+  assert.equal(m.first_name, 'Per');
+  assert.equal((await per2.get('/')).status, 200);
+  // Innlogging med Skytter-ID i stedet for e-post
+  const c = new Client(app.base);
+  await c.get('/logg-inn');
+  const r = await c.post('/logg-inn', { email: '556677', password: 'passord-som-er-langt' });
+  assert.equal(r.status, 302);
+  assert.match((await c.get('/profil')).text, /556677/);
+});
+
+test('les inn styre og utvalg fra tekst kopiert fra MittDFS', async () => {
+  const text = [
+    'Styret',
+    'Leder: Bjørn Ås',
+    'Nestleder: Ada Admin',
+    'Kasserer\tKari Nordmann\t1001',
+    'Våpenansvarlig – Kari Nordmann',
+    'Stevneutvalg',
+    'Leder: Ola Hansen',
+    'Medlem: Siri Lie',
+    'Valgkomité',
+    'Ukjent Person',
+  ].join('\n');
+  await A.get('/styret/importer-verv');
+  const prev = await A.post('/styret/importer-verv', { text, file: { blob: new Blob([]), name: '' } }, { multipart: true });
+  assert.equal(prev.status, 200);
+  assert.match(prev.text, /Forhåndsvisning \(7 rader\)/);
+  assert.match(prev.text, /Funnet via Skytter-ID/);
+  assert.match(prev.text, /Stevneutvalg/);
+  // Ta med alle rader med medlem; behold forslagene
+  const rows = app.db.prepare("SELECT data FROM sessions").all().map((x) => JSON.parse(x.data)).find((d) => d.vervImport).vervImport;
+  const include = rows.map((r, i) => (r.memberId && (r.boardRole || r.committee) ? i : null)).filter((x) => x !== null);
+  const member = {};
+  rows.forEach((r, i) => { member[i] = r.memberId || ''; });
+  const body = { include, replace: '1' };
+  for (const [i, v] of Object.entries(member)) body[`member[${i}]`] = v;
+  const done = await A.submit('/styret/importer-verv/lagre', body);
+  assert.match(done.text, /Lest inn: 4 styreverv og 2 plasser i utvalg/);
+  const rolesOf = (id) => app.db.prepare('SELECT role FROM member_roles WHERE member_id = ? ORDER BY role').all(id).map((r) => r.role);
+  assert.deepEqual(rolesOf(ids.kari), ['kasserer', 'vapenansvarlig']);
+  assert.deepEqual(rolesOf(ids.bjorn), ['styreleder']);
+  const utv = app.db.prepare("SELECT m.first_name, cm.role FROM committees c JOIN committee_members cm ON cm.committee_id = c.id JOIN members m ON m.id = cm.member_id WHERE c.name = 'Stevneutvalg' ORDER BY cm.role").all();
+  assert.deepEqual(utv.map((u) => `${u.first_name}:${u.role}`), ['Ola:Leder', 'Siri:Medlem']);
+  const board = await A.get('/styret');
+  assert.match(board.text, /<h3>Stevneutvalg<\/h3>/);
+  // Ikke-administrator kan ikke lese inn verv
+  const kari = await loginAs('kari@example.com');
+  assert.equal((await kari.get('/styret/importer-verv')).status, 403);
+});
+
+test('medlemsimport fra lagret MittDFS-side (HTML) og innlimt tabell', async () => {
+  const page = await A.get('/medlemmer/import');
+  assert.match(page.text, /href="https:\/\/mittdfs\.no\/hovedside\/vkskl\/medlemmer\/"/);
+  const html = `<html><body><nav><table><tr><td>Meny</td></tr></table></nav>
+    <table class="members"><thead><tr><th>Skytter-ID</th><th>Fornavn</th><th>Etternavn</th><th>F&oslash;dt</th><th>E-post</th><th>Mobil</th></tr></thead>
+    <tbody><tr><td>2001</td><td>Lise</td><td>B&aelig;kken</td><td>02.02.1990</td><td><a href="mailto:lise@example.com">lise@example.com</a></td><td>900 00 003</td></tr>
+    <tr><td>1001</td><td>Kari</td><td>Nordmann</td><td>05.03.1980</td><td>kari.ny@example.com</td><td></td></tr></tbody></table></body></html>`;
+  const r = await A.submit('/medlemmer/import', { text: '', file: { blob: new Blob([html], { type: 'text/html' }), name: 'medlemmer.html' } }, { multipart: true });
+  assert.match(r.text, /1 nye, 1 oppdatert/);
+  const lise = app.db.prepare("SELECT * FROM members WHERE shooter_id = '2001'").get();
+  assert.equal(lise.last_name, 'Bækken');
+  assert.equal(lise.birth_date, '1990-02-02');
+  assert.equal(lise.email, 'lise@example.com');
+  assert.equal(app.db.prepare("SELECT email FROM members WHERE shooter_id = '1001'").get().email, 'kari.ny@example.com');
+  // Innlimt tabell fra nettleseren (tabulatorseparert)
+  await A.get('/medlemmer/import');
+  const pasted = 'Skytter-ID\tFornavn\tEtternavn\tE-post\n2002\tTor\tLund\ttor@example.com\n';
+  const r2 = await A.submit('/medlemmer/import', { text: pasted, file: { blob: new Blob([]), name: '' } }, { multipart: true });
+  assert.match(r2.text, /1 nye, 0 oppdatert/);
 });
 
 test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {

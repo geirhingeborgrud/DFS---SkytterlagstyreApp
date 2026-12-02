@@ -1,8 +1,10 @@
 'use strict';
 const express = require('express');
-const { logActivity } = require('../db');
-const { requireLogin, requireRole } = require('../auth');
-const { str, int, BOARD_CORE, fullName } = require('../helpers');
+const multer = require('multer');
+const { logActivity, tx } = require('../db');
+const { requireLogin, requireRole, verifyCsrf } = require('../auth');
+const { str, int, asArray, BOARD_CORE, BOARD_ROLES, fullName } = require('../helpers');
+const { parseVerv, matchMember, readUpload } = require('../verv-import');
 const { issueInvite, baseUrl } = require('./auth');
 
 const router = express.Router();
@@ -32,8 +34,119 @@ router.get('/', (req, res) => {
   const linkedIds = new Set(users.map((u) => u.member_id).filter(Boolean));
   const members = db.prepare('SELECT id, first_name, last_name, email FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   const unlinkedBoard = board.filter((m) => !linkedIds.has(m.id));
-  res.render('board', { title: 'Styret', board, users, members, unlinkedBoard, inviteLink: req.session.inviteLink || null });
+  res.render('board', { title: 'Styret', board, users, members, unlinkedBoard, committees: committeeList(db), inviteLink: req.session.inviteLink || null });
   delete req.session.inviteLink;
+});
+
+function committeeList(db) {
+  return db.prepare('SELECT * FROM committees ORDER BY sort, name').all().map((c) => ({
+    ...c,
+    members: db.prepare(`SELECT cm.role, m.id, m.first_name, m.last_name, m.email, m.phone FROM committee_members cm
+                         JOIN members m ON m.id = cm.member_id WHERE cm.committee_id = ?
+                         ORDER BY cm.role != 'Leder', m.last_name, m.first_name`).all(c.id),
+  }));
+}
+
+function ensureCommittee(db, name) {
+  const existing = db.prepare('SELECT id FROM committees WHERE name = ?').get(name);
+  if (existing) return existing.id;
+  const sort = db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM committees').get().n;
+  return Number(db.prepare('INSERT INTO committees (name, sort) VALUES (?, ?)').run(name, sort).lastInsertRowid);
+}
+
+// ---- Utvalg -------------------------------------------------------------------
+
+router.post('/utvalg', requireRole('admin'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const name = str(req.body.name);
+  if (name) ensureCommittee(db, name);
+  res.redirect('/styret#utvalg');
+});
+
+router.post('/utvalg/:id', requireRole('admin'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const c = db.prepare('SELECT * FROM committees WHERE id = ?').get(int(req.params.id));
+  if (!c) return res.redirect('/styret#utvalg');
+  if (req.body.delete === '1') {
+    db.prepare('DELETE FROM committees WHERE id = ?').run(c.id);
+    logActivity(db, req.user.id, 'utvalg-slettet', c.name);
+  } else if (str(req.body.member_id)) {
+    const mid = int(req.body.member_id);
+    if (db.prepare('SELECT 1 FROM members WHERE id = ?').get(mid)) {
+      db.prepare(`INSERT INTO committee_members (committee_id, member_id, role) VALUES (?, ?, ?)
+                  ON CONFLICT(committee_id, member_id) DO UPDATE SET role = excluded.role`).run(c.id, mid, str(req.body.role) || 'Medlem');
+    }
+  } else if (str(req.body.remove_member)) {
+    db.prepare('DELETE FROM committee_members WHERE committee_id = ? AND member_id = ?').run(c.id, int(req.body.remove_member));
+  } else if (str(req.body.name)) {
+    try { db.prepare('UPDATE committees SET name = ?, description = ? WHERE id = ?').run(str(req.body.name), str(req.body.description), c.id); }
+    catch { req.flash('error', 'Et utvalg med det navnet finnes allerede.'); }
+  }
+  res.redirect('/styret#utvalg');
+});
+
+// ---- Les inn verv fra MittDFS -------------------------------------------------
+
+const textUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+
+router.get('/importer-verv', requireRole('admin'), (req, res) => {
+  res.render('verv-import', { title: 'Les inn styre og utvalg fra MittDFS', text: '', rows: null });
+});
+
+/** Steg 1: tolk innlimt tekst eller fil og vis forhåndsvisning med forslag til medlem og verv. */
+router.post('/importer-verv', requireRole('admin'), textUpload.single('file'), verifyCsrf, (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const text = req.file ? readUpload(req.file.buffer) : String(req.body.text || '');
+  const parsed = parseVerv(text);
+  if (!parsed.length) {
+    return res.status(400).render('verv-import', { title: 'Les inn styre og utvalg fra MittDFS', text, rows: null, error: 'Fant ingen navn med verv i teksten. Se eksemplene under.' });
+  }
+  const rows = parsed.map((r) => {
+    const m = matchMember(db, r);
+    return { ...r, memberId: m.member ? m.member.id : null, how: m.how || null, ambiguous: m.ambiguous || 0 };
+  });
+  req.session.vervImport = rows;
+  const members = db.prepare('SELECT id, first_name, last_name, shooter_id FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
+  res.render('verv-import', { title: 'Les inn styre og utvalg fra MittDFS', text, rows, members });
+});
+
+/** Steg 2: lagre verv og utvalgsmedlemskap for radene som er valgt. */
+router.post('/importer-verv/lagre', requireRole('admin'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const rows = req.session.vervImport;
+  if (!Array.isArray(rows)) { req.flash('error', 'Forhåndsvisningen er utløpt. Lim inn teksten på nytt.'); return res.redirect('/styret/importer-verv'); }
+  const chosen = asArray(req.body.include).map(Number);
+  const pick = req.body.member || {};
+  const replace = req.body.replace === '1';
+  const result = { roles: 0, committees: 0, skipped: 0 };
+  tx(db, () => {
+    const selected = rows.map((r, i) => ({ ...r, memberId: int(pick[i]) || null, include: chosen.includes(i) }))
+      .filter((r) => r.include && r.memberId && db.prepare('SELECT 1 FROM members WHERE id = ?').get(r.memberId));
+    result.skipped = rows.length - selected.length;
+    if (replace) {
+      // Erstatt alle styreverv og medlemskap i utvalgene som finnes i innlesingen
+      db.prepare(`DELETE FROM member_roles WHERE role IN (${Object.keys(BOARD_ROLES).map(() => '?').join(',')})`).run(...Object.keys(BOARD_ROLES));
+      for (const name of new Set(selected.filter((r) => r.committee).map((r) => r.committee))) {
+        const c = db.prepare('SELECT id FROM committees WHERE name = ?').get(name);
+        if (c) db.prepare('DELETE FROM committee_members WHERE committee_id = ?').run(c.id);
+      }
+    }
+    for (const r of selected) {
+      if (r.boardRole && BOARD_ROLES[r.boardRole]) {
+        result.roles += db.prepare('INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, ?)').run(r.memberId, r.boardRole).changes;
+        if (r.shooterId) db.prepare('UPDATE members SET shooter_id = COALESCE(shooter_id, ?) WHERE id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE shooter_id = ?)').run(r.shooterId, r.memberId, r.shooterId);
+      } else if (r.committee) {
+        const cid = ensureCommittee(db, r.committee);
+        db.prepare(`INSERT INTO committee_members (committee_id, member_id, role) VALUES (?, ?, ?)
+                    ON CONFLICT(committee_id, member_id) DO UPDATE SET role = excluded.role`).run(cid, r.memberId, r.committeeRole || 'Medlem');
+        result.committees++;
+      }
+    }
+  });
+  delete req.session.vervImport;
+  logActivity(db, req.user.id, 'verv-importert', JSON.stringify(result));
+  req.flash('ok', `Lest inn: ${result.roles} styreverv og ${result.committees} plasser i utvalg${result.skipped ? ` (${result.skipped} rader hoppet over)` : ''}.${replace ? ' Tidligere verv ble erstattet.' : ''}`);
+  res.redirect('/styret');
 });
 
 async function sendInvite(req, res, user) {
@@ -121,3 +234,4 @@ router.post('/brukere/:id', requireRole('admin'), (req, res) => {
 
 module.exports = router;
 module.exports.boardMembers = boardMembers;
+module.exports.committeeList = committeeList;

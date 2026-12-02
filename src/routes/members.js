@@ -4,7 +4,10 @@ const multer = require('multer');
 const { tx, logActivity } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
 const { str, int, asArray, BOARD_ROLES, fullName, today } = require('../helpers');
-const { membersFromCsv, toIsoDate } = require('../csv');
+const { membersFromAny, toIsoDate } = require('../csv');
+const { getSetting, setSetting } = require('../db');
+
+const DEFAULT_MITTDFS_MEMBERS_URL = 'https://mittdfs.no/hovedside/vkskl/medlemmer/';
 
 const router = express.Router();
 // Medlemsregisteret inneholder personopplysninger – kun for styret
@@ -66,15 +69,23 @@ router.post('/ny', (req, res) => {
 });
 
 router.get('/import', (req, res) => {
-  res.render('members/import', { title: 'Importer medlemmer' });
+  res.render('members/import', { title: 'Importer medlemmer', mittdfsUrl: getSetting(req.app.locals.ctx.db, 'mittdfs_members_url', DEFAULT_MITTDFS_MEMBERS_URL) });
+});
+
+router.post('/import/lenke', (req, res) => {
+  const u = String(req.body.url || '').trim();
+  if (/^https:\/\/(www\.)?mittdfs\.no\//i.test(u)) setSetting(req.app.locals.ctx.db, 'mittdfs_members_url', u);
+  else req.flash('error', 'Lenken må være til mittdfs.no.');
+  res.redirect('/medlemmer/import');
 });
 
 router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
   const { db } = req.app.locals.ctx;
-  if (!req.file) { req.flash('error', 'Velg en CSV-fil.'); return res.redirect('/medlemmer/import'); }
-  const { members, unknownHeaders } = membersFromCsv(req.file.buffer);
+  const pasted = String(req.body.text || '').trim();
+  if (!req.file && !pasted) { req.flash('error', 'Last opp en fil eller lim inn medlemslisten.'); return res.redirect('/medlemmer/import'); }
+  const { members, unknownHeaders } = membersFromAny(req.file && req.file.size ? req.file.buffer : Buffer.from(pasted, 'utf8'));
   if (!members.length) {
-    req.flash('error', 'Fant ingen medlemmer i filen. Sjekk at første rad inneholder kolonnenavn som «Fornavn», «Etternavn», «Skytter-ID», «E-post».');
+    req.flash('error', 'Fant ingen medlemmer. Sjekk at tabellen har kolonnenavn som «Fornavn», «Etternavn», «Skytter-ID», «E-post» (ta med overskriftsraden når du kopierer).');
     return res.redirect('/medlemmer/import');
   }
   const result = { created: 0, updated: 0 };
@@ -143,7 +154,9 @@ router.get('/:id', (req, res) => {
   const courses = db.prepare(`SELECT c.*, p.status FROM courses c JOIN course_participants p ON p.course_id = c.id
                               WHERE p.member_id = ? ORDER BY c.date DESC`).all(member.id);
   const user = db.prepare('SELECT id, role, last_seen FROM users WHERE member_id = ?').get(member.id);
-  res.render('members/show', { title: fullName(member), member, roles, purchases, loans, competitions, courses, linkedUser: user });
+  const committees = db.prepare(`SELECT c.id, c.name, cm.role FROM committee_members cm JOIN committees c ON c.id = cm.committee_id
+                                 WHERE cm.member_id = ? ORDER BY c.name`).all(member.id);
+  res.render('members/show', { title: fullName(member), member, roles, purchases, loans, competitions, courses, committees, linkedUser: user });
 });
 
 router.post('/:id', (req, res) => {

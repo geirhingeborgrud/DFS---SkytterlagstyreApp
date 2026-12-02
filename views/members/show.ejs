@@ -3,6 +3,7 @@
 <div class="page-head">
   <h1><%= fullName(member) %> <% if (!member.active) { %><span class="badge">inaktiv</span><% } %></h1>
   <div class="actions"><% roles.forEach(r => { %><span class="badge navy"><%= BOARD_ROLES[r] %></span><% }) %>
+    <% committees.forEach(c => { %><span class="badge"><%= c.name %>: <%= c.role %></span><% }) %>
     <% if (linkedUser) { %><span class="badge"><span class="dot <%= isOnline(linkedUser) ? 'online' : '' %>"></span>Bruker: <%= ROLE_LABELS[linkedUser.role] %></span><% } %></div>
 </div>
 <div class="grid grid-dash">
