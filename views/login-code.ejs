@@ -1,0 +1,10 @@
+<%- include('partials/auth-top') %>
+<form method="post" action="/logg-inn/kode">
+  <%- include('partials/csrf') %>
+  <label for="code">Kode fra mobilappen</label>
+  <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required autofocus maxlength="12" placeholder="123456">
+  <p class="small muted">Åpne Google Authenticator, Microsoft Authenticator eller tilsvarende app og skriv inn den sekssifrede koden for styreappen. Har du ikke mobilen, kan du bruke en av reservekodene dine (f.eks. ABCD-EFGH).</p>
+  <button type="submit">Logg inn</button>
+</form>
+<p class="small center"><a href="/logg-inn">Avbryt</a></p>
+<%- include('partials/auth-bottom') %>

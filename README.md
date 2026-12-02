@@ -45,6 +45,20 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 
 Eieren velger standardtilgang for hele styret (ingen / les / rediger) og kan gi enkeltpersoner Les, Rediger eller Medeier.
 
+## Sikkerhet
+
+- **Tofaktorinnlogging** med kode fra en app på mobilen (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden o.l.).
+  - Påkrevd for Skytterlagadmin og valgfri for andre. Slås på under *Min profil → Tofaktorinnlogging*.
+  - Brukeren får 10 reservekoder som kan brukes én gang hver.
+  - Har noen mistet mobilen, kan en annen Skytterlagadmin nullstille tofaktor under *Styret og tilganger*.
+  - Har den eneste Skytterlagadmin mistet både mobil og reservekoder, kjøres `npm run reset-2fa -- epost@eksempel.no` på serveren.
+- **E-postvarsler** til brukeren ved innlogging fra en ny enhet, ved endret passord, e-postadresse eller tilgangsnivå, når tofaktor slås på, av eller nullstilles, og når en reservekode brukes.
+- **Automatisk utlogging** etter 8 timer uten aktivitet. Det kan endres med `SESSION_IDLE_HOURS`.
+- Når passordet endres, logges brukeren ut på alle andre enheter.
+- **HSTS:** over HTTPS får nettleseren beskjed om aldri å bruke vanlig HTTP mot appen (i 1 år).
+- Passord lagres med scrypt. Appen har også sperre mot passordgjetting, CSRF-vern på alle skjema, streng Content-Security-Policy og tilgangskontroll på serveren for hver side og hvert dokument.
+- **Dependabot** (`.github/dependabot.yml`) lager pull requests når programbibliotekene har sikkerhetsoppdateringer. GitHub Actions kjører testene og `npm audit` ved hver pull request og hver mandag. Slå også på *Settings → Code security → Dependabot alerts* i GitHub.
+
 ## Kom i gang
 
 Krever Node.js 22.13 eller nyere (bruker innebygd SQLite – ingen database å installere).

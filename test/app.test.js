@@ -6,6 +6,7 @@ const { membersFromCsv } = require('../src/csv');
 const { googleCalendarUrl, meetingIcs } = require('../src/calendar');
 const { toRtf } = require('../src/rtf');
 const { makePdf } = require('./pdf-fixture');
+const totp = require('../src/totp');
 
 let app;
 const admin = () => new Client(app.base);
@@ -17,10 +18,27 @@ before(async () => {
   A = admin();
   await A.get('/oppsett');
   const r = await A.submit('/oppsett', { club: 'Østre Bærum Skytterlag', name: 'Ada Admin', email: 'ada@example.com', shooter_id: '9001', password: 'hemmelig-passord', password2: 'hemmelig-passord' });
-  assert.equal(r.status, 200);
-  assert.match(r.text, /Østre Bærum Skytterlag/);
+  // Skytterlagadmin må sette opp tofaktor før noe annet
+  assert.equal(r.status, 302);
+  assert.equal(r.location, '/profil/tofaktor');
+  await enableTwoFactor(A);
+  const home = await A.get('/');
+  assert.equal(home.status, 200);
+  assert.match(home.text, /Østre Bærum Skytterlag/);
 });
 after(() => app.close());
+
+let adaSecret;
+/** Slår på tofaktor for innlogget bruker via skjemaet, slik en bruker gjør det. */
+async function enableTwoFactor(client) {
+  const page = await client.get('/profil/tofaktor');
+  const secret = /data-secret="([A-Z2-7]+)"/.exec(page.text)[1];
+  const done = await client.post('/profil/tofaktor', { action: 'aktiver', code: totp.generate(secret) });
+  assert.equal(done.status, 200);
+  assert.match(done.text, /Reservekoder/);
+  if (!adaSecret) adaSecret = secret;
+  return { secret, codes: [...done.text.matchAll(/<code>([A-Z0-9]{4}-[A-Z0-9]{4})<\/code>/g)].map((m) => m[1]) };
+}
 
 function inviteToken(email) {
   return app.db.prepare('SELECT invite_token FROM users WHERE email = ?').get(email).invite_token;
@@ -884,6 +902,107 @@ test('sikkerhetskopi: lesbar kopi for Word, Excel og Obsidian med lenker som vir
   assert.ok(!Object.keys(only).some((n) => n.startsWith('uploads/')));
   assert.ok(only['Lesbar/Start her.md']);
   assert.match((await A.get('/admin')).text, /lesbar kopi/);
+});
+
+test('sikkerhet: tofaktor ved innlogging, reservekoder og krav for Skytterlagadmin', async () => {
+  // Ada (Skytterlagadmin med tofaktor) logger inn: passord alene slipper ikke inn
+  const c = new Client(app.base);
+  await c.get('/logg-inn');
+  const step1 = await c.post('/logg-inn', { email: 'ada@example.com', password: 'hemmelig-passord' });
+  assert.equal(step1.location, '/logg-inn/kode');
+  assert.equal((await c.get('/')).location, '/logg-inn');
+  await c.get('/logg-inn/kode');
+  assert.equal((await c.post('/logg-inn/kode', { code: '000000' })).status, 401);
+  const ok = await c.post('/logg-inn/kode', { code: totp.generate(adaSecret, Date.now() + 30000) });
+  assert.equal(ok.location, '/');
+  assert.equal((await c.get('/')).status, 200);
+  // Samme kode kan ikke brukes på nytt
+  const c2 = new Client(app.base);
+  await c2.get('/logg-inn');
+  await c2.post('/logg-inn', { email: 'ada@example.com', password: 'hemmelig-passord' });
+  await c2.get('/logg-inn/kode');
+  assert.equal((await c2.post('/logg-inn/kode', { code: totp.generate(adaSecret, Date.now() + 30000) })).status, 401);
+  // Skytterlagadmin kan ikke slå av tofaktor
+  await c.get('/profil/tofaktor');
+  await c.post('/profil/tofaktor', { action: 'slaav', password: 'hemmelig-passord', code: totp.generate(adaSecret, Date.now() - 30000) });
+  assert.equal(app.db.prepare("SELECT totp_enabled FROM users WHERE email = 'ada@example.com'").get().totp_enabled, 1);
+
+  // Kari (tillitsvalgt) slår på tofaktor frivillig, logger inn med reservekode, og slår det av igjen
+  const kari = await loginAs('kari@example.com');
+  assert.equal((await kari.get('/')).status, 200, 'tofaktor er valgfritt for andre enn Skytterlagadmin');
+  const { secret, codes } = await enableTwoFactor(kari);
+  assert.equal(codes.length, 10);
+  const k2 = new Client(app.base);
+  await k2.get('/logg-inn');
+  await k2.post('/logg-inn', { email: 'kari@example.com', password: 'passord-som-er-langt' });
+  await k2.get('/logg-inn/kode');
+  assert.equal((await k2.post('/logg-inn/kode', { code: codes[0].toLowerCase() })).location, '/');
+  const k3 = new Client(app.base);
+  await k3.get('/logg-inn');
+  await k3.post('/logg-inn', { email: 'kari@example.com', password: 'passord-som-er-langt' });
+  await k3.get('/logg-inn/kode');
+  assert.equal((await k3.post('/logg-inn/kode', { code: codes[0] })).status, 401, 'reservekoder er engangskoder');
+  // Skytterlagadmin nullstiller tofaktor for Kari (mistet mobil) – Kari logges ut og varsles
+  const kariId = app.db.prepare("SELECT id FROM users WHERE email = 'kari@example.com'").get().id;
+  app.sent.length = 0;
+  await A.get('/styret');
+  await A.post(`/styret/brukere/${kariId}/nullstill-tofaktor`, {});
+  assert.equal(app.db.prepare('SELECT totp_enabled FROM users WHERE id = ?').get(kariId).totp_enabled, 0);
+  assert.equal((await k2.get('/')).location, '/logg-inn');
+  assert.ok(app.sent.some((m) => m.to === 'kari@example.com' && /tofaktorinnlogging er nullstilt/.test(m.subject)));
+  assert.ok(secret);
+
+  // Ny Skytterlagadmin uten tofaktor stoppes til det er satt opp
+  const kariUser = app.db.prepare('SELECT * FROM users WHERE id = ?').get(kariId);
+  await A.get('/styret');
+  await A.post(`/styret/brukere/${kariId}`, { name: kariUser.name, email: kariUser.email, role: 'admin', active: '1', member_id: kariUser.member_id });
+  assert.ok(app.sent.some((m) => m.to === 'kari@example.com' && /tilgangsnivået ditt er endret/.test(m.subject) && /Skytterlagadmin/.test(m.text)));
+  const kAdmin = await loginAs('kari@example.com');
+  assert.equal((await kAdmin.get('/')).location, '/profil/tofaktor');
+  assert.equal((await kAdmin.get('/dokumenter')).location, '/profil/tofaktor');
+  await kAdmin.get('/profil/tofaktor');
+  assert.equal((await kAdmin.post('/admin/innstillinger', { club: 'Hacket' })).status, 403);
+  await A.get('/styret');
+  await A.post(`/styret/brukere/${kariId}`, { name: kariUser.name, email: kariUser.email, role: 'styre', active: '1', member_id: kariUser.member_id });
+});
+
+test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => {
+  // Innlogging fra ny enhet gir e-post – samme enhet gir ikke ny e-post
+  app.sent.length = 0;
+  const kari = await loginAs('kari@example.com');
+  assert.ok(app.sent.some((m) => m.to === 'kari@example.com' && /ny enhet/.test(m.subject)), JSON.stringify(app.sent.map((m) => m.subject)));
+  app.sent.length = 0;
+  await kari.post('/logg-ut', {});
+  await kari.get('/logg-inn');
+  await kari.post('/logg-inn', { email: 'kari@example.com', password: 'passord-som-er-langt' });
+  assert.equal(app.sent.filter((m) => /ny enhet/.test(m.subject)).length, 0);
+  assert.match((await kari.get('/profil')).text, /Enheter du har logget inn fra/);
+
+  // Passordbytte: e-post, og andre økter logges ut
+  const other = await loginAs('kari@example.com');
+  await kari.get('/profil');
+  await kari.post('/profil/passord', { current: 'passord-som-er-langt', password: 'nytt-langt-passord', password2: 'nytt-langt-passord' });
+  assert.ok(app.sent.some((m) => m.to === 'kari@example.com' && /passordet ditt er endret/.test(m.subject)));
+  assert.equal((await other.get('/')).location, '/logg-inn');
+  assert.equal((await kari.get('/')).status, 200);
+  await kari.get('/profil');
+  await kari.post('/profil/passord', { current: 'nytt-langt-passord', password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
+
+  // Automatisk utlogging etter 8 timer uten aktivitet
+  const sid = decodeURIComponent(kari.jar.get('styreapp.sid')).slice(2).split('.')[0];
+  const row = app.db.prepare('SELECT data FROM sessions WHERE sid = ?').get(sid);
+  const data = JSON.parse(row.data);
+  data.lastActivity = Date.now() - 9 * 3600 * 1000;
+  app.db.prepare('UPDATE sessions SET data = ? WHERE sid = ?').run(JSON.stringify(data), sid);
+  const timedOut = await kari.get('/dokumenter');
+  assert.equal(timedOut.location, '/logg-inn');
+  assert.match((await kari.get('/logg-inn')).text, /logget ut etter 8 timer uten aktivitet/);
+
+  // HSTS bare over HTTPS (bak proxy som setter X-Forwarded-Proto)
+  const https = await fetch(`${app.base}/logg-inn`, { headers: { 'x-forwarded-proto': 'https' } });
+  assert.equal(https.headers.get('strict-transport-security'), 'max-age=31536000');
+  const http = await fetch(`${app.base}/logg-inn`);
+  assert.equal(http.headers.get('strict-transport-security'), null);
 });
 
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {

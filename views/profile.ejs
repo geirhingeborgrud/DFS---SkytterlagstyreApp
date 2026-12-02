@@ -30,5 +30,18 @@
     <label for="password2">Gjenta nytt passord</label><input id="password2" name="password2" type="password" required minlength="10" autocomplete="new-password">
     <div class="form-actions"><button>Bytt passord</button></div>
   </form>
+  <div class="card">
+    <h2>Tofaktorinnlogging</h2>
+    <% if (currentUser.totp_enabled) { %>
+      <p><span class="badge ok">Slått på</span> Reservekoder igjen: <%= recoveryLeft %></p>
+    <% } else { %>
+      <p><span class="badge warn">Av</span> Med tofaktor trenger du både passord og en kode fra mobilen. Da kommer ingen inn selv om passordet blir stjålet.</p>
+    <% } %>
+    <a class="btn <%= currentUser.totp_enabled ? 'secondary' : '' %>" href="/profil/tofaktor"><%= currentUser.totp_enabled ? 'Administrer' : 'Slå på' %></a>
+    <h3>Enheter du har logget inn fra</h3>
+    <% if (!devices.length) { %><p class="empty">Ingen registrert ennå.</p><% } %>
+    <ul class="list"><% devices.forEach(d => { %><li><span><%= d.label %></span><span class="small muted">sist <%= fmtDateTime(d.last_seen) %></span></li><% }) %></ul>
+    <p class="small muted">Du får e-post når noen logger inn fra en ny enhet, når passordet eller tilgangsnivået endres, og når tofaktor slås av eller på. Du logges ut automatisk etter <%= idleHours %> timer uten aktivitet.</p>
+  </div>
 </div>
 <%- include('partials/footer') %>

@@ -3,7 +3,8 @@ const express = require('express');
 const multer = require('multer');
 const { logActivity, tx } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
-const { str, int, asArray, BOARD_CORE, BOARD_ROLES, fullName } = require('../helpers');
+const { str, int, asArray, BOARD_CORE, BOARD_ROLES, ROLE_LABELS, fullName } = require('../helpers');
+const security = require('../security');
 const { parseVerv, matchMember, readUpload } = require('../verv-import');
 const { issueInvite, baseUrl } = require('./auth');
 
@@ -29,7 +30,7 @@ router.get('/', (req, res) => {
   const { db } = req.app.locals.ctx;
   const board = boardMembers(db);
   const users = db.prepare(`SELECT u.id, u.name, u.email, u.phone, u.role, u.active, u.last_seen, u.member_id,
-                                   u.password_hash IS NOT NULL AS has_password
+                                   u.password_hash IS NOT NULL AS has_password, u.totp_enabled
                             FROM users u ORDER BY u.active DESC, u.name`).all();
   const linkedIds = new Set(users.map((u) => u.member_id).filter(Boolean));
   const members = db.prepare('SELECT id, first_name, last_name, email FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
@@ -226,9 +227,37 @@ router.post('/brukere/:id', requireRole('admin'), (req, res) => {
   }
   db.prepare('UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, member_id = ? WHERE id = ?')
     .run(str(req.body.name) || user.name, email, str(req.body.phone), role, active, memberId, user.id);
-  if (!active) db.prepare('DELETE FROM sessions WHERE data LIKE ?').run(`%"userId":${user.id}}%`);
+  if (!active) security.endSessions(db, user.id);
   logActivity(db, req.user.id, 'bruker-endret', `${user.name}: ${role}${active ? '' : ', deaktivert'}`);
+  // Varsle brukeren om endret tilgangsnivå (til gammel adresse hvis e-posten også ble endret)
+  if (role !== user.role) {
+    security.notifyUser(req, user, 'tilgangsnivået ditt er endret', [
+      `${req.user.name} har endret tilgangsnivået ditt i styreappen fra «${ROLE_LABELS[user.role]}» til «${ROLE_LABELS[role]}».`,
+      ...(role === 'admin' && !user.totp_enabled ? ['', 'Som Skytterlagadmin må du slå på tofaktorinnlogging neste gang du logger inn.'] : []),
+    ]);
+  }
+  if (email.toLowerCase() !== user.email.toLowerCase()) {
+    security.notifyUser(req, user, 'e-postadressen din er endret', [`${req.user.name} har endret e-postadressen for innlogging fra ${user.email} til ${email}.`]);
+  }
+  if (user.active && !active) {
+    security.notifyUser(req, user, 'tilgangen din er stengt', [`${req.user.name} har deaktivert brukeren din i styreappen.`]);
+  }
   req.flash('ok', `${user.name} er oppdatert.`);
+  res.redirect('/styret');
+});
+
+router.post('/brukere/:id/nullstill-tofaktor', requireRole('admin'), (req, res) => {
+  const { db } = req.app.locals.ctx;
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
+  if (!user || user.id === req.user.id) return res.redirect('/styret');
+  db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?').run(user.id);
+  security.endSessions(db, user.id);
+  logActivity(db, req.user.id, 'tofaktor-nullstilt', user.name);
+  security.notifyUser(req, user, 'tofaktorinnlogging er nullstilt', [
+    `${req.user.name} har nullstilt tofaktorinnloggingen din (f.eks. fordi du har fått ny mobil).`,
+    'Sett den opp på nytt under Min profil → Tofaktorinnlogging. Den gamle oppføringen i autentiseringsappen kan slettes.',
+  ]);
+  req.flash('ok', `Tofaktor er nullstilt for ${user.name}, og brukeren er logget ut.`);
   res.redirect('/styret');
 });
 

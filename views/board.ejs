@@ -79,6 +79,8 @@
             <span class="dot <%= isOnline(u) ? 'online' : '' %>"></span><%= isOnline(u) ? 'Pålogget nå' : (u.last_seen ? 'Sist sett ' + fmtDateTime(new Date(u.last_seen).toISOString()) : (u.has_password ? 'Aldri innlogget' : 'Ikke akseptert invitasjon')) %></div>
           <div class="actions"><button class="small">Lagre</button></div>
         </form>
+        <span class="small"><%= u.totp_enabled ? '🔐 Tofaktor på' : (u.role === 'admin' ? '⚠ Tofaktor ikke satt opp' : 'Tofaktor av') %></span>
+        <% if (u.totp_enabled && u.id !== currentUser.id) { %><form method="post" action="/styret/brukere/<%= u.id %>/nullstill-tofaktor" data-confirm="Nullstille tofaktor for <%= u.name %>? Brukes når noen har mistet mobilen. De må sette det opp på nytt ved neste innlogging."><%- include('partials/csrf') %><button class="link small">Nullstill tofaktor</button></form><% } %>
         <% if (u.active && u.id !== currentUser.id) { %><form method="post" action="/styret/brukere/<%= u.id %>/inviter"><%- include('partials/csrf') %><button class="link small"><%= u.has_password ? 'Send ny innloggingslenke' : 'Send invitasjon på nytt' %></button></form><% } %>
       </td>
     </tr>

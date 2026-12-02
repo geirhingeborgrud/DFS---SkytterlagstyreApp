@@ -225,3 +225,6 @@ mark { background: #fff1a8; color: inherit; padding: 0 .1rem; border-radius: 2px
 
 label.check { font-weight: normal; display: flex; gap: .45rem; align-items: baseline; margin: .6rem 0; }
 ul.tight { margin: .1rem 0; }
+.qr { max-width: 220px; background: #fff; padding: 8px; border-radius: 6px; } .qr svg { display: block; width: 100%; height: auto; }
+code.secret { font-size: 1.05rem; letter-spacing: .05em; word-break: break-all; }
+ol.codes { columns: 2; font-size: 1.15rem; line-height: 1.9; } ol.codes code { letter-spacing: .08em; }

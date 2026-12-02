@@ -44,7 +44,23 @@ CREATE TABLE IF NOT EXISTS users (
   active         INTEGER NOT NULL DEFAULT 1,
   invite_token   TEXT,
   invite_expires TEXT,
+  totp_secret    TEXT,                       -- tofaktor: hemmelig nøkkel (base32)
+  totp_enabled   INTEGER NOT NULL DEFAULT 0,
+  totp_last_step INTEGER,                    -- siste brukte kodeperiode (hindrer gjenbruk av kode)
+  totp_recovery  TEXT,                       -- JSON-liste med hashede reservekoder
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Enheter (nettlesere) brukeren har logget inn fra – brukes til varsel ved innlogging fra ny enhet
+CREATE TABLE IF NOT EXISTS user_devices (
+  id          INTEGER PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_hash TEXT NOT NULL,
+  user_agent  TEXT,
+  ip          TEXT,
+  first_seen  TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen   TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (user_id, device_hash)
 );
 
 -- Avsnitt i årsberetningen som skrives og godkjennes av valgkomité, ungdomsleder og revisor
@@ -554,6 +570,12 @@ function migrate(db) {
       db.exec('PRAGMA foreign_keys = ON;');
     }
   }
+  // v1.11.0: tofaktorinnlogging
+  const cols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!cols.includes('totp_secret')) db.exec('ALTER TABLE users ADD COLUMN totp_secret TEXT');
+  if (!cols.includes('totp_enabled')) db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('totp_last_step')) db.exec('ALTER TABLE users ADD COLUMN totp_last_step INTEGER');
+  if (!cols.includes('totp_recovery')) db.exec('ALTER TABLE users ADD COLUMN totp_recovery TEXT');
 }
 
 function seed(db) {

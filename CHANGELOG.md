@@ -8,6 +8,22 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.11.0] – 2026-12-02
+
+### Lagt til
+- **Tofaktorinnlogging** med kode fra en autentiseringsapp på mobilen (QR-kode og 10 reservekoder).
+  - Påkrevd for Skytterlagadmin og valgfri for andre.
+  - Skytterlagadmin kan nullstille tofaktor for andre.
+  - Skriptet `npm run reset-2fa` er en nødløsning på serveren.
+- **E-postvarsler** ved innlogging fra ny enhet, endret passord, e-post eller tilgangsnivå, deaktivert bruker, endringer i tofaktor og bruk av reservekode.
+- *Min profil* viser enhetene man har logget inn fra.
+- **Automatisk utlogging** etter 8 timer uten aktivitet (`SESSION_IDLE_HOURS`).
+- **HSTS** når appen nås over HTTPS.
+- **Dependabot** og **GitHub Actions**, som kjører tester og sikkerhetssjekk av programbibliotekene ved pull requests og ukentlig.
+
+### Endret
+- Når passordet endres, logges brukeren ut på alle andre enheter. Det gjelder også ved «glemt passord».
+
 ## [1.10.0] – 2026-12-02
 
 ### Lagt til

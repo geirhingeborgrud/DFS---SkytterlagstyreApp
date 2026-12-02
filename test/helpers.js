@@ -26,7 +26,10 @@ async function startApp() {
 
 /** Minimal nettleser: holder på cookie og CSRF-token. */
 class Client {
-  constructor(base) { this.base = base; this.cookie = ''; this.csrf = null; }
+  constructor(base) { this.base = base; this.jar = new Map(); this.csrf = null; }
+  /** Alle informasjonskapsler som én Cookie-header (økt og enhet). */
+  get cookie() { return [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '); }
+  set cookie(v) { this.jar = new Map(); if (v) for (const p of v.split(';')) { const i = p.indexOf('='); if (i > 0) this.jar.set(p.slice(0, i).trim(), p.slice(i + 1).trim()); } }
   async req(method, url, body, { multipart } = {}) {
     const headers = { cookie: this.cookie };
     let payload;
@@ -46,8 +49,11 @@ class Client {
       payload = p;
     }
     const res = await fetch(this.base + url, { method, headers, body: payload, redirect: 'manual' });
-    const set = res.headers.get('set-cookie');
-    if (set) this.cookie = set.split(';')[0];
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const i = pair.indexOf('=');
+      this.jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+    }
     const buf = Buffer.from(await res.arrayBuffer());
     const text = buf.toString('utf8');
     const m = /name="_csrf" value="([^"]+)"/.exec(text);

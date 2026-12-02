@@ -11,6 +11,7 @@ const auth = require('./auth');
 const helpers = require('./helpers');
 const { LEVEL_LABELS } = require('./permissions');
 const reportSections = require('./report-sections');
+const security = require('./security');
 const appVersion = require('./version');
 
 /**
@@ -25,7 +26,7 @@ const appVersion = require('./version');
 function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookies = false }) {
   fs.mkdirSync(uploadDir, { recursive: true });
   const app = express();
-  app.locals.ctx = { db, mailer, uploadDir, baseUrl };
+  app.locals.ctx = { db, mailer, uploadDir, baseUrl, secureCookies };
 
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
@@ -36,6 +37,8 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'same-origin');
+    // HSTS: når appen nås over HTTPS, skal nettleseren aldri bruke vanlig HTTP mot den igjen (1 år)
+    if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
     res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://e.issuu.com https://issuu.com https://skytebaneguide.no https://www.skytebaneguide.no");
     next();
   });
@@ -55,14 +58,16 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: secureCookies, maxAge: 1000 * 60 * 60 * 24 * 14 },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: secureCookies, maxAge: security.IDLE_MS },
   }));
+  // Automatisk utlogging etter en periode uten aktivitet (SESSION_IDLE_HOURS, standard 8 timer)
+  app.use(security.idleTimeout);
 
   // Last inn innlogget bruker og felles visningsvariabler
   app.use((req, res, next) => {
     req.user = null;
     if (req.session.userId) {
-      const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen FROM users WHERE id = ?').get(req.session.userId);
+      const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen, totp_enabled FROM users WHERE id = ?').get(req.session.userId);
       if (u && u.active) {
         u.boardRoles = u.member_id
           ? db.prepare('SELECT role FROM member_roles WHERE member_id = ?').all(u.member_id).map((r) => r.role)
@@ -108,6 +113,16 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   app.use((req, res, next) => {
     const hasUsers = db.prepare('SELECT 1 FROM users LIMIT 1').get();
     if (!hasUsers && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
+    next();
+  });
+
+  // Skytterlagadmin må ha tofaktorinnlogging: send til oppsett før noe annet
+  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon)/;
+  app.use((req, res, next) => {
+    if (req.user && req.user.role === 'admin' && !req.user.totp_enabled && !TWO_FACTOR_EXEMPT.test(req.path)) {
+      if (req.method !== 'GET') return res.status(403).render('error', { title: 'Tofaktor kreves', message: 'Skytterlagadmin må slå på tofaktorinnlogging før de kan gjøre endringer.' });
+      return res.redirect('/profil/tofaktor');
+    }
     next();
   });
 
