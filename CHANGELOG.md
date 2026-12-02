@@ -8,6 +8,20 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.6.0] – 2026-12-02
+
+### Endret
+- «Årsrapport» heter nå **Årsberetning** (mappe, meny, utkast). Eksisterende mappe får nytt navn automatisk.
+
+### Lagt til
+- Tre avsnitt i årsberetningen som skrives og godkjennes av andre enn styret:
+  - **Valgkomiteens innstilling**: skrives av nivået Valgkomité eller vervet Valgkomité.
+  - **Ungdomsleders beretning**: skrives av den som har vervet Ungdomsleder.
+  - **Revisjonsberetning**: skrives av nivået Revisor eller vervet Revisor. Revisor får en mal å justere, og signerer.
+- Hvert avsnitt har en mal fylt ut fra appen. Utkastet er bare synlig for den som skriver det, og publiseres i årsberetningen først når det godkjennes. Godkjenningen lagres med navn, sted og tidspunkt, og flere kan signere.
+- En godkjent tekst kan redigeres. Endringen blir et nytt utkast, og årsberetningen viser forrige godkjente tekst til den er godkjent på nytt. Godkjenningen kan også trekkes tilbake.
+- Ny side som viser hele årsberetningen klar for utskrift. Word-utkastet tar også med de godkjente avsnittene.
+
 ## [1.5.0] – 2026-12-02
 
 ### Lagt til

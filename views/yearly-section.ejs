@@ -1,0 +1,53 @@
+<%- include('partials/header') %>
+<div class="crumbs no-print"><% if (currentUser.role !== 'valg') { %><a href="/arsdokumenter?ar=<%= year %>">Årsmelding og årsberetning</a> · <% } %><a href="/arsdokumenter/<%= year %>/beretning">Årsberetning <%= year %></a></div>
+<div class="page-head"><h1><%= def.title %> <%= year %></h1>
+  <form method="get" action="/arsdokumenter/beretning/<%= key %>" class="no-print"><select name="ar" aria-label="År" data-autosubmit><% years.forEach(y => { %><option value="<%= y %>" <%= y === year ? 'selected' : '' %>><%= y %></option><% }) %></select></form></div>
+
+<p><span class="badge <%= status.key === 'godkjent' ? 'ok' : (status.key === 'tom' ? '' : 'warn') %>"><%= status.label %></span>
+  <% if (sec && sec.approved_at) { %><span class="small muted"> · sist godkjent <%= fmtDateTime(sec.approved_at) %></span><% } %></p>
+
+<% if (canEdit) { %>
+<div class="card">
+  <h2><%= sec && sec.approved_text != null ? 'Rediger' : 'Skriv' %></h2>
+  <p class="small muted">
+    <% if (sec && sec.approved_text != null) { %>Endringer lagres som et nytt utkast. Årsberetningen viser den forrige godkjente teksten helt til du godkjenner på nytt. Når du godkjenner på nytt, nullstilles signaturene.
+    <% } else { %>Teksten er bare synlig for <%= def.author.toLowerCase() %> til den er godkjent. Da publiseres den i årsberetningen.<% } %>
+    Linjer som starter med «- » blir punktliste. Tekst i [hakeparentes] er plassholdere som må fylles ut.</p>
+  <% if (fromTemplate) { %><div class="flash warn">Malen er hentet inn. Den er ikke lagret før du trykker «Lagre utkast».</div><% } %>
+  <form method="post" action="/arsdokumenter/<%= year %>/beretning/<%= key %>"><%- include('partials/csrf') %>
+    <textarea name="text" class="tall" aria-label="<%= def.title %>"><%= draft %></textarea>
+    <div class="actions">
+      <button name="action" value="lagre">Lagre utkast</button>
+      <a class="btn secondary" href="?mal=1">Hent malen på nytt</a>
+    </div>
+    <hr>
+    <h3><%= def.approveLabel %></h3>
+    <div class="grid grid-2">
+      <div><label for="place">Sted</label><input id="place" name="place" type="text" maxlength="80" placeholder="F.eks. Bærum"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="confirm" value="1"> Teksten er ferdig og kan publiseres i årsberetningen<% if (key === 'revisjon') { %>. Jeg signerer revisjonsberetningen med mitt navn.<% } %></label>
+    <div class="actions"><button name="action" value="godkjenn"><%= def.approveLabel %></button></div>
+  </form>
+</div>
+<% } %>
+
+<div class="card">
+  <h2>Publisert i årsberetningen</h2>
+  <% if (!sec || sec.approved_text == null) { %>
+    <p class="empty">Ikke godkjent ennå. Årsberetningen viser «<%= def.title %> er ikke godkjent ennå».</p>
+  <% } else { %>
+    <div class="letter"><%= sec.approved_text %></div>
+    <p class="small muted"><%= signatureText %></p>
+    <% if (canEdit) { %>
+    <div class="actions">
+      <% if (!signed && status.key === 'godkjent') { %>
+      <form method="post" action="/arsdokumenter/<%= year %>/beretning/<%= key %>"><%- include('partials/csrf') %><input type="hidden" name="action" value="medsigner">
+        <input name="place" type="text" maxlength="80" placeholder="Sted" aria-label="Sted"> <button class="secondary">Signer også</button></form>
+      <% } %>
+      <form method="post" action="/arsdokumenter/<%= year %>/beretning/<%= key %>" data-confirm="Trekke tilbake godkjenningen? Avsnittet fjernes fra årsberetningen til det godkjennes på nytt."><%- include('partials/csrf') %><input type="hidden" name="action" value="trekk">
+        <button class="secondary danger">Trekk tilbake godkjenning</button></form>
+    </div>
+    <% } %>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

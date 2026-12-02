@@ -1,6 +1,6 @@
 {
   "name": "skytterlag-styreapp",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Styreverktøy for skytterlag i Det frivillige Skyttervesen (DFS): årshjul, styremøter, dokumentarkiv med tilgangsnivåer og e-post til styret.",
   "main": "src/server.js",
   "private": true,

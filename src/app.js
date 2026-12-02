@@ -10,6 +10,7 @@ const { SqliteStore } = require('./session-store');
 const auth = require('./auth');
 const helpers = require('./helpers');
 const { LEVEL_LABELS } = require('./permissions');
+const reportSections = require('./report-sections');
 const appVersion = require('./version');
 
 /**
@@ -83,6 +84,8 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
       logoVersion: getSetting(db, 'logo_file', '').slice(0, 8),
       path: req.path,
       LEVEL_LABELS,
+      reportSections: reportSections.editableSections(req.user),
+      REPORT_SECTIONS: reportSections.SECTIONS,
       appVersion,
       flash: req.session.flash || null,
       csrfToken: () => auth.csrfToken(req),
@@ -119,7 +122,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Valgkomiteen ser bare styret/utvalg, medlemmer og SkytterNorge (pluss egen profil)
-  const VALG_ALLOWED = /^\/(styret\/?$|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
+  const VALG_ALLOWED = /^\/(styret\/?$|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
   app.use((req, res, next) => {
     if (!req.user || req.user.role !== 'valg') return next();
     if (req.path === '/') return res.redirect('/styret');

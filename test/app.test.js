@@ -279,7 +279,7 @@ test('treninger (ukentlig serie) og stevner vises i kalenderen', async () => {
   assert.match(cal.text, /Påmeldingsfrist: Julestevne/);
 });
 
-test('årsmelding og årsrapport: mappe per år og utkast som RTF', async () => {
+test('årsmelding og årsberetning: mappe per år og utkast som RTF', async () => {
   const page = await A.get('/arsdokumenter?ar=2026');
   assert.equal(page.status, 200);
   const r = await A.submit('/arsdokumenter/2026/utkast', { type: 'melding' });
@@ -295,7 +295,7 @@ test('årsmelding og årsrapport: mappe per år og utkast som RTF', async () => 
   await A.post('/arsdokumenter/2026/utkast', { type: 'melding' });
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ?').get(doc.id).n, 2);
   await A.post('/arsdokumenter/2026/utkast', { type: 'rapport' });
-  assert.ok(app.db.prepare("SELECT 1 FROM documents WHERE title = 'Årsrapport 2026 – utkast'").get());
+  assert.ok(app.db.prepare("SELECT 1 FROM documents WHERE title = 'Årsberetning 2026 – utkast'").get());
 });
 
 test('stillingsinstrukser: sjekkliste som innehaver av vervet kan krysse av', async () => {
@@ -619,6 +619,88 @@ test('nivå Valgkomité: ser styret/utvalg, medlemmer med kontaktinfo og Skytter
   // Kan ikke endre noe
   assert.equal((await siri.post(`/medlemmer/${ids.ola}`, { ...ola })).status, 403);
   assert.equal((await siri.post('/skytternorge/kurs', { title: 'Test' })).status, 403);
+});
+
+test('årsberetning: valgkomité, ungdomsleder og revisor skriver og godkjenner egne avsnitt', async () => {
+  const { canEditSection } = require('../src/report-sections');
+  assert.equal(canEditSection({ role: 'les', boardRoles: [] }, 'revisjon'), true);
+  assert.equal(canEditSection({ role: 'admin', boardRoles: [] }, 'revisjon'), false);
+  assert.equal(canEditSection({ role: 'styre', boardRoles: ['valgkomite'] }, 'valgkomite'), true);
+
+  const url = '/arsdokumenter/2026/beretning/valgkomite';
+  const siri = await loginAs('siri@example.com'); // nivå Valgkomité
+  const kari = await loginAs('kari@example.com'); // tillitsvalgt
+  const redirect = await siri.get('/arsdokumenter/beretning/valgkomite?ar=2026');
+  assert.equal(redirect.location, url);
+  const page = await siri.get(url);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Valgkomiteens innstilling til årsmøtet 2027/);
+  assert.match(page.text, /href="\/arsdokumenter\/beretning\/valgkomite"/); // i menyen
+
+  // Utkast er bare synlig for valgkomiteen
+  await siri.post(url, { action: 'lagre', text: 'Styreleder: Bjørn Berg – gjenvalg' });
+  assert.match((await siri.get(url)).text, /gjenvalg/);
+  const report = await A.get('/arsdokumenter/2026/beretning');
+  assert.doesNotMatch(report.text, /gjenvalg/);
+  assert.match(report.text, /Valgkomiteens innstilling er ikke godkjent ennå/);
+  assert.doesNotMatch((await A.get(url)).text, /gjenvalg/);
+  // Styret og admin kan ikke skrive i innstillingen
+  await A.get(url);
+  assert.equal((await A.post(url, { action: 'lagre', text: 'x' })).status, 403);
+  await kari.get(url);
+  assert.equal((await kari.post(url, { action: 'godkjenn', text: 'x', confirm: '1' })).status, 403);
+
+  // Godkjenning krever avkrysning
+  await siri.get(url);
+  await siri.post(url, { action: 'godkjenn', text: 'Styreleder: Bjørn Berg – gjenvalg' });
+  assert.doesNotMatch((await A.get('/arsdokumenter/2026/beretning')).text, /gjenvalg/);
+  await siri.post(url, { action: 'godkjenn', text: 'Styreleder: Bjørn Berg – gjenvalg', confirm: '1', place: 'Bærum' });
+  let pub = (await A.get('/arsdokumenter/2026/beretning')).text;
+  assert.match(pub, /gjenvalg/);
+  assert.match(pub, /Godkjent elektronisk av Siri[^<]*Valgkomiteen[^<]*Bærum/);
+
+  // Redigere godkjent innstilling: endringen publiseres først når den godkjennes på nytt
+  await siri.get(url);
+  await siri.post(url, { action: 'lagre', text: 'Styreleder: Kari Nordmann – ny' });
+  pub = (await A.get('/arsdokumenter/2026/beretning')).text;
+  assert.match(pub, /Bjørn Berg – gjenvalg/);
+  assert.doesNotMatch(pub, /Kari Nordmann – ny/);
+  assert.match((await siri.get(url)).text, /nye endringer venter på godkjenning/);
+  await siri.post(url, { action: 'godkjenn', text: 'Styreleder: Kari Nordmann – ny', confirm: '1' });
+  pub = (await A.get('/arsdokumenter/2026/beretning')).text;
+  assert.match(pub, /Kari Nordmann – ny/);
+  assert.doesNotMatch(pub, /Bjørn Berg – gjenvalg/);
+  // Trekke tilbake
+  await siri.get(url);
+  await siri.post(url, { action: 'trekk' });
+  assert.doesNotMatch((await A.get('/arsdokumenter/2026/beretning')).text, /Kari Nordmann – ny/);
+  await siri.post(url, { action: 'godkjenn', text: 'Styreleder: Kari Nordmann – ny', confirm: '1' });
+
+  // Ungdomsleder og revisor (her via verv)
+  app.db.prepare("INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, 'ungdomsleder'), (?, 'revisor')").run(ids.kari, ids.kari);
+  const uurl = '/arsdokumenter/2026/beretning/ungdom';
+  assert.match((await kari.get(uurl)).text, /Ungdomsleders beretning for 2026/);
+  await kari.post(uurl, { action: 'godkjenn', text: 'Ungdomsgruppen har hatt en god sesong.', confirm: '1' });
+  await siri.get(uurl);
+  assert.equal((await siri.post(uurl, { action: 'lagre', text: 'x' })).status, 403);
+  const rurl = '/arsdokumenter/2026/beretning/revisjon';
+  const tpl = (await kari.get(rurl)).text;
+  assert.match(tpl, /Revisjonsberetning for Østre Bærum Skytterlag – regnskapsåret 2026/);
+  assert.match(tpl, /anbefaler at årsmøtet godkjenner regnskapet for 2026/);
+  await kari.post(rurl, { action: 'godkjenn', text: 'Regnskapet er revidert uten merknader.', confirm: '1', place: 'Bærum' });
+  pub = (await A.get('/arsdokumenter/2026/beretning')).text;
+  assert.match(pub, /Ungdomsgruppen har hatt en god sesong/);
+  assert.match(pub, /Regnskapet er revidert uten merknader/);
+  assert.match(pub, /Kari Nordmann \(Revisor\), Bærum/);
+
+  // Word-utkastet tar med de godkjente avsnittene
+  await A.get('/arsdokumenter?ar=2026');
+  await A.post('/arsdokumenter/2026/utkast', { type: 'rapport' });
+  const doc = app.db.prepare("SELECT id FROM documents WHERE title = 'Årsberetning 2026 – utkast'").get();
+  const rtf = (await A.get(`/dokumenter/${doc.id}/last-ned`)).text;
+  assert.match(rtf, /Revisjonsberetning/);
+  assert.match(rtf, /Regnskapet er revidert uten merknader/);
+  app.db.prepare("DELETE FROM member_roles WHERE member_id = ? AND role IN ('ungdomsleder','revisor')").run(ids.kari);
 });
 
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {

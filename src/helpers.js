@@ -7,7 +7,7 @@ const ROLE_DESCRIPTIONS = {
   admin: 'Full tilgang: brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter.',
   styre: 'Bruker alle styrefunksjonene: møter, dokumenter, e-post, medlemmer, treninger, stevner m.m.',
   les: 'Leser alt som er nødvendig for revisjon (dokumenter, møter, medlemmer, våpen- og ammoregister), men kan ikke endre noe.',
-  valg: 'Ser styret og utvalg, medlemsregisteret med e-post og telefon, og SkytterNorge. Ingen tilgang til møter, dokumenter eller registre.',
+  valg: 'Ser styret og utvalg, medlemsregisteret med e-post og telefon, og SkytterNorge, og skriver og godkjenner valgkomiteens innstilling i årsberetningen. Ingen tilgang til møter, dokumenter eller registre.',
 };
 const TASK_STATUS = { apen: 'Åpen', pagar: 'Pågår', ferdig: 'Ferdig' };
 const MEETING_STATUS = { planlagt: 'Planlagt', gjennomfort: 'Gjennomført', avlyst: 'Avlyst' };

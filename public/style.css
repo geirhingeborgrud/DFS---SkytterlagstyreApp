@@ -222,3 +222,6 @@ mark { background: #fff1a8; color: inherit; padding: 0 .1rem; border-radius: 2px
 .print-instruction-head { border-bottom: 3px solid #000; padding-bottom: .4rem; margin-bottom: 1rem; }
 .program-card { display: block; text-decoration: none; color: var(--text); }
 .auth-card button.link { width: auto; padding: 0; margin-top: .5rem; }
+
+label.check { font-weight: normal; display: flex; gap: .45rem; align-items: baseline; margin: .6rem 0; }
+ul.tight { margin: .1rem 0; }

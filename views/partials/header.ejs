@@ -15,6 +15,10 @@
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
       <nav class="nav">
+        <% if (currentUser && reportSections.length) { %>
+        <div class="group">Årsberetningen</div>
+        <% reportSections.forEach(k => { %><%- nav('/arsdokumenter/beretning/' + k, REPORT_SECTIONS[k].title) %><% }) %>
+        <% } %>
         <% if (currentUser && currentUser.role === 'valg') { %>
         <div class="group">Laget</div>
         <%- nav('/styret', 'Styret og utvalg') %>
@@ -28,7 +32,7 @@
         <%- nav('/dokumenter', 'Dokumenter') %>
         <%- nav('/oppgaver', 'Oppgaver') %>
         <%- nav('/arshjul', 'Årshjul') %>
-        <%- nav('/arsdokumenter', 'Årsmelding og -rapport') %>
+        <%- nav('/arsdokumenter', 'Årsmelding og -beretning') %>
         <%- nav('/stillinger', 'Stillingsinstrukser') %>
         <% if (canWrite) { %><%- nav('/epost', 'E-post') %><% } %>
         <div class="group">Laget</div>

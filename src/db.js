@@ -47,6 +47,20 @@ CREATE TABLE IF NOT EXISTS users (
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Avsnitt i årsberetningen som skrives og godkjennes av valgkomité, ungdomsleder og revisor
+CREATE TABLE IF NOT EXISTS report_sections (
+  id             INTEGER PRIMARY KEY,
+  year           INTEGER NOT NULL,
+  section        TEXT NOT NULL CHECK (section IN ('valgkomite','ungdom','revisjon')),
+  draft_text     TEXT,
+  draft_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  draft_at       TEXT,
+  approved_text  TEXT,
+  approved_at    TEXT,
+  signatures     TEXT NOT NULL DEFAULT '[]',   -- JSON: [{ userId, name, title, place, at }]
+  UNIQUE (year, section)
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
   sid     TEXT PRIMARY KEY,
   data    TEXT NOT NULL,
@@ -375,7 +389,7 @@ const DEFAULT_FOLDERS = [
   ['referat-eksterne', 'Møtereferat, eksterne', null],
   ['arsmoter', 'Årsmøter', null],
   ['innkallinger', 'Innkallinger', 'arsmoter'],
-  ['arsrapport', 'Årsrapport', null],
+  ['arsrapport', 'Årsberetning', null],
   ['arsmeldinger', 'Årsmeldinger', null],
   ['vapenkort', 'Våpenkort', null],
   ['utlan', 'Utlånserklæringer', null],
@@ -397,7 +411,7 @@ const DEFAULT_ANNUAL = [
   [2, null, 'Årsmøte', 'Gjennomføre årsmøtet etter lagets lov. Protokoll signeres og arkiveres.', 'Leder'],
   [3, null, 'Konstituering av nytt styre', 'Første styremøte: fordele roller, signaturrett og tilganger i appen.', 'Leder'],
   [3, null, 'Oppdatere Brønnøysundregistrene', 'Melde endringer i styre og signaturrett etter årsmøtet.', 'Sekretær'],
-  [3, null, 'Rapportere til krets/DFS', 'Årsrapport, tillitsvalgte og medlemstall iht. frister fra krets/DFS.', 'Sekretær'],
+  [3, null, 'Rapportere til krets/DFS', 'Årsberetning, tillitsvalgte og medlemstall iht. frister fra krets/DFS.', 'Sekretær'],
   [4, null, 'Banedugnad og klargjøring av skytebanen', 'Klargjøre skiver, standplass og anlegg for utendørssesongen.', 'Baneansvarlig'],
   [4, null, 'Sikkerhetsgjennomgang av skytebanen', 'Gå gjennom baneinstruks, sikkerhetsrutiner og skyteledere.', 'Baneansvarlig'],
   [5, null, 'Sesongstart utendørs', 'Terminliste, treningstider og skyteledere publiseres.', 'Leder'],
@@ -470,6 +484,8 @@ function openDb(file) {
 
 /** Oppgraderinger av eksisterende databaser. */
 function migrate(db) {
+  // v1.6.0: «Årsrapport» heter nå «Årsberetning»
+  db.exec("UPDATE folders SET name = 'Årsberetning' WHERE key = 'arsrapport' AND name = 'Årsrapport'");
   // v1.5.0: nytt tilgangsnivå «valg» (valgkomité) – SQLite kan ikke endre CHECK, så users-tabellen bygges om
   const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get().sql;
   if (!usersSql.includes("'valg'")) {

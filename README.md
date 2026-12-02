@@ -19,7 +19,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Utlånserklæringer** | Redigerbar mal med flettefelt, fylles ut med skytter og våpen, kan redigeres, skrives ut og sendes på e-post (arkiveres automatisk) |
 | **Treninger** | Kalender, enkeltøkter eller ukentlige serier, disiplin og skyteleder |
 | **Stevner** | Terminliste, påmeldingsfrist, deltakere fra laget med klasse og resultat |
-| **Årsmelding og årsrapport** | Egen mappe per år, nøkkeltall, og knapp som lager *utkast til hoveddokument* (RTF – åpnes i Word) fylt ut med styret, medlemstall, møter/saker, treninger, stevner og ammunisjon |
+| **Årsmelding og årsberetning** | Egen mappe per år, nøkkeltall, og knapp som lager *utkast til hoveddokument* (RTF – åpnes i Word) fylt ut med styret, medlemstall, møter/saker, treninger, stevner og ammunisjon. Årsberetningen har egne avsnitt for valgkomiteens innstilling, ungdomsleders beretning og revisjonsberetningen. De skrives av valgkomiteen, ungdomsleder og revisor, og publiseres først når de er godkjent |
 | **Stillingsinstrukser** | Én side per verv med instruksdokumenter og sjekklister som kan krysses av og nullstilles hver sesong |
 | **SkytterNorge** | *Skytterboka* fra Issuu med tekstsøk som viser hvilke sider et ord står på · *Skytebaneguiden* · *Standplassleder* (instrukser per program for bane og felt, med utskrift og kontrollmarkering) · *Kurskalender* med deltakere og oversikt over kompetanse i laget |
 | **Årshjul og oppgaver** | Forslag til årshjul (redigerbart), generering av årets oppgaver, ansvarlig og status |
@@ -30,8 +30,8 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 
 - **Skytterlagadmin** – alt, inkludert brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter. Bare Skytterlagadmin kan tildele nivåer.
 - **Tillitsvalgt** – bruker alle styrefunksjonene og får dokumentenes standardtilgang.
-- **Revisor** – leser alt som trengs for revisjon (dokumenter som ikke er private, møter og protokoller, medlemmer, våpen- og ammoregister), men kan ikke endre noe.
-- **Valgkomité** – ser styret og utvalg, medlemmer med e-post og telefon, og SkytterNorge. Ingen tilgang til møter, dokumenter, registre eller e-post, og kan ikke endre noe. Startsiden er *Styret og utvalg*.
+- **Revisor** – leser alt som trengs for revisjon (dokumenter som ikke er private, møter og protokoller, medlemmer, våpen- og ammoregister), men kan ikke endre noe, bortsett fra å skrive og signere revisjonsberetningen.
+- **Valgkomité** – ser styret og utvalg, medlemmer med e-post og telefon, og SkytterNorge, og skriver valgkomiteens innstilling i årsberetningen. Ingen tilgang til møter, dokumenter, registre eller e-post, og kan ikke endre noe. Startsiden er *Styret og utvalg*.
 
 **Verv** gir i tillegg rettigheter: *våpenansvarlig* kan endre våpenregister og utlån, *våpenansvarlig og kasserer* kan registrere ammunisjon, og den som har vervet kan krysse av i vervets sjekklister.
 
