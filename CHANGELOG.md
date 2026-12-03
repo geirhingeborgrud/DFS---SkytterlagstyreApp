@@ -14,7 +14,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 - **Arbeidslogg** (*Styret → Arbeidslogg*): utført arbeid med loggnummer, dato, hvem som gjorde det, innhold og eventuell referanse (bilagsnr., saksnr.).
   - Når en oppgave settes til «Ferdig», føres den automatisk i loggen med oppgavenummeret. Åpnes oppgaven igjen, fjernes linjen hvis den ikke er endret.
   - Annet arbeid, som regnskapsføring og endringer på konto, skrives inn direkte og kan kobles til en oppgave. Utført av kan være en bruker eller en annen person, f.eks. regnskapsfører.
-  - 14 kategorier som Skytterlagadmin kan endre, skjule og utvide.
+  - 8 kategorier som Skytterlagadmin kan endre, skjule og utvide: Medlemmer, Økonomi og regnskap, Søknader og tilskudd, Våpen, bane og anlegg, Offentlige registre og rapporter, Stevner og arrangement, Styrearbeid, og Annet og diverse.
   - Filtrering på regnskapsår, kategori, person, oppgave og fritekst, og eksport til Excel (CSV).
   - Den som førte inn linjen, den som utførte arbeidet, og Skytterlagadmin kan endre. Bare Skytterlagadmin kan slette. Tidligere innhold tas vare på i aktivitetsloggen.
   - Revisor kan lese og eksportere. Valgkomiteen har ikke tilgang.

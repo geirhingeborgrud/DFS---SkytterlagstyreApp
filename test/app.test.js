@@ -1008,9 +1008,10 @@ test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => 
 test('arbeidslogg: ferdige oppgaver føres inn, arbeid skrives inn direkte, fordelt på kategorier', async () => {
   const db = app.db;
   const cats = db.prepare('SELECT * FROM work_log_categories ORDER BY sort').all();
-  assert.ok(cats.length >= 10);
-  const bank = cats.find((c) => c.name === 'Bank og betaling');
-  const regnskap = cats.find((c) => c.name === 'Regnskap og bilag');
+  assert.deepEqual(cats.map((c) => c.name), ['Medlemmer', 'Økonomi og regnskap', 'Søknader og tilskudd', 'Våpen, bane og anlegg',
+    'Offentlige registre og rapporter', 'Stevner og arrangement', 'Styrearbeid', 'Annet og diverse']);
+  const bank = cats.find((c) => c.name === 'Styrearbeid');
+  const regnskap = cats.find((c) => c.name === 'Økonomi og regnskap');
   const kari = await loginAs('kari@example.com');
   const kariUser = db.prepare('SELECT * FROM users WHERE email = ?').get('kari@example.com');
 

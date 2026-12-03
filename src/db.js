@@ -429,21 +429,31 @@ CREATE INDEX IF NOT EXISTS idx_items_meeting ON meeting_items(meeting_id);
 
 // Kategorier i arbeidsloggen (kan endres, skjules og utvides under Arbeidslogg → Kategorier)
 const DEFAULT_WORK_LOG_CATEGORIES = [
-  ['Regnskap og bilag', 'Bokføring, bilag, fakturaer, refusjoner og avstemming.'],
-  ['Bank og betaling', 'Disponenter og fullmakter, endringer på konto, nettbank, kort og Vipps. Skriv aldri passord eller koder i loggen.'],
-  ['Kontingent og medlemsregister', 'Innmelding, utmelding, kontingent og endringer i medlemsregisteret.'],
-  ['Våpen og ammunisjon', 'Innkjøp, salg og telling, våpenkort og søknader til politiet.'],
-  ['Bane og anlegg', 'Vedlikehold, skiver og elektronikk, banegodkjenning og nøkler.'],
-  ['Rapportering og offentlige registre', 'Brønnøysundregistrene, Idrettsregistreringen og rapporter til skyttersamlaget og DFS.'],
+  ['Medlemmer', 'Innmelding, utmelding, kontingent, medlemsregister og ungdomsarbeid.'],
+  ['Økonomi og regnskap', 'Bokføring, bilag, fakturaer, bank og konto, disponenter og fullmakter, forsikring. Skriv aldri passord eller koder i loggen.'],
   ['Søknader og tilskudd', 'Momskompensasjon, lokale aktivitetsmidler (LAM), Grasrotandelen, kommunale tilskudd og sponsorer.'],
-  ['Avtaler og forsikring', 'Leieavtaler, forsikringer og avtaler med leverandører.'],
-  ['Stevner og arrangementer', 'Planlegging, påmelding, resultater og premier.'],
-  ['Kurs og opplæring', 'Nybegynnerkurs, standplasslederkurs og annen opplæring.'],
-  ['Ungdom', 'Ungdomsarbeid, skyteskole og ungdomsstevner.'],
-  ['Styrearbeid og møter', 'Innkallinger, protokoller og oppfølging av vedtak.'],
-  ['IT og tilganger', 'Styreappen, nettside, e-post, brukere og tilganger.'],
-  ['Annet', 'Det som ikke passer i noen annen kategori.'],
+  ['Våpen, bane og anlegg', 'Våpen og ammunisjon, våpenkort og søknader til politiet, vedlikehold av bane, skiver og elektronikk, banegodkjenning og nøkler.'],
+  ['Offentlige registre og rapporter', 'Brønnøysundregistrene, Idrettsregistreringen og rapporter til skyttersamlaget og DFS.'],
+  ['Stevner og arrangement', 'Stevner, kurs og opplæring, dugnader og andre arrangementer.'],
+  ['Styrearbeid', 'Møter, innkallinger, protokoller, oppfølging av vedtak, avtaler, styreappen og tilganger.'],
+  ['Annet og diverse', 'Det som ikke passer i noen annen kategori.'],
 ];
+// Kategoriene fra v1.12.0 slås sammen til de nye (egne kategorier laget av laget røres ikke)
+const OLD_WORK_LOG_CATEGORIES = {
+  'Regnskap og bilag': 'Økonomi og regnskap',
+  'Bank og betaling': 'Økonomi og regnskap',
+  'Avtaler og forsikring': 'Økonomi og regnskap',
+  'Kontingent og medlemsregister': 'Medlemmer',
+  'Ungdom': 'Medlemmer',
+  'Våpen og ammunisjon': 'Våpen, bane og anlegg',
+  'Bane og anlegg': 'Våpen, bane og anlegg',
+  'Rapportering og offentlige registre': 'Offentlige registre og rapporter',
+  'Stevner og arrangementer': 'Stevner og arrangement',
+  'Kurs og opplæring': 'Stevner og arrangement',
+  'Styrearbeid og møter': 'Styrearbeid',
+  'IT og tilganger': 'Styrearbeid',
+  'Annet': 'Annet og diverse',
+};
 
 // [key, navn, foreldernøkkel]. Systemmapper med nøkkel brukes av appen og kan ikke slettes.
 const DEFAULT_FOLDERS = [
@@ -659,11 +669,21 @@ function seed(db) {
     const ins = db.prepare('INSERT INTO annual_items (month, day, title, description, responsible) VALUES (?, ?, ?, ?, ?)');
     for (const row of DEFAULT_ANNUAL) ins.run(...row);
   }
-  if (!getSetting(db, 'seed_arbeidslogg_v1')) {
+  if (!getSetting(db, 'seed_arbeidslogg_v2')) {
     tx(db, () => {
       const insC = db.prepare('INSERT OR IGNORE INTO work_log_categories (name, description, sort) VALUES (?, ?, ?)');
       DEFAULT_WORK_LOG_CATEGORIES.forEach(([n, d], i) => insC.run(n, d, (i + 1) * 10));
-      setSetting(db, 'seed_arbeidslogg_v1', '1');
+      const byName = (n) => db.prepare('SELECT id FROM work_log_categories WHERE name = ?').get(n);
+      for (const [oldName, newName] of Object.entries(OLD_WORK_LOG_CATEGORIES)) {
+        const old = byName(oldName);
+        if (!old) continue;
+        const target = byName(newName).id;
+        db.prepare('UPDATE work_log SET category_id = ? WHERE category_id = ?').run(target, old.id);
+        db.prepare('UPDATE tasks SET category_id = ? WHERE category_id = ?').run(target, old.id);
+        db.prepare('DELETE FROM work_log_categories WHERE id = ?').run(old.id);
+      }
+      DEFAULT_WORK_LOG_CATEGORIES.forEach(([n], i) => db.prepare('UPDATE work_log_categories SET sort = ? WHERE name = ?').run((i + 1) * 10, n));
+      setSetting(db, 'seed_arbeidslogg_v2', '1');
     });
   }
   if (!getSetting(db, 'seed_instrukser_v1')) {

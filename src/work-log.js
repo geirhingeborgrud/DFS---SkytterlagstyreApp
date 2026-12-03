@@ -15,8 +15,8 @@ function categories(db, { all = false } = {}) {
 
 /** Standardkategori for oppgaver uten kategori. */
 function defaultTaskCategory(db) {
-  const row = db.prepare("SELECT id FROM work_log_categories WHERE name = 'Styrearbeid og møter' AND active = 1").get()
-    || db.prepare("SELECT id FROM work_log_categories WHERE name = 'Annet' AND active = 1").get();
+  const row = db.prepare("SELECT id FROM work_log_categories WHERE name = 'Styrearbeid' AND active = 1").get()
+    || db.prepare("SELECT id FROM work_log_categories WHERE name = 'Annet og diverse' AND active = 1").get();
   return row ? row.id : null;
 }
 

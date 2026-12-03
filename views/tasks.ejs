@@ -25,7 +25,7 @@
             <div class="row">
               <div><label>Frist</label><input name="due_date" type="date" value="<%= t.due_date || '' %>"></div>
               <div><label>Ansvarlig</label><select name="assignee_id"><option value="">–</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= u.id === t.assignee_id ? 'selected' : '' %>><%= u.name %></option><% }) %></select></div>
-<div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid og møter (standard)</option><% categories.filter(c => c.active || c.id === t.category_id).forEach(c => { %><option value="<%= c.id %>" <%= c.id === t.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
+<div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid (standard)</option><% categories.filter(c => c.active || c.id === t.category_id).forEach(c => { %><option value="<%= c.id %>" <%= c.id === t.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
               <div><label>Status</label><select name="status"><% Object.entries(TASK_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= t.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
             </div>
             <div class="form-actions"><button class="small">Lagre</button></div>
@@ -62,7 +62,7 @@
     <div><label>Tittel</label><input name="title" type="text" required></div>
     <div><label>Frist</label><input name="due_date" type="date"></div>
     <div><label>Ansvarlig</label><select name="assignee_id"><option value="">–</option><% users.forEach(u => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
-    <div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid og møter (standard)</option><% categories.filter(c => c.active || c.id === null).forEach(c => { %><option value="<%= c.id %>" <%= c.id === null ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
+    <div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid (standard)</option><% categories.filter(c => c.active || c.id === null).forEach(c => { %><option value="<%= c.id %>" <%= c.id === null ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
   </div>
   <label>Beskrivelse</label><textarea name="description"></textarea>
   <div class="form-actions"><button>Legg til</button></div>
