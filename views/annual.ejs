@@ -1,6 +1,11 @@
 <%- include('partials/header') %>
 <div class="page-head">
   <h1>Årshjul</h1>
+  <div class="actions">
+  <form method="get" action="/arshjul">
+    <select name="ar" data-autosubmit aria-label="Regnskapsår"><% fyOptions.forEach(o => { %><option value="<%= o.y %>" <%= o.y === fy ? 'selected' : '' %>>Regnskapsår <%= o.name %></option><% }) %></select>
+    <noscript><button class="small">Vis</button></noscript>
+  </form>
   <% if (canWrite) { %>
   <form method="post" action="/arshjul/generer" class="actions">
     <%- include('partials/csrf') %>
@@ -8,8 +13,33 @@
     <button>Lag oppgaver for året</button>
   </form>
   <% } %>
+  </div>
 </div>
-<p class="muted small">Faste aktiviteter gjennom året. Forslagene er generelle – kontroller frister mot lagets lov, kretsen og DFS, og tilpass. «Lag oppgaver for året» oppretter én oppgave per aktivitet med frist i riktig måned.</p>
+<div class="card wheel-card">
+  <div class="wheel-box"><%- wheel.svg %></div>
+  <div class="wheel-side">
+    <div>
+    <h2>Ringer</h2>
+    <ul class="ring-legend">
+      <% wheel.rings.forEach(r => { %><li><span class="sw <%= r.cls %>"></span><%= r.label %></li><% }) %>
+    </ul>
+    <p class="small muted">Ytterste ring er styret med styremøtene og årsmøtet. Hver av de andre ringene er et verv. Første måned i regnskapsåret står øverst. ✓ betyr at oppgaven er ferdig. Trykk på et felt for å se aktivitetene den måneden.</p>
+    </div>
+    <div>
+    <h2>Frist de neste 3 ukene</h2>
+    <% if (!soon.length) { %><p class="empty small">Ingen faste oppgaver som ikke er startet.</p><% } %>
+    <ul class="list">
+      <% soon.forEach(u => { %>
+      <li><span><strong><%= u.item.title %></strong><br><span class="small muted"><%= ringLabel(u.ring) %><%= u.task ? '' : ' · oppgave ikke laget ennå' %></span></span>
+        <span class="badge <%= u.left <= 7 ? 'red' : 'warn' %>"><%= fmtDate(u.due) %></span></li>
+      <% }) %>
+    </ul>
+    <p class="small muted">Påminnelse på e-post går 3 uker og 1 uke før fristen så lenge oppgaven ikke er startet. Den går til den oppgaven er tildelt, ellers til den som har vervet. Sett oppgaven til «Pågår» eller «Ferdig» for å stoppe påminnelsene.</p>
+    </div>
+  </div>
+</div>
+<h2>Aktiviteter måned for måned</h2>
+<p class="muted small">Forslagene er generelle. Kontroller frister mot lagets lov, kretsen og DFS, og tilpass. «Lag oppgaver for året» oppretter én oppgave per aktivitet med frist i riktig måned, tildelt den som har vervet.</p>
 <div class="grid grid-3">
 <% byMonth.forEach(m => { %>
   <div class="card" id="m<%= m.month %>">
@@ -18,18 +48,18 @@
     <% m.items.forEach(it => { %>
       <% if (canWrite) { %>
       <details>
-        <summary><%= it.day ? it.day + '. ' : '' %><%= it.title %> <span class="small muted"><%= it.responsible || '' %></span></summary>
+        <summary><%= it.day ? it.day + '. ' : '' %><%= it.title %> <span class="small muted"><%= ringLabel(it.ring) %></span></summary>
         <form method="post" action="/arshjul/<%= it.id %>">
           <%- include('partials/csrf') %>
           <div class="row"><div><label>Måned</label><input name="month" type="number" min="1" max="12" value="<%= it.month %>"></div><div><label>Dag</label><input name="day" type="number" min="1" max="31" value="<%= it.day || '' %>"></div></div>
           <label>Tittel</label><input name="title" type="text" value="<%= it.title %>">
-          <label>Ansvarlig</label><input name="responsible" type="text" value="<%= it.responsible || '' %>">
+          <label>Ansvarlig (ring i hjulet)</label><select name="ring"><% RING_KEYS.forEach(k => { %><option value="<%= k %>" <%= (it.ring || 'styret') === k ? 'selected' : '' %>><%= RING_LABELS[k] %></option><% }) %></select>
           <label>Beskrivelse</label><textarea name="description"><%= it.description || '' %></textarea>
           <div class="form-actions"><button class="small">Lagre</button></div>
         </form>
         <form method="post" action="/arshjul/<%= it.id %>/slett" data-confirm="Slette aktiviteten?"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form>
       </details>
-      <% } else { %><p><strong><%= it.title %></strong><br><span class="small muted"><%= it.description %></span></p><% } %>
+      <% } else { %><p><strong><%= it.title %></strong> <span class="small muted"><%= ringLabel(it.ring) %></span><br><span class="small muted"><%= it.description %></span></p><% } %>
     <% }) %>
   </div>
 <% }) %>
@@ -41,7 +71,7 @@
   <div class="row">
     <div><label>Måned</label><select name="month"><% MONTHS.forEach((n, i) => { %><option value="<%= i + 1 %>"><%= n %></option><% }) %></select></div>
     <div><label>Dag (valgfri)</label><input name="day" type="number" min="1" max="31"></div>
-    <div><label>Ansvarlig</label><input name="responsible" type="text"></div>
+    <div><label>Ansvarlig (ring i hjulet)</label><select name="ring"><% RING_KEYS.forEach(k => { %><option value="<%= k %>" <%= (null || 'styret') === k ? 'selected' : '' %>><%= RING_LABELS[k] %></option><% }) %></select></div>
   </div>
   <label>Tittel</label><input name="title" type="text" required>
   <label>Beskrivelse</label><textarea name="description"></textarea>

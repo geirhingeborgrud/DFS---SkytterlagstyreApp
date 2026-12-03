@@ -261,3 +261,42 @@ details.card > summary { cursor: pointer; }
 .rem-new { padding-top: .75rem; border-top: 1px solid var(--border); }
 .inline-form { display: inline; margin: 0; }
 @media (max-width: 900px) { .rem-row { grid-template-columns: 4rem 1fr; } .rem-meta { margin-left: 0; } }
+
+/* Årshjul */
+:root { --ring0: #3d6fd6; --ring1: #2e9e6b; --ring2: #d69a2b; --ring3: #8a5cd6; --ring4: #d6573d; --ring5: #2b9fb3; --ring6: #b3477a; --ring7: #6b8a2b; --ring8: #c76f1f; --ring9: #4a5a8a; }
+@media (prefers-color-scheme: dark) { :root { --ring0: #7aa0ff; --ring1: #5fd09a; --ring2: #f0bf5a; --ring3: #b48cff; --ring4: #ff8a6b; --ring5: #5fd0e0; --ring6: #f07ab0; --ring7: #a8c95a; --ring8: #f0a060; --ring9: #9aa8e0; } }
+.wheel-card { display: grid; gap: 1.25rem; }
+.wheel-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2rem; align-items: start; }
+.wheel-side h2 { margin-top: 0; }
+.wheel-box { min-width: 0; }
+.wheel { display: block; width: 100%; height: auto; max-width: 940px; margin: 0 auto; }
+.wheel .wc { stroke: var(--card); stroke-width: 1.5; fill-opacity: .14; }
+.wheel .wc.has { fill-opacity: .42; }
+.wheel .wc.done { fill-opacity: .24; }
+.wheel .wcell:hover .wc, .wheel .wcell:focus .wc { fill-opacity: .7; }
+.wheel .wc.r0, .sw.r0 { fill: var(--ring0); background: var(--ring0); }
+.wheel .wc.r1, .sw.r1 { fill: var(--ring1); background: var(--ring1); }
+.wheel .wc.r2, .sw.r2 { fill: var(--ring2); background: var(--ring2); }
+.wheel .wc.r3, .sw.r3 { fill: var(--ring3); background: var(--ring3); }
+.wheel .wc.r4, .sw.r4 { fill: var(--ring4); background: var(--ring4); }
+.wheel .wc.r5, .sw.r5 { fill: var(--ring5); background: var(--ring5); }
+.wheel .wc.r6, .sw.r6 { fill: var(--ring6); background: var(--ring6); }
+.wheel .wc.r7, .sw.r7 { fill: var(--ring7); background: var(--ring7); }
+.wheel .wc.r8, .sw.r8 { fill: var(--ring8); background: var(--ring8); }
+.wheel .wc.r9, .sw.r9 { fill: var(--ring9); background: var(--ring9); }
+.wheel .wt { fill: var(--text); font-size: 10.5px; font-weight: 600; pointer-events: none; }
+.wheel .wt.wdone { fill: var(--muted); font-weight: 400; }
+.wheel .wt.wmore, .wheel .wt.wcount { fill: var(--muted); font-weight: 700; }
+.wheel .wm { fill: var(--bg); stroke: var(--border); }
+.wheel .wm.now { fill: var(--warn-bg); }
+.wheel .wml { fill: var(--muted); font-size: 12px; text-transform: capitalize; letter-spacing: .02em; }
+.wheel .wml.now { fill: var(--text); font-weight: 700; }
+.wheel .wsep { stroke: var(--border); stroke-width: 1; }
+.wheel .wnow { stroke: var(--red); stroke-width: 2.5; stroke-linecap: round; }
+.wheel .whole { fill: var(--card); stroke: var(--border); }
+.wheel .wtitle { fill: var(--text); font-size: 22px; font-weight: 700; }
+.wheel .wsub { fill: var(--muted); font-size: 15px; }
+.ring-legend { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .3rem; }
+.ring-legend li { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.sw { width: .9rem; height: .9rem; border-radius: 3px; flex: none; opacity: .75; }
+.soon-h { font-size: 1rem; margin: 1rem 0 .4rem; }

@@ -8,6 +8,19 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.14.0] – 2026-12-03
+
+### Lagt til
+- **Årshjulet som hjul.** Tolv måneder i sektorer med første måned i regnskapsåret øverst, og én ring per verv. Ytterst ligger styret med styremøtene og årsmøtet.
+  - Hver aktivitet ligger i ringen til vervet som har ansvaret. Ferdige oppgaver har hake, og en rød viser markerer dagens dato.
+  - Felt kan trykkes på for å gå til måneden. Regnskapsåret velges øverst.
+- **Påminnelse for faste oppgaver** på e-post 3 uker og 1 uke før fristen, så lenge oppgaven ikke er startet. Den går til den oppgaven er tildelt, ellers til den som har vervet (styret → styreleder) og til slutt Skytterlagadmin. Hver påminnelse sendes én gang og logges. Serveren sjekker hver time.
+- Forsiden og årshjulet viser faste oppgaver med frist de neste 3 ukene som ikke er startet.
+
+### Endret
+- «Ansvarlig» i årshjulet velges nå som ring (verv eller styret). Eksisterende aktiviteter er plassert ut fra teksten som sto der.
+- «Lag oppgaver for året» tildeler oppgaven til den som har vervet, når det er én person.
+
 ## [1.13.0] – 2026-12-03
 
 ### Lagt til

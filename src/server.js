@@ -36,6 +36,13 @@ const app = createApp({
   secureCookies: String(process.env.SECURE_COOKIES || '').toLowerCase() === 'true',
 });
 
+// Påminnelser for faste oppgaver i årshjulet (3 uker og 1 uke før frist): sjekkes hver time
+const annual = require('./annual');
+const remind = () => annual.runReminders({ db, mailer, baseUrl: process.env.BASE_URL })
+  .catch((e) => console.error('Påminnelser for årshjulet feilet:', e.message));
+setTimeout(remind, 60 * 1000).unref();
+setInterval(remind, 60 * 60 * 1000).unref();
+
 const port = Number(process.env.PORT || 3000);
 app.listen(port, () => {
   console.log(`Styreappen ${appVersion.label} kjører på http://localhost:${port}`);

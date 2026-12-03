@@ -7,7 +7,7 @@
   </div>
 </div>
 
-<% if (reminders.length && canWrite) { %>
+<% if ((reminders.length || soon.length) && canWrite) { %>
 <div class="card reminders" id="paminnelser">
   <div class="page-head"><h2>Påminnelser</h2><% if (currentUser.role === 'admin') { %><a class="small" href="/admin#paminnelser">Velg påminnelser</a><% } %></div>
   <ul class="rem-list">
@@ -27,6 +27,15 @@
     </li>
   <% }) %>
   </ul>
+  <% if (soon.length) { %>
+  <h3 class="soon-h">Faste oppgaver i årshjulet med frist snart</h3>
+  <ul class="list">
+    <% soon.forEach(u => { %>
+    <li><span><a href="<%= u.task ? '/oppgaver#oppgave-' + u.task.id : '/arshjul#m' + u.item.month %>"><%= u.item.title %></a> <span class="small muted"><%= ringLabel(u.ring) %> · ikke startet</span></span>
+      <span class="badge <%= u.left <= 7 ? 'red' : 'warn' %>"><%= fmtDate(u.due) %></span></li>
+    <% }) %>
+  </ul>
+  <% } %>
 </div>
 <% } %>
 <% if (overdue) { %><div class="flash warn"><%= overdue %> oppgave(r) har passert fristen. <a href="/oppgaver">Se oppgaver</a></div><% } %>

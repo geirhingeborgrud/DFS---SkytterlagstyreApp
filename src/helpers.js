@@ -98,7 +98,27 @@ function caseNo(item) {
   return `${item.number}/${String(item.year).slice(-2)}`;
 }
 
+/**
+ * Ring i årshjulet ut fra fritekst i «Ansvarlig» (f.eks. «Kasserer / leder» → kasserer).
+ * Første rolle som nevnes vinner. Ukjent eller «Styret» → 'styret' (ringen for styret og styremøtene).
+ */
+const RING_PATTERNS = [
+  [/valgkomit/, 'valgkomite'], [/ungdom/, 'ungdomsleder'], [/våpen/, 'vapenansvarlig'], [/ammunisjon/, 'ammunisjonsansvarlig'],
+  [/bane/, 'baneansvarlig'], [/kasserer/, 'kasserer'], [/sekretær/, 'sekretar'], [/nestleder/, 'nestleder'],
+  [/(^|[^a-zæøå])(styre)?leder/, 'styreleder'], [/revisor/, 'revisor'], [/varamedlem/, 'varamedlem'], [/styremedlem/, 'styremedlem'],
+];
+function ringFromText(text) {
+  const t = String(text || '').toLowerCase();
+  let best = null;
+  for (const [re, key] of RING_PATTERNS) {
+    const m = re.exec(t);
+    if (m && (!best || m.index < best.index)) best = { index: m.index, key };
+  }
+  return best ? best.key : 'styret';
+}
+
 module.exports = {
+  ringFromText,
   MONTHS, ROLE_LABELS, ROLE_DESCRIPTIONS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
   fullName, ageOn, money, isOnline, WEEKDAYS,
   fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,

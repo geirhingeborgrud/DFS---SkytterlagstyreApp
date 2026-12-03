@@ -2,6 +2,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
+const { ringFromText } = require('./helpers');
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -168,7 +169,19 @@ CREATE TABLE IF NOT EXISTS annual_items (
   day         INTEGER CHECK (day BETWEEN 1 AND 31),
   title       TEXT NOT NULL,
   description TEXT,
-  responsible TEXT
+  responsible TEXT,
+  ring        TEXT                       -- ring i årshjulet: 'styret' eller et verv (styreleder, kasserer …)
+);
+
+-- Påminnelser som er sendt for faste oppgaver i årshjulet (3 uker og 1 uke før frist)
+CREATE TABLE IF NOT EXISTS annual_reminders_sent (
+  id             INTEGER PRIMARY KEY,
+  annual_item_id INTEGER NOT NULL REFERENCES annual_items(id) ON DELETE CASCADE,
+  due_date       TEXT NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN ('3u','1u')),
+  recipients     TEXT,
+  sent_at        TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (annual_item_id, due_date, kind)
 );
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -654,6 +667,10 @@ function migrate(db) {
   if (!cols.includes('totp_enabled')) db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('totp_last_step')) db.exec('ALTER TABLE users ADD COLUMN totp_last_step INTEGER');
   if (!cols.includes('totp_recovery')) db.exec('ALTER TABLE users ADD COLUMN totp_recovery TEXT');
+  // v1.14.0: hver aktivitet i årshjulet ligger i en ring (styret eller et verv)
+  if (!db.prepare('PRAGMA table_info(annual_items)').all().some((c) => c.name === 'ring')) {
+    db.exec('ALTER TABLE annual_items ADD COLUMN ring TEXT');
+  }
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
     db.exec('ALTER TABLE tasks ADD COLUMN category_id INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL');
@@ -730,6 +747,10 @@ function seed(db) {
       }
       setSetting(db, 'seed_instrukser_v1', '1');
     });
+  }
+  // Plasser aktiviteter uten ring ut fra teksten i «Ansvarlig»
+  for (const it of db.prepare('SELECT id, responsible FROM annual_items WHERE ring IS NULL').all()) {
+    db.prepare('UPDATE annual_items SET ring = ? WHERE id = ?').run(ringFromText(it.responsible), it.id);
   }
 }
 

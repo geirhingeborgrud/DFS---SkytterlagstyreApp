@@ -1149,6 +1149,68 @@ test('påminnelser: vises på forsiden, sjekkes av styret og velges inn eller bo
   assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(key.id), undefined);
 });
 
+test('årshjul: ringer per verv og styret, hjul med 12 måneder, påminnelse 3 uker og 1 uke før frist', async () => {
+  const db = app.db;
+  const annual = require('../src/annual');
+  const ring = (title) => db.prepare('SELECT ring FROM annual_items WHERE title = ?').get(title).ring;
+  assert.equal(ring('Momskompensasjon'), 'kasserer');
+  assert.equal(ring('Valgkomiteen: oppstart'), 'valgkomite');
+  assert.equal(ring('Forberede årsmøtet'), 'styreleder');
+  assert.equal(ring('Årsavslutning'), 'styret');
+
+  const page = await A.get('/arshjul');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /<svg class="wheel"/);
+  assert.equal((page.text.match(/class="wml/g) || []).length, 12);
+  assert.match(page.text, /Styret og styremøter/);
+  assert.match(page.text, /<li><span class="sw r\d"><\/span>Kasserer<\/li>/);
+
+  // En aktivitet i ringen til et verv som en bruker har
+  const holder = db.prepare(`SELECT r.role, u.id, u.email, u.name FROM users u JOIN member_roles r ON r.member_id = u.member_id
+                             WHERE u.active = 1 AND r.role != 'styreleder' ORDER BY u.id LIMIT 1`).get();
+  assert.ok(holder, 'testdata mangler en bruker med verv');
+  await A.post('/arshjul', { month: 3, day: 15, title: 'Testfrist for hjulet', description: 'Sjekk at påminnelsen går.', ring: holder.role });
+  const item = db.prepare("SELECT * FROM annual_items WHERE title = 'Testfrist for hjulet'").get();
+  assert.equal(item.ring, holder.role);
+  const mine = () => app.sent.filter((m) => /Testfrist for hjulet/.test(m.subject));
+  const run = (now) => annual.runReminders({ db, mailer: { async send(m) { app.sent.push(m); } }, baseUrl: 'https://styre.example', now });
+
+  await run('2027-02-21'); // 22 dager før: for tidlig
+  assert.equal(mine().length, 0);
+  await run('2027-02-22'); // 3 uker før
+  assert.equal(mine().length, 1);
+  assert.deepEqual(mine()[0].to, [holder.email]);
+  assert.match(mine()[0].text, /frist om 21 dager \(15\.03\.2027\)/);
+  assert.match(mine()[0].text, /https:\/\/styre\.example\/arshjul#m3/);
+  await run('2027-02-22');
+  await run('2027-03-03');
+  assert.equal(mine().length, 1, 'samme påminnelse sendes ikke to ganger');
+  await run('2027-03-08'); // 1 uke før
+  assert.equal(mine().length, 2);
+  assert.match(mine()[1].text, /frist om 7 dager/);
+  await run('2027-03-14');
+  assert.equal(mine().length, 2);
+
+  // Oppgaven er startet → ingen påminnelse; ikke startet → påminnelse til den oppgaven er tildelt
+  await A.post('/arshjul/generer', { year: 2028 });
+  const task = db.prepare('SELECT * FROM tasks WHERE annual_item_id = ? AND year = 2028').get(item.id);
+  assert.equal(task.assignee_id, holder.id, 'oppgaven tildeles den som har vervet');
+  db.prepare("UPDATE tasks SET status = 'pagar' WHERE id = ?").run(task.id);
+  await run('2028-02-23');
+  assert.equal(mine().length, 2);
+  db.prepare("UPDATE tasks SET status = 'apen', assignee_id = 1 WHERE id = ?").run(task.id);
+  await run('2028-03-08');
+  assert.equal(mine().length, 3);
+  assert.deepEqual(mine()[2].to, ['ada@example.com']);
+  assert.match(mine()[2].text, /oppgaver#oppgave-\d+/);
+  db.prepare("UPDATE tasks SET status = 'ferdig' WHERE id = ?").run(task.id);
+  assert.equal(annual.upcoming(db, { now: '2028-03-10' }).filter((u) => u.item.id === item.id).length, 0);
+
+  // Hjulet viser ferdige oppgaver med hake og fristen på forsiden mens den ikke er startet
+  assert.match((await A.get('/arshjul?ar=2028')).text, /✓ Testfrist for hjulet/);
+  db.prepare('DELETE FROM annual_items WHERE id = ?').run(item.id);
+});
+
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
   const fs = require('node:fs');
   const os = require('node:os');

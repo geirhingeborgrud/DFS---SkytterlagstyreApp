@@ -3,6 +3,8 @@ const express = require('express');
 const { tx, logActivity } = require('../db');
 const { requireLogin, requireRole } = require('../auth');
 const { str, int, today } = require('../helpers');
+const annual = require('../annual');
+const { fiscalYearOf, fiscalPeriod } = require('../fiscal');
 
 const router = express.Router();
 router.use(requireLogin);
@@ -15,25 +17,36 @@ function itemFromBody(body) {
     day: day >= 1 && day <= 31 ? day : null,
     title: str(body.title),
     description: str(body.description),
-    responsible: str(body.responsible),
+    ring: annual.RING_KEYS.includes(body.ring) ? body.ring : 'styret',
   };
 }
 
 router.get('/', (req, res) => {
   const { db } = req.app.locals.ctx;
   const items = db.prepare('SELECT * FROM annual_items ORDER BY month, day IS NULL, day, id').all();
-  const byMonth = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, items: items.filter((it) => it.month === i + 1) }));
+  const fy = int(req.query.ar) || fiscalYearOf(db, today());
+  const wheel = annual.wheelSvg(db, fy);
+  // Månedskortene i samme rekkefølge som hjulet (første måned i regnskapsåret først)
+  const start = wheel.period.start;
+  const byMonth = Array.from({ length: 12 }, (_, i) => {
+    const month = ((start - 1 + i) % 12) + 1;
+    return { month, items: items.filter((it) => it.month === month) };
+  });
   const year = Number(today().slice(0, 4));
   const generated = db.prepare('SELECT DISTINCT year FROM tasks WHERE annual_item_id IS NOT NULL ORDER BY year').all().map((r) => r.year);
-  res.render('annual', { title: 'Årshjul', byMonth, currentMonth: Number(today().slice(5, 7)), year, generated });
+  const fyOptions = [fy - 1, fy, fy + 1].map((y) => ({ y, name: fiscalPeriod(db, y).name }));
+  res.render('annual', {
+    title: 'Årshjul', byMonth, currentMonth: Number(today().slice(5, 7)), year, generated, wheel, fy, fyOptions,
+    soon: annual.upcoming(db, { days: 21 }), RING_LABELS: annual.RING_LABELS, RING_KEYS: annual.RING_KEYS, ringLabel: annual.ringLabel,
+  });
 });
 
 router.post('/', requireRole('styre'), (req, res) => {
   const { db } = req.app.locals.ctx;
   const it = itemFromBody(req.body);
   if (!it.month || !it.title) { req.flash('error', 'Oppgi måned og tittel.'); return res.redirect('/arshjul'); }
-  db.prepare('INSERT INTO annual_items (month, day, title, description, responsible) VALUES (?, ?, ?, ?, ?)')
-    .run(it.month, it.day, it.title, it.description, it.responsible);
+  db.prepare('INSERT INTO annual_items (month, day, title, description, responsible, ring) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(it.month, it.day, it.title, it.description, annual.ringLabel(it.ring), it.ring);
   res.redirect(`/arshjul#m${it.month}`);
 });
 
@@ -51,9 +64,12 @@ router.post('/generer', requireRole('styre'), (req, res) => {
       const lastDay = new Date(Date.UTC(year, it.month, 0)).getUTCDate();
       const day = Math.min(it.day || lastDay, lastDay);
       const due = `${year}-${String(it.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const desc = [it.description, it.responsible ? `Ansvarlig (forslag): ${it.responsible}` : null].filter(Boolean).join('\n');
-      db.prepare('INSERT INTO tasks (title, description, due_date, annual_item_id, year, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(it.title, desc || null, due, it.id, year, req.user.id);
+      const desc = [it.description, `Ansvarlig: ${annual.ringLabel(it.ring)}`].filter(Boolean).join('\n');
+      // Tildel oppgaven til den som har vervet (styret → styreleder), hvis det er én person
+      const who = db.prepare(`SELECT DISTINCT u.id FROM users u JOIN member_roles r ON r.member_id = u.member_id
+                              WHERE r.role = ? AND u.active = 1`).all(it.ring === 'styret' || !it.ring ? 'styreleder' : it.ring);
+      db.prepare('INSERT INTO tasks (title, description, due_date, annual_item_id, year, created_by, assignee_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(it.title, desc || null, due, it.id, year, req.user.id, who.length === 1 ? who[0].id : null);
       created++;
     }
   });
@@ -66,8 +82,8 @@ router.post('/:id', requireRole('styre'), (req, res) => {
   const { db } = req.app.locals.ctx;
   const it = itemFromBody(req.body);
   if (!it.month || !it.title) { req.flash('error', 'Oppgi måned og tittel.'); return res.redirect('/arshjul'); }
-  db.prepare('UPDATE annual_items SET month = ?, day = ?, title = ?, description = ?, responsible = ? WHERE id = ?')
-    .run(it.month, it.day, it.title, it.description, it.responsible, int(req.params.id));
+  db.prepare('UPDATE annual_items SET month = ?, day = ?, title = ?, description = ?, responsible = ?, ring = ? WHERE id = ?')
+    .run(it.month, it.day, it.title, it.description, annual.ringLabel(it.ring), it.ring, int(req.params.id));
   req.flash('ok', 'Aktiviteten er lagret.');
   res.redirect(`/arshjul#m${it.month}`);
 });
