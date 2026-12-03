@@ -29,7 +29,8 @@ router.get('/', requireLogin, (req, res) => {
                 FROM ammo_transactions t WHERE t.ammo_type_id = a.id), 0) AS stock
       FROM ammo_types a WHERE a.active = 1 AND a.min_stock IS NOT NULL`).all().filter((a) => a.stock < a.min_stock);
 
-  res.render('dashboard', { title: 'Oversikt', weeks, upcoming, board, online, myTasks, overdue, annual, docs, lowAmmo, month, year, now });
+  const reminders = db.prepare('SELECT * FROM reminders WHERE active = 1 ORDER BY sort, id').all();
+  res.render('dashboard', { title: 'Oversikt', reminders, weeks, upcoming, board, online, myTasks, overdue, annual, docs, lowAmmo, month, year, now });
 });
 
 module.exports = router;

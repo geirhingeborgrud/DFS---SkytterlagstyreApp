@@ -26,7 +26,9 @@ router.get('/', (req, res) => {
   const log = db.prepare(`SELECT a.*, u.name AS user_name FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                           ORDER BY a.id DESC LIMIT 100`).all();
   const lastBackup = getSetting(db, 'last_backup');
-  res.render('admin', { title: 'Administrasjon', folders, log, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
+  const reminders = db.prepare('SELECT * FROM reminders ORDER BY sort, id').all();
+  const workLogCategories = require('../work-log').categories(db);
+  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 router.post('/innstillinger', (req, res) => {

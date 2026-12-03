@@ -8,6 +8,16 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.13.0] – 2026-12-03
+
+### Lagt til
+- **Påminnelser på forsiden** for tillitsvalgte. Tre er lagt inn fra start:
+  - Har alle medlemmer tilgang til lagets Spond?
+  - Er MittDFS oppdatert? Nye medlemssøknader?
+  - Er e-post- og SMS-grupper oppdatert med nye medlemmer?
+- Knappen «Sjekket» (med valgfri kommentar) lagrer dato og navn og fører det i arbeidsloggen.
+- Skytterlagadmin velger under *Administrasjon → Påminnelser på forsiden* hvilke påminnelser som vises, og kan endre tekst, rekkefølge og kategori, legge til nye og slette.
+
 ## [1.12.0] – 2026-12-03
 
 ### Lagt til

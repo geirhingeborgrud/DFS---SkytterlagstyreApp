@@ -24,6 +24,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **SkytterNorge** | *Skytterboka* fra Issuu med tekstsøk som viser hvilke sider et ord står på · *Skytebaneguiden* · *Standplassleder* (instrukser per program for bane og felt, med utskrift og kontrollmarkering) · *Kurskalender* med deltakere og oversikt over kompetanse i laget |
 | **Årshjul og oppgaver** | Forslag til årshjul (redigerbart), generering av årets oppgaver, ansvarlig og status |
 | **Arbeidslogg** | Sporbar logg over utført arbeid med loggnummer, dato, hvem og innhold, fordelt på kategorier. Ferdige oppgaver føres inn automatisk med oppgavenummer; annet arbeid (regnskapsføring, endringer på konto o.l.) skrives inn direkte. Filtrering på regnskapsår, kategori, person og oppgave, eksport til Excel. Revisor kan lese; endringer og slettinger spores |
+| **Påminnelser** | Faste påminnelser på forsiden (f.eks. Spond, MittDFS, e-post- og SMS-grupper). Skytterlagadmin velger hvilke som vises; «Sjekket» lagrer dato og navn og føres i arbeidsloggen |
 
 ## Tilganger
 

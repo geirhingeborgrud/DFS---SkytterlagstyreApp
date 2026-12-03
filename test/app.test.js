@@ -1102,6 +1102,53 @@ test('arbeidslogg: ferdige oppgaver føres inn, arbeid skrives inn direkte, ford
   assert.match(db.prepare("SELECT details FROM activity_log WHERE action = 'arbeidslogg-slettet'").get().details, new RegExp(`#${manual.id}`));
 });
 
+test('påminnelser: vises på forsiden, sjekkes av styret og velges inn eller bort av Skytterlagadmin', async () => {
+  const db = app.db;
+  const rows = db.prepare('SELECT * FROM reminders ORDER BY sort').all();
+  assert.deepEqual(rows.map((r) => r.text), ['Har alle medlemmer tilgang til lagets Spond?', 'Er MittDFS oppdatert? Nye medlemssøknader?',
+    'Er e-post- og SMS-grupper oppdatert med nye medlemmer?']);
+  const spond = rows[0];
+  const kari = await loginAs('kari@example.com');
+  const home = await kari.get('/');
+  assert.match(home.text, /Påminnelser/);
+  assert.match(home.text, /lagets Spond/);
+  assert.match(home.text, /Ikke sjekket ennå/);
+  assert.doesNotMatch(home.text, /Velg påminnelser/);
+
+  // «Sjekket» lagrer dato og navn og føres i arbeidsloggen under Medlemmer
+  const r = await kari.submit(`/paminnelser/${spond.id}/sjekket`, { note: 'To nye inviterte.' });
+  assert.match(r.text, /er markert som sjekket og ført i arbeidsloggen/);
+  const checked = db.prepare('SELECT * FROM reminders WHERE id = ?').get(spond.id);
+  assert.ok(checked.last_checked_at);
+  assert.equal(checked.last_checked_by, db.prepare('SELECT id FROM users WHERE email = ?').get('kari@example.com').id);
+  const log = db.prepare("SELECT w.*, c.name AS cat FROM work_log w JOIN work_log_categories c ON c.id = w.category_id WHERE w.content LIKE 'Påminnelse sjekket: Har alle%'").get();
+  assert.equal(log.cat, 'Medlemmer');
+  assert.match(log.content, /To nye inviterte/);
+  assert.match((await kari.get('/')).text, /Sist sjekket/);
+
+  // Bare Skytterlagadmin velger påminnelser; Revisor ser dem ikke og kan ikke sjekke
+  assert.equal((await kari.post(`/paminnelser/${spond.id}`, { text: 'x', active: '0' })).status, 403);
+  assert.equal((await kari.post('/paminnelser', { text: 'x' })).status, 403);
+  db.prepare("UPDATE users SET role = 'les' WHERE email = 'siri@example.com'").run();
+  const siri = await loginAs('siri@example.com');
+  assert.doesNotMatch((await siri.get('/')).text, /lagets Spond/);
+  assert.equal((await siri.post(`/paminnelser/${spond.id}/sjekket`, {})).status, 403);
+
+  const adm = await A.get('/admin');
+  assert.match(adm.text, /Påminnelser på forsiden/);
+  await A.post(`/paminnelser/${spond.id}`, { text: spond.text, details: spond.details, sort: spond.sort, category_id: spond.category_id, active: '0' });
+  assert.doesNotMatch((await kari.get('/')).text, /lagets Spond/);
+  assert.equal((await kari.post(`/paminnelser/${spond.id}/sjekket`, {})).status, 302);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM work_log WHERE content LIKE 'Påminnelse sjekket: Har alle%'").get().n, 1);
+  await A.post(`/paminnelser/${spond.id}`, { text: spond.text, details: spond.details, sort: spond.sort, category_id: spond.category_id, active: '1' });
+  assert.match((await kari.get('/')).text, /lagets Spond/);
+  await A.post('/paminnelser', { text: 'Er nøkkellisten oppdatert?' });
+  assert.match((await kari.get('/')).text, /nøkkellisten/);
+  const key = db.prepare("SELECT id FROM reminders WHERE text = 'Er nøkkellisten oppdatert?'").get();
+  await A.post(`/paminnelser/${key.id}/slett`, {});
+  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(key.id), undefined);
+});
+
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
   const fs = require('node:fs');
   const os = require('node:os');

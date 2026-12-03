@@ -7,6 +7,28 @@
   </div>
 </div>
 
+<% if (reminders.length && canWrite) { %>
+<div class="card reminders" id="paminnelser">
+  <div class="page-head"><h2>Påminnelser</h2><% if (currentUser.role === 'admin') { %><a class="small" href="/admin#paminnelser">Velg påminnelser</a><% } %></div>
+  <ul class="rem-list">
+  <% reminders.forEach(r => { %>
+    <li>
+      <div class="rem-text">
+        <strong><%= r.text %></strong>
+        <% if (r.details) { %><div class="small muted"><%= r.details %></div><% } %>
+        <div class="small <%= r.last_checked_at ? 'muted' : 'warn-text' %>"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDate(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %></div>
+      </div>
+      <% if (canWrite) { %>
+      <form method="post" action="/paminnelser/<%= r.id %>/sjekket" class="rem-check"><%- include('partials/csrf') %>
+        <input name="note" type="text" placeholder="Kommentar (valgfritt)" aria-label="Kommentar til «<%= r.text %>»">
+        <button class="small">Sjekket</button>
+      </form>
+      <% } %>
+    </li>
+  <% }) %>
+  </ul>
+</div>
+<% } %>
 <% if (overdue) { %><div class="flash warn"><%= overdue %> oppgave(r) har passert fristen. <a href="/oppgaver">Se oppgaver</a></div><% } %>
 <% lowAmmo.forEach(a => { %><div class="flash warn">Lav beholdning: <%= a.name %> (<%= a.stock %> <%= a.unit %>, minimum <%= a.min_stock %>). <a href="/vapen/ammo">Ammunisjon</a></div><% }) %>
 

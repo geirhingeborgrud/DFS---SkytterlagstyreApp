@@ -418,6 +418,20 @@ CREATE TABLE IF NOT EXISTS work_log (
   updated_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
   updated_at     TEXT
 );
+-- Påminnelser på forsiden (Skytterlagadmin velger hvilke som vises)
+CREATE TABLE IF NOT EXISTS reminders (
+  id                INTEGER PRIMARY KEY,
+  text              TEXT NOT NULL,
+  details           TEXT,
+  active            INTEGER NOT NULL DEFAULT 1,
+  sort              INTEGER NOT NULL DEFAULT 0,
+  category_id       INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL, -- kategori når «Sjekket» føres i arbeidsloggen
+  last_checked_at   TEXT,
+  last_checked_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  last_checked_name TEXT,
+  created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_worklog_date ON work_log(done_date);
 CREATE INDEX IF NOT EXISTS idx_worklog_task ON work_log(task_id);
 
@@ -438,6 +452,13 @@ const DEFAULT_WORK_LOG_CATEGORIES = [
   ['Styrearbeid', 'Møter, innkallinger, protokoller, oppfølging av vedtak, avtaler, styreappen og tilganger.'],
   ['Annet og diverse', 'Det som ikke passer i noen annen kategori.'],
 ];
+// Påminnelser på forsiden: [tekst, forklaring, kategori i arbeidsloggen]
+const DEFAULT_REMINDERS = [
+  ['Har alle medlemmer tilgang til lagets Spond?', 'Sjekk at nye medlemmer er invitert, og at de som har sluttet, er fjernet.', 'Medlemmer'],
+  ['Er MittDFS oppdatert? Nye medlemssøknader?', 'Behandle nye medlemssøknader i MittDFS, og les inn oppdatert medlemsliste under Medlemmer.', 'Medlemmer'],
+  ['Er e-post- og SMS-grupper oppdatert med nye medlemmer?', 'Legg nye medlemmer inn i lagets e-postlister og SMS-grupper, og fjern dem som har sluttet.', 'Medlemmer'],
+];
+
 // Kategoriene fra v1.12.0 slås sammen til de nye (egne kategorier laget av laget røres ikke)
 const OLD_WORK_LOG_CATEGORIES = {
   'Regnskap og bilag': 'Økonomi og regnskap',
@@ -684,6 +705,15 @@ function seed(db) {
       }
       DEFAULT_WORK_LOG_CATEGORIES.forEach(([n], i) => db.prepare('UPDATE work_log_categories SET sort = ? WHERE name = ?').run((i + 1) * 10, n));
       setSetting(db, 'seed_arbeidslogg_v2', '1');
+    });
+  }
+  if (!getSetting(db, 'seed_paminnelser_v1')) {
+    tx(db, () => {
+      DEFAULT_REMINDERS.forEach(([text, details, cat], i) => {
+        const c = db.prepare('SELECT id FROM work_log_categories WHERE name = ?').get(cat);
+        db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)').run(text, details, (i + 1) * 10, c ? c.id : null);
+      });
+      setSetting(db, 'seed_paminnelser_v1', '1');
     });
   }
   if (!getSetting(db, 'seed_instrukser_v1')) {

@@ -62,6 +62,30 @@
     </form>
   </div>
 </div>
+<div class="card" id="paminnelser">
+  <h2>Påminnelser på forsiden</h2>
+  <p class="small muted">Påminnelsene vises på forsiden for tillitsvalgte. Velg «Vises» eller «Skjult» for hver av dem. Når noen trykker «Sjekket», lagres dato og navn, og det føres i arbeidsloggen under valgt kategori.</p>
+  <% reminders.forEach(r => { %>
+  <form method="post" action="/paminnelser/<%= r.id %>" class="rem-row"><%- include('partials/csrf') %>
+    <input name="sort" type="number" value="<%= r.sort %>" aria-label="Rekkefølge">
+    <input name="text" type="text" value="<%= r.text %>" aria-label="Påminnelse" required>
+    <input name="details" type="text" value="<%= r.details || '' %>" aria-label="Forklaring" placeholder="Forklaring (valgfritt)">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>" <%= c.id === r.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+    <select name="active" aria-label="Vises på forsiden"><option value="1" <%= r.active ? 'selected' : '' %>>Vises</option><option value="0" <%= r.active ? '' : 'selected' %>>Skjult</option></select>
+    <button class="small secondary">Lagre</button>
+  </form>
+  <div class="rem-meta small muted"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDateTime(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %>
+    · <form method="post" action="/paminnelser/<%= r.id %>/slett" data-confirm="Slette påminnelsen? Vil du bare ta den bort fra forsiden, velg «Skjult» i stedet." class="inline-form"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form></div>
+  <% }) %>
+  <form method="post" action="/paminnelser" class="rem-row rem-new"><%- include('partials/csrf') %>
+    <input name="sort" type="number" placeholder="Nr." aria-label="Rekkefølge">
+    <input name="text" type="text" placeholder="Ny påminnelse, f.eks. Er nøkkellisten oppdatert?" aria-label="Ny påminnelse" required>
+    <input name="details" type="text" placeholder="Forklaring (valgfritt)" aria-label="Forklaring">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
+    <span></span>
+    <button class="small">Legg til</button>
+  </form>
+</div>
 <div class="card"><h2>Aktivitetslogg</h2>
   <div class="table-wrap"><table>
     <% log.forEach(l => { %><tr><td class="small nowrap"><%= fmtDateTime(l.created_at) %></td><td class="small"><%= l.user_name || '–' %></td><td class="small"><%= l.action %></td><td class="small muted"><%= l.details || '' %></td></tr><% }) %>
