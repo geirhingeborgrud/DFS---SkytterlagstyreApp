@@ -228,3 +228,21 @@ ul.tight { margin: .1rem 0; }
 .qr { max-width: 220px; background: #fff; padding: 8px; border-radius: 6px; } .qr svg { display: block; width: 100%; height: auto; }
 code.secret { font-size: 1.05rem; letter-spacing: .05em; word-break: break-all; }
 ol.codes { columns: 2; font-size: 1.15rem; line-height: 1.9; } ol.codes code { letter-spacing: .08em; }
+
+/* Arbeidslogg */
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.chip { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--border); border-radius: 999px; padding: .2rem .65rem; font-size: .85rem; color: var(--text); text-decoration: none; background: var(--card, transparent); }
+.chip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip.on span { color: #fff; opacity: .85; }
+.chip.zero { opacity: .55; }
+.filter-row { margin-bottom: .75rem; }
+.filter-row input[type="search"] { flex: 1 1 14rem; width: auto; }
+.worklog .meta { display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: center; margin-top: .25rem; }
+.inline-h { display: inline; margin: 0; font-size: 1.15rem; }
+details.card > summary { cursor: pointer; }
+.cat-row { display: grid; grid-template-columns: 5rem minmax(10rem, 1fr) minmax(12rem, 2fr) 6rem auto; gap: .5rem; align-items: center; margin: 0; }
+.cat-row input, .cat-row select { margin: 0; }
+@media (max-width: 720px) { .cat-row { grid-template-columns: 4rem 1fr; } }
+.filter-row select { width: auto; flex: 0 1 16rem; margin: 0; }
+.filter-row input[type="search"] { margin: 0; }

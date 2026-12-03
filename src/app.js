@@ -160,6 +160,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   app.use('/arsdokumenter', require('./routes/yearly'));
   app.use('/arshjul', require('./routes/annual'));
   app.use('/oppgaver', require('./routes/tasks'));
+  app.use('/arbeidslogg', require('./routes/worklog'));
   app.use('/epost', require('./routes/email'));
   app.use('/styret', require('./routes/board'));
   app.use('/medlemmer', require('./routes/members'));

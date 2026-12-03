@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   annual_item_id INTEGER REFERENCES annual_items(id) ON DELETE SET NULL,
   year           INTEGER,
   meeting_id     INTEGER REFERENCES meetings(id) ON DELETE SET NULL,
+  category_id    INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL, -- kategori i arbeidsloggen når oppgaven er ferdig
   created_by     INTEGER REFERENCES users(id),
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -392,11 +393,57 @@ CREATE TABLE IF NOT EXISTS activity_log (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Arbeidslogg: hva som er gjort, når, av hvem – fra ferdige oppgaver eller skrevet inn direkte
+CREATE TABLE IF NOT EXISTS work_log_categories (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,
+  description TEXT,
+  sort        INTEGER NOT NULL DEFAULT 0,
+  active      INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS work_log (
+  id             INTEGER PRIMARY KEY,               -- loggnummer
+  done_date      TEXT NOT NULL,                     -- dato arbeidet ble utført (YYYY-MM-DD)
+  category_id    INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL,
+  performed_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  performed_name TEXT,                              -- navnet lagres også, så loggen tåler at brukeren slettes
+  content        TEXT NOT NULL,
+  reference      TEXT,                              -- bilagsnr., saksnr. o.l.
+  task_id        INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+  task_title     TEXT,
+  source         TEXT NOT NULL DEFAULT 'manuell' CHECK (source IN ('manuell','oppgave')),
+  created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_worklog_date ON work_log(done_date);
+CREATE INDEX IF NOT EXISTS idx_worklog_task ON work_log(task_id);
+
 CREATE INDEX IF NOT EXISTS idx_docs_folder ON documents(folder_id);
 CREATE INDEX IF NOT EXISTS idx_versions_doc ON document_versions(document_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
 CREATE INDEX IF NOT EXISTS idx_items_meeting ON meeting_items(meeting_id);
 `;
+
+// Kategorier i arbeidsloggen (kan endres, skjules og utvides under Arbeidslogg → Kategorier)
+const DEFAULT_WORK_LOG_CATEGORIES = [
+  ['Regnskap og bilag', 'Bokføring, bilag, fakturaer, refusjoner og avstemming.'],
+  ['Bank og betaling', 'Disponenter og fullmakter, endringer på konto, nettbank, kort og Vipps. Skriv aldri passord eller koder i loggen.'],
+  ['Kontingent og medlemsregister', 'Innmelding, utmelding, kontingent og endringer i medlemsregisteret.'],
+  ['Våpen og ammunisjon', 'Innkjøp, salg og telling, våpenkort og søknader til politiet.'],
+  ['Bane og anlegg', 'Vedlikehold, skiver og elektronikk, banegodkjenning og nøkler.'],
+  ['Rapportering og offentlige registre', 'Brønnøysundregistrene, Idrettsregistreringen og rapporter til skyttersamlaget og DFS.'],
+  ['Søknader og tilskudd', 'Momskompensasjon, lokale aktivitetsmidler (LAM), Grasrotandelen, kommunale tilskudd og sponsorer.'],
+  ['Avtaler og forsikring', 'Leieavtaler, forsikringer og avtaler med leverandører.'],
+  ['Stevner og arrangementer', 'Planlegging, påmelding, resultater og premier.'],
+  ['Kurs og opplæring', 'Nybegynnerkurs, standplasslederkurs og annen opplæring.'],
+  ['Ungdom', 'Ungdomsarbeid, skyteskole og ungdomsstevner.'],
+  ['Styrearbeid og møter', 'Innkallinger, protokoller og oppfølging av vedtak.'],
+  ['IT og tilganger', 'Styreappen, nettside, e-post, brukere og tilganger.'],
+  ['Annet', 'Det som ikke passer i noen annen kategori.'],
+];
 
 // [key, navn, foreldernøkkel]. Systemmapper med nøkkel brukes av appen og kan ikke slettes.
 const DEFAULT_FOLDERS = [
@@ -576,6 +623,10 @@ function migrate(db) {
   if (!cols.includes('totp_enabled')) db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('totp_last_step')) db.exec('ALTER TABLE users ADD COLUMN totp_last_step INTEGER');
   if (!cols.includes('totp_recovery')) db.exec('ALTER TABLE users ADD COLUMN totp_recovery TEXT');
+  // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
+  if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN category_id INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL');
+  }
 }
 
 function seed(db) {
@@ -607,6 +658,13 @@ function seed(db) {
   if (!hasAnnual) {
     const ins = db.prepare('INSERT INTO annual_items (month, day, title, description, responsible) VALUES (?, ?, ?, ?, ?)');
     for (const row of DEFAULT_ANNUAL) ins.run(...row);
+  }
+  if (!getSetting(db, 'seed_arbeidslogg_v1')) {
+    tx(db, () => {
+      const insC = db.prepare('INSERT OR IGNORE INTO work_log_categories (name, description, sort) VALUES (?, ?, ?)');
+      DEFAULT_WORK_LOG_CATEGORIES.forEach(([n, d], i) => insC.run(n, d, (i + 1) * 10));
+      setSetting(db, 'seed_arbeidslogg_v1', '1');
+    });
   }
   if (!getSetting(db, 'seed_instrukser_v1')) {
     tx(db, () => {
@@ -667,4 +725,4 @@ function ensureSubfolder(db, parentKey, name) {
   return Number(db.prepare('INSERT INTO folders (parent_id, name, sort) VALUES (?, ?, ?)').run(parentId, name, sort).lastInsertRowid);
 }
 
-module.exports = { openDb, tx, getSetting, setSetting, logActivity, folderIdByKey, ensureSubfolder, DEFAULT_LOAN_TEMPLATE };
+module.exports = { openDb, DEFAULT_WORK_LOG_CATEGORIES, tx, getSetting, setSetting, logActivity, folderIdByKey, ensureSubfolder, DEFAULT_LOAN_TEMPLATE };

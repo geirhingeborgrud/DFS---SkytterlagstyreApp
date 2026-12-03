@@ -116,7 +116,8 @@ Lesbar kopi (mappen Lesbar)
   Kan åpnes uten appen:
   - Dokumenter/  alle dokumenter med riktige navn, ordnet i samme mapper som
                  i appen – åpnes i Word, Excel, PDF-leser osv.
-  - *.csv        medlemmer, styret/utvalg, våpen, ammunisjon og utlån – åpnes i Excel
+  - *.csv        medlemmer, styret/utvalg, våpen, ammunisjon, utlån og
+                 arbeidslogg – åpnes i Excel
   - *.md         møter, årsberetning, stillingsinstrukser, årshjul og oppgaver
   - Obsidian:    velg «Open folder as vault» og pek på mappen Lesbar.
                  Start med notatet «Start her».

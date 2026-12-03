@@ -1005,6 +1005,102 @@ test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => 
   assert.equal(http.headers.get('strict-transport-security'), null);
 });
 
+test('arbeidslogg: ferdige oppgaver føres inn, arbeid skrives inn direkte, fordelt på kategorier', async () => {
+  const db = app.db;
+  const cats = db.prepare('SELECT * FROM work_log_categories ORDER BY sort').all();
+  assert.ok(cats.length >= 10);
+  const bank = cats.find((c) => c.name === 'Bank og betaling');
+  const regnskap = cats.find((c) => c.name === 'Regnskap og bilag');
+  const kari = await loginAs('kari@example.com');
+  const kariUser = db.prepare('SELECT * FROM users WHERE email = ?').get('kari@example.com');
+
+  // Oppgave med kategori settes til ferdig → logglinje med oppgavenummer, dato, hvem og innhold
+  await kari.get('/oppgaver');
+  await kari.post('/oppgaver', { title: 'Bytte disponent på driftskontoen', description: 'Ny kasserer inn, gammel ut.', assignee_id: kariUser.id, category_id: bank.id });
+  const task = db.prepare("SELECT * FROM tasks WHERE title = 'Bytte disponent på driftskontoen'").get();
+  const done = await kari.submit(`/oppgaver/${task.id}/status`, { status: 'ferdig' });
+  assert.match(done.text, new RegExp(`Oppgave #${task.id} er ført i arbeidsloggen`));
+  const entry = db.prepare('SELECT * FROM work_log WHERE task_id = ?').get(task.id);
+  assert.equal(entry.source, 'oppgave');
+  assert.equal(entry.category_id, bank.id);
+  assert.equal(entry.performed_name, kariUser.name);
+  assert.equal(entry.done_date, new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }));
+  assert.match(entry.content, /Ny kasserer inn/);
+  // Samme oppgave gir ikke to linjer, og åpnes den igjen, fjernes den urørte linjen
+  await kari.post(`/oppgaver/${task.id}/status`, { status: 'pagar' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM work_log WHERE task_id = ?').get(task.id).n, 0);
+  await kari.post(`/oppgaver/${task.id}/status`, { status: 'ferdig' });
+  await kari.post(`/oppgaver/${task.id}/status`, { status: 'ferdig' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM work_log WHERE task_id = ?').get(task.id).n, 1);
+  // Oppgavelisten viser nummer og lenke til loggen
+  const list = await kari.get('/oppgaver?ferdige=1');
+  assert.match(list.text, new RegExp(`#${task.id}`));
+  assert.match(list.text, new RegExp(`/arbeidslogg\\?oppgave=${task.id}`));
+
+  // Arbeid skrives inn direkte, også med annen person og koblet til oppgaven
+  await kari.get('/arbeidslogg');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+  const r = await kari.submit('/arbeidslogg', { done_date: today, category_id: regnskap.id, performed_by: '', performed_other: 'Regnskapsfører AS',
+    content: 'Bokført bilag 41–58 for oktober og avstemt driftskontoen.', reference: 'Bilag 41–58', task_id: task.id });
+  assert.match(r.text, /Ført i arbeidsloggen som #\d+/);
+  const manual = db.prepare("SELECT * FROM work_log WHERE source = 'manuell' AND reference = 'Bilag 41–58'").get();
+  assert.equal(manual.performed_name, 'Regnskapsfører AS');
+  assert.equal(manual.task_id, task.id);
+  // Krav: innhold, kategori, ikke fremtidig dato
+  const before = db.prepare('SELECT COUNT(*) AS n FROM work_log').get().n;
+  assert.match((await kari.submit('/arbeidslogg', { done_date: today, category_id: regnskap.id, performed_by: kariUser.id, content: '' })).text, /Skriv hva som ble gjort/);
+  assert.match((await kari.submit('/arbeidslogg', { done_date: '2999-01-01', category_id: regnskap.id, performed_by: kariUser.id, content: 'x' })).text, /frem i tid/);
+  assert.match((await kari.submit('/arbeidslogg', { done_date: today, category_id: '', performed_by: kariUser.id, content: 'x' })).text, /Velg en kategori/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM work_log').get().n, before);
+
+  // Filtrering på kategori, oppgave og søk
+  const byCat = await kari.get(`/arbeidslogg?kategori=${bank.id}`);
+  assert.match(byCat.text, /Bytte disponent/);
+  assert.doesNotMatch(byCat.text, /Bokført bilag 41/);
+  const byTask = await kari.get(`/arbeidslogg?oppgave=${task.id}`);
+  assert.match(byTask.text, /Bytte disponent/);
+  assert.match(byTask.text, /Bokført bilag 41/);
+  assert.match((await kari.get(`/arbeidslogg?sok=${encodeURIComponent('#' + manual.id)}`)).text, new RegExp(`logg-${manual.id}`));
+
+  // Endring spores: merket som endret, og det gamle innholdet står i aktivitetsloggen
+  await kari.post(`/arbeidslogg/${manual.id}`, { done_date: today, category_id: regnskap.id, performed_other: 'Regnskapsfører AS', content: 'Bokført bilag 41–60.', reference: 'Bilag 41–60', task_id: task.id });
+  const edited = db.prepare('SELECT * FROM work_log WHERE id = ?').get(manual.id);
+  assert.equal(edited.content, 'Bokført bilag 41–60.');
+  assert.equal(edited.updated_by, kariUser.id);
+  assert.match(db.prepare("SELECT details FROM activity_log WHERE action = 'arbeidslogg-endret' ORDER BY id DESC").get().details, /bilag 41–58/);
+  // Endret automatisk linje beholdes når oppgaven åpnes igjen
+  const auto = db.prepare("SELECT id FROM work_log WHERE task_id = ? AND source = 'oppgave'").get(task.id);
+  await kari.post(`/arbeidslogg/${auto.id}`,
+    { done_date: today, category_id: bank.id, performed_by: kariUser.id, content: 'Byttet disponent. Banken bekreftet 2. desember.' });
+  assert.ok(db.prepare('SELECT updated_at FROM work_log WHERE id = ?').get(auto.id).updated_at, 'automatisk linje ble ikke endret');
+  const reopened = await kari.submit(`/oppgaver/${task.id}/status`, { status: 'apen' });
+  assert.match(reopened.text, /er beholdt fordi den er endret/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM work_log WHERE task_id = ? AND source = 'oppgave'").get(task.id).n, 1);
+
+  // CSV for Excel
+  const csvRes = await kari.get(`/arbeidslogg/eksport.csv?oppgave=${task.id}`);
+  assert.match(csvRes.headers.get('content-type'), /text\/csv/);
+  assert.match(csvRes.text, /Nr\.;Dato;Kategori;Innhold/);
+  assert.match(csvRes.text, /Regnskapsfører AS/);
+
+  // Revisor leser og eksporterer, men kan ikke føre inn; bare Skytterlagadmin sletter og styrer kategorier
+  db.prepare("UPDATE users SET role = 'les' WHERE email = 'siri@example.com'").run();
+  const siri = await loginAs('siri@example.com');
+  const sv = await siri.get('/arbeidslogg?ar=alle');
+  assert.equal(sv.status, 200);
+  assert.match(sv.text, /Bokført bilag 41–60/);
+  assert.doesNotMatch(sv.text, /method="post" action="\/arbeidslogg/);
+  assert.equal((await siri.post('/arbeidslogg', { done_date: today, category_id: regnskap.id, performed_by: '', performed_other: 'x', content: 'x' })).status, 403);
+  assert.equal((await kari.post(`/arbeidslogg/${manual.id}/slett`, {})).status, 403);
+  assert.equal((await kari.post('/arbeidslogg/kategorier', { name: 'Dugnad' })).status, 403);
+  await A.get('/arbeidslogg');
+  await A.post('/arbeidslogg/kategorier', { name: 'Dugnad', description: 'Dugnader på banen' });
+  assert.ok(db.prepare("SELECT 1 FROM work_log_categories WHERE name = 'Dugnad'").get());
+  await A.post(`/arbeidslogg/${manual.id}/slett`, {});
+  assert.equal(db.prepare('SELECT 1 FROM work_log WHERE id = ?').get(manual.id), undefined);
+  assert.match(db.prepare("SELECT details FROM activity_log WHERE action = 'arbeidslogg-slettet'").get().details, new RegExp(`#${manual.id}`));
+});
+
 test('migrering: eksisterende database får nivået Valgkomité uten å miste brukere', () => {
   const fs = require('node:fs');
   const os = require('node:os');

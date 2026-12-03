@@ -4,7 +4,7 @@
  *
  *   Lesbar/Start her.md          oversikt med lenker (startside i Obsidian)
  *   Lesbar/Dokumenter/…          gjeldende versjon av alle dokumenter, i samme mappetre som i appen
- *   Lesbar/*.csv                 medlemmer, styret/utvalg, våpen, ammunisjon, utlån (åpnes i Excel)
+ *   Lesbar/*.csv                 medlemmer, styret/utvalg, våpen, ammunisjon, utlån, arbeidslogg (åpnes i Excel)
  *   Lesbar/Møter/…/*.md          møter med saksliste, vedtak, notater og lenker til dokumentene
  *   Lesbar/Årsberetning/*.md     årsberetninger med godkjente avsnitt
  *   Lesbar/Stillingsinstrukser/  sjekklister per verv
@@ -143,6 +143,14 @@ function buildReadable(db, uploadDir, { clubName, version, beretningBlocks, year
     loans.map((l) => [fmtDate(l.from_date), fmtDate(l.to_date), fullName(l), [l.manufacturer, l.model].filter(Boolean).join(' '), l.serial_number,
       l.purpose, l.status, fmtDate(l.returned_at), loanFile.get(l.id)])));
 
+  // ---- Arbeidslogg ----------------------------------------------------------------
+  add('Arbeidslogg.csv', csv(
+    ['Nr.', 'Dato', 'Kategori', 'Innhold', 'Referanse', 'Oppgave nr.', 'Oppgave', 'Utført av', 'Kilde', 'Registrert', 'Endret'],
+    db.prepare(`SELECT w.*, c.name AS category FROM work_log w LEFT JOIN work_log_categories c ON c.id = w.category_id
+                ORDER BY w.done_date, w.id`).all().map((e) => [e.id, fmtDate(e.done_date), e.category, e.content, e.reference, e.task_id,
+      e.task_title, e.performed_name, e.source === 'oppgave' ? 'Ferdig oppgave' : 'Ført inn', e.created_at, e.updated_at]),
+  ));
+
   // ---- Møter ------------------------------------------------------------------
   const meetingIndex = [];
   for (const m of db.prepare('SELECT * FROM meetings ORDER BY starts_at').all()) {
@@ -237,7 +245,7 @@ function buildReadable(db, uploadDir, { clubName, version, beretningBlocks, year
   index += '> Mappen kan åpnes direkte: dokumentene i Word/Excel/PDF-leser, CSV-filene i Excel, og hele mappen som et «vault» i Obsidian. ';
   index += 'Den er et arkiv – endringer her påvirker ikke appen.\n\n';
   index += '## Register\n\n';
-  index += ['Medlemmer.csv', 'Styret og utvalg.csv', 'Våpen og våpendeler.csv', 'Ammunisjon – transaksjoner.csv', 'Utlån.csv'].map((f) => `- ${link(start, f, f)}`).join('\n');
+  index += ['Medlemmer.csv', 'Styret og utvalg.csv', 'Våpen og våpendeler.csv', 'Ammunisjon – transaksjoner.csv', 'Utlån.csv', 'Arbeidslogg.csv'].map((f) => `- ${link(start, f, f)}`).join('\n');
   index += `\n- ${link(start, 'Årshjul.md', 'Årshjul')}\n- ${link(start, 'Oppgaver.md', 'Oppgaver')}\n\n`;
   if (reportFiles.length) index += `## Årsberetning\n\n${reportFiles.map((r) => `- ${link(start, r, path.posix.basename(r, '.md'))}`).join('\n')}\n\n`;
   for (const [type, label] of [['arsmote', 'Årsmøter'], ['styremote', 'Styremøter']]) {
