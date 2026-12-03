@@ -31,7 +31,7 @@
   <h3 class="soon-h">Faste oppgaver i årshjulet med frist snart</h3>
   <ul class="list">
     <% soon.forEach(u => { %>
-    <li><span><a href="<%= u.task ? '/oppgaver#oppgave-' + u.task.id : '/arshjul#m' + u.item.month %>"><%= u.item.title %></a> <span class="small muted"><%= ringLabel(u.ring) %> · ikke startet</span></span>
+    <li><span><a href="<%= u.task ? '/oppgaver#oppgave-' + u.task.id : '/arshjul#m' + u.item.month %>"><%= u.item.title %></a> <span class="small muted"><%= ringLabel(u.ring) %> · <%= u.task && u.task.status === 'pagar' ? 'pågår' : 'ikke startet' %></span></span>
       <span class="badge <%= u.left <= 7 ? 'red' : 'warn' %>"><%= fmtDate(u.due) %></span></li>
     <% }) %>
   </ul>

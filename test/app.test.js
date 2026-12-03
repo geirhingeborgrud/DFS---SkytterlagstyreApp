@@ -1191,19 +1191,23 @@ test('årshjul: ringer per verv og styret, hjul med 12 måneder, påminnelse 3 u
   await run('2027-03-14');
   assert.equal(mine().length, 2);
 
-  // Oppgaven er startet → ingen påminnelse; ikke startet → påminnelse til den oppgaven er tildelt
+  // Påminnelse også når oppgaven er startet, helt til den er ferdig – til den oppgaven er tildelt
   await A.post('/arshjul/generer', { year: 2028 });
   const task = db.prepare('SELECT * FROM tasks WHERE annual_item_id = ? AND year = 2028').get(item.id);
   assert.equal(task.assignee_id, holder.id, 'oppgaven tildeles den som har vervet');
   db.prepare("UPDATE tasks SET status = 'pagar' WHERE id = ?").run(task.id);
   await run('2028-02-23');
-  assert.equal(mine().length, 2);
-  db.prepare("UPDATE tasks SET status = 'apen', assignee_id = 1 WHERE id = ?").run(task.id);
-  await run('2028-03-08');
   assert.equal(mine().length, 3);
-  assert.deepEqual(mine()[2].to, ['ada@example.com']);
-  assert.match(mine()[2].text, /oppgaver#oppgave-\d+/);
+  assert.deepEqual(mine()[2].to, [holder.email]);
+  assert.match(mine()[2].text, /Status: Pågår/);
+  db.prepare("UPDATE tasks SET assignee_id = 1 WHERE id = ?").run(task.id);
+  await run('2028-03-08');
+  assert.equal(mine().length, 4);
+  assert.deepEqual(mine()[3].to, ['ada@example.com']);
+  assert.match(mine()[3].text, /oppgaver#oppgave-\d+/);
   db.prepare("UPDATE tasks SET status = 'ferdig' WHERE id = ?").run(task.id);
+  await run('2028-03-14');
+  assert.equal(mine().length, 4, 'ingen påminnelse når oppgaven er ferdig');
   assert.equal(annual.upcoming(db, { now: '2028-03-10' }).filter((u) => u.item.id === item.id).length, 0);
 
   // Hjulet viser ferdige oppgaver med hake og fristen på forsiden mens den ikke er startet

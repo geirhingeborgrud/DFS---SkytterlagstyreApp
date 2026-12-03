@@ -3,8 +3,8 @@
  * Årshjulet: faste aktiviteter fordelt på ringer (styret og verv) og 12 måneder.
  *
  *  - wheelSvg:      tegner hjulet som SVG (måneder i sektorer, én ring per rolle, ytterst styret og styremøtene)
- *  - upcoming:      faste oppgaver med frist de neste ukene som ikke er startet
- *  - runReminders:  e-post 3 uker og 1 uke før frist, så lenge oppgaven ikke er startet eller ferdig
+ *  - upcoming:      faste oppgaver med frist de neste ukene som ikke er ferdige
+ *  - runReminders:  e-post 3 uker og 1 uke før frist, så lenge oppgaven ikke er ferdig
  */
 const { getSetting, logActivity } = require('./db');
 const { BOARD_ROLES, MONTHS, today, fmtDate } = require('./helpers');
@@ -39,7 +39,7 @@ function ringsInUse(items) {
   return RING_KEYS.filter((k) => k === 'styret' || used.has(k));
 }
 
-/** Faste oppgaver med frist innen `days` dager som ikke er startet (eller ferdige). */
+/** Faste oppgaver med frist innen `days` dager som ikke er ferdige. */
 function upcoming(db, { now = today(), days = 21 } = {}) {
   const y = Number(now.slice(0, 4));
   const out = [];
@@ -49,7 +49,7 @@ function upcoming(db, { now = today(), days = 21 } = {}) {
       const left = daysBetween(now, due);
       if (left < 0 || left > days) continue;
       const task = taskFor(db, it.id, year);
-      if (task && task.status !== 'apen') continue;
+      if (task && task.status === 'ferdig') continue;
       out.push({ item: it, due, left, task, ring: it.ring || 'styret' });
     }
   }
@@ -70,7 +70,7 @@ function recipients(db, ring, task) {
 }
 
 /**
- * Sender påminnelser for faste oppgaver: 3 uker før og 1 uke før fristen, bare hvis oppgaven ikke er startet.
+ * Sender påminnelser for faste oppgaver: 3 uker før og 1 uke før fristen, så lenge oppgaven ikke er ferdig.
  * Hver påminnelse sendes én gang (lagres i annual_reminders_sent). Kjøres hver time av serveren.
  * @returns {Promise<number>} antall påminnelser som er sendt
  */
@@ -94,11 +94,11 @@ async function runReminders({ db, mailer, baseUrl, now = today() }) {
       u.item.description ? `  ${u.item.description}` : null,
       `  Ansvarlig: ${ringLabel(u.ring)}`,
       '',
-      `Status: ${u.task ? 'Åpen (ikke startet)' : 'Ikke startet'}`,
+      `Status: ${!u.task ? 'Ikke startet' : u.task.status === 'pagar' ? 'Pågår' : 'Åpen (ikke startet)'}`,
       base ? `Åpne i styreappen: ${link}` : null,
       '',
-      'Du får påminnelse 3 uker og 1 uke før fristen så lenge oppgaven ikke er startet.',
-      'Sett oppgaven til «Pågår» eller «Ferdig» under Oppgaver, så stopper påminnelsene.',
+      'Du får påminnelse 3 uker og 1 uke før fristen til oppgaven er ferdig.',
+      'Sett oppgaven til «Ferdig» under Oppgaver, så stopper påminnelsene.',
       '',
       `Hilsen styreappen for ${club}`,
     ].filter((l) => l !== null).join('\n');

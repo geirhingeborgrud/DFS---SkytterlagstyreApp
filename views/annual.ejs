@@ -27,14 +27,14 @@
     </div>
     <div>
     <h2>Frist de neste 3 ukene</h2>
-    <% if (!soon.length) { %><p class="empty small">Ingen faste oppgaver som ikke er startet.</p><% } %>
+    <% if (!soon.length) { %><p class="empty small">Ingen faste oppgaver som venter.</p><% } %>
     <ul class="list">
       <% soon.forEach(u => { %>
-      <li><span><strong><%= u.item.title %></strong><br><span class="small muted"><%= ringLabel(u.ring) %><%= u.task ? '' : ' · oppgave ikke laget ennå' %></span></span>
+      <li><span><strong><%= u.item.title %></strong><br><span class="small muted"><%= ringLabel(u.ring) %> · <%= !u.task ? 'oppgave ikke laget ennå' : u.task.status === 'pagar' ? 'pågår' : 'ikke startet' %></span></span>
         <span class="badge <%= u.left <= 7 ? 'red' : 'warn' %>"><%= fmtDate(u.due) %></span></li>
       <% }) %>
     </ul>
-    <p class="small muted">Påminnelse på e-post går 3 uker og 1 uke før fristen så lenge oppgaven ikke er startet. Den går til den oppgaven er tildelt, ellers til den som har vervet. Sett oppgaven til «Pågår» eller «Ferdig» for å stoppe påminnelsene.</p>
+    <p class="small muted">Påminnelse på e-post går 3 uker og 1 uke før fristen til oppgaven er ferdig. Den går til den oppgaven er tildelt, ellers til den som har vervet. Sett oppgaven til «Ferdig» for å stoppe påminnelsene.</p>
     </div>
   </div>
 </div>
