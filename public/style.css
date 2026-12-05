@@ -386,3 +386,7 @@ form.inline { display: inline; }
 .doc-head img { max-height: 72px; max-width: 160px; object-fit: contain; }
 .doc-head-parent { margin-left: auto; }
 .login-who { margin: 0 0 .75rem; text-align: center; overflow-wrap: anywhere; }
+fieldset.step { border: 0; padding: 0; margin: 0; min-width: 0; }
+.step-progress { text-align: center; color: var(--muted); margin: 0 0 .75rem; }
+.step-nav { display: flex; gap: .6rem; margin-top: 1rem; }
+.step-nav button { flex: 1; margin-top: 0 !important; }
