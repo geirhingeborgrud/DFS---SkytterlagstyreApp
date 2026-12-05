@@ -46,6 +46,15 @@ function fmtDate(s) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}`;
   return d.toLocaleDateString('nb-NO', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+/** Resultat i innloggingsloggen */
+const LOGIN_RESULTS = {
+  ok: 'Innlogget',
+  'feil-passord': 'Feil passord',
+  'feil-kode': 'Feil kode',
+  'feil-passkey': 'Passkey avvist',
+  sperret: 'Sperret',
+};
+
 function fmtDateTime(s) {
   const d = parseDate(s);
   if (!d) return '';
@@ -121,5 +130,5 @@ module.exports = {
   ringFromText,
   MONTHS, ROLE_LABELS, ROLE_DESCRIPTIONS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
   fullName, ageOn, money, isOnline, WEEKDAYS,
-  fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,
+  LOGIN_RESULTS, fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,
 };

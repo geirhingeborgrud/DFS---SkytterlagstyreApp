@@ -1,6 +1,7 @@
 'use strict';
 const { FISCAL_OPTIONS, fiscalStart } = require('../fiscal');
 const express = require('express');
+const { requireRecentAuth } = require('../security');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -31,6 +32,26 @@ router.get('/', (req, res) => {
   res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
+// Innloggingslogg: forsøk for kontoer som er med i denne organisasjonen (siste 90 dager)
+router.get('/innlogginger', (req, res) => {
+  const { db, platform, org } = req.ctx;
+  const ids = db.prepare('SELECT id, name FROM users').all();
+  const names = new Map(ids.map((u) => [u.id, u.name]));
+  const onlyFailed = req.query.vis === 'feil';
+  const events = ids.length ? platform.db.prepare(`SELECT * FROM login_events
+      WHERE account_id IN (${ids.map(() => '?').join(',')})
+        AND (org_id IS NULL OR org_id = ?)
+        AND at >= datetime('now', '-90 days') ${onlyFailed ? "AND result <> 'ok'" : ''}
+      ORDER BY id DESC LIMIT 300`).all(...ids.map((u) => u.id), org.id) : [];
+  const { describeAgent } = require('../security');
+  res.render('admin-logins', {
+    title: 'Innloggingslogg',
+    onlyFailed,
+    events: events.map((e) => ({ ...e, name: names.get(e.account_id) || 'Ukjent', device: describeAgent(e.user_agent || '') })),
+    failed24h: events.filter((e) => e.result !== 'ok' && Date.parse(`${e.at}Z`) > Date.now() - 24 * 3600 * 1000).length,
+  });
+});
+
 router.post('/innstillinger', (req, res) => {
   const { db } = req.ctx;
   const club = str(req.body.club);
@@ -45,7 +66,7 @@ router.post('/innstillinger', (req, res) => {
 });
 
 // Sikkerhetskopi: database (og vedlegg) som zip. POST + CSRF, slik at nedlasting ikke kan utløses av en lenke.
-router.post('/sikkerhetskopi', async (req, res, next) => {
+router.post('/sikkerhetskopi', requireRecentAuth, async (req, res, next) => {
   const { db, uploadDir } = req.ctx;
   const withUploads = req.body.vedlegg === '1';
   const readableOnly = req.body.type === 'lesbar';

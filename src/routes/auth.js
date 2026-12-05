@@ -54,7 +54,7 @@ router.post('/oppsett', (req, res) => {
   const { platform } = req.ctx;
   if (platform.db.prepare('SELECT 1 FROM orgs LIMIT 1').get()) return res.redirect('/');
   const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email), shooter_id: shooter.cleanShooterId(req.body.shooter_id) || null };
-  const pwErr = auth.validatePassword(req.body.password);
+  const pwErr = auth.validatePassword(req.body.password, { email: values.email, name: values.name, clubName: values.club });
   let error = null;
   if (!values.club || !values.name || !values.email) error = 'Fyll ut alle felt.';
   else if (values.shooter_id && !shooter.validShooterId(values.shooter_id)) error = 'Skytter-ID består av 3–10 siffer.';
@@ -93,15 +93,20 @@ router.post('/logg-inn', (req, res) => {
     return res.status(429).render('login', { title: 'Logg inn', email, error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' });
   }
   const acc = findAccount(platform, email);
-  if (!usable(platform, acc) || !auth.verifyPassword(req.body.password || '', acc.password_hash)) {
+  const loginError = 'Feil e-post eller passord. Etter mange feil forsøk sperres kontoen i en time, og eieren får beskjed på e-post.';
+  if (!usable(platform, acc) || security.isLocked(acc) || !auth.verifyPassword(req.body.password || '', acc.password_hash)) {
     auth.registerFailure(key);
-    return res.status(401).render('login', { title: 'Logg inn', email, error: 'Feil e-post eller passord.' });
+    if (usable(platform, acc)) {
+      if (security.isLocked(acc)) platform.logLogin({ accountId: acc.id, result: 'sperret', method: 'passord', ip: req.ip, userAgent: req.get('user-agent') });
+      else security.registerAccountFailure(req, acc, 'feil-passord');
+    }
+    return res.status(401).render('login', { title: 'Logg inn', email, error: loginError });
   }
   auth.clearFailures(key);
   const returnTo = req.session.returnTo;
   const redirect = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
-  if (acc.totp_enabled) {
-    // Passordet stemmer – be om kode fra mobilappen før brukeren slippes inn
+  if (platform.hasSecondFactor(acc)) {
+    // Passordet stemmer – be om kode fra mobilappen eller passkey før brukeren slippes inn
     return req.session.regenerate(() => {
       req.session.pending2fa = { userId: acc.id, at: Date.now(), redirect };
       res.redirect('/logg-inn/kode');
@@ -117,12 +122,17 @@ function pendingAccount(req) {
   const p = req.session.pending2fa;
   if (!p || Date.now() - p.at > PENDING_MS) return null;
   const acc = req.ctx.platform.account(p.userId);
-  return acc && acc.totp_enabled && usable(req.ctx.platform, acc) ? acc : null;
+  return acc && req.ctx.platform.hasSecondFactor(acc) && usable(req.ctx.platform, acc) && !security.isLocked(acc) ? acc : null;
+}
+
+function codePage(req, acc, extra = {}) {
+  return { title: 'Bekreft innlogging', hasTotp: !!acc.totp_enabled, hasPasskey: req.ctx.platform.passkeyCount(acc.id) > 0, ...extra };
 }
 
 router.get('/logg-inn/kode', (req, res) => {
-  if (!pendingAccount(req)) return res.redirect('/logg-inn');
-  res.render('login-code', { title: 'Kode fra mobilappen' });
+  const acc = pendingAccount(req);
+  if (!acc) return res.redirect('/logg-inn');
+  res.render('login-code', codePage(req, acc));
 });
 
 router.post('/logg-inn/kode', (req, res) => {
@@ -134,16 +144,16 @@ router.post('/logg-inn/kode', (req, res) => {
   }
   const key = `2fa|${acc.id}`;
   if (auth.tooManyAttempts(key)) {
-    return res.status(429).render('login-code', { title: 'Kode fra mobilappen', error: 'For mange feil koder. Vent 15 minutter og prøv igjen.' });
+    return res.status(429).render('login-code', codePage(req, acc, { error: 'For mange feil koder. Vent 15 minutter og prøv igjen.' }));
   }
   const code = String(req.body.code || '').trim();
   let ok = false;
   let usedRecovery = false;
-  const step = totp.verify(acc.totp_secret, code, { lastStep: acc.totp_last_step });
+  const step = acc.totp_enabled ? totp.verify(acc.totp_secret, code, { lastStep: acc.totp_last_step }) : null;
   if (step != null) {
     pdb.prepare('UPDATE accounts SET totp_last_step = ? WHERE id = ?').run(step, acc.id);
     ok = true;
-  } else if (/[A-Za-z]/.test(code)) {
+  } else if (acc.totp_enabled && /[A-Za-z]/.test(code)) {
     const left = totp.useRecoveryCode(JSON.parse(acc.totp_recovery || '[]'), code);
     if (left) {
       pdb.prepare('UPDATE accounts SET totp_recovery = ? WHERE id = ?').run(JSON.stringify(left), acc.id);
@@ -153,7 +163,12 @@ router.post('/logg-inn/kode', (req, res) => {
   }
   if (!ok) {
     auth.registerFailure(key);
-    return res.status(401).render('login-code', { title: 'Kode fra mobilappen', error: 'Feil kode. Sjekk at klokken på mobilen er riktig, og bruk den nyeste koden.' });
+    if (security.registerAccountFailure(req, acc, 'feil-kode')) {
+      delete req.session.pending2fa;
+      req.flash('error', 'For mange feil forsøk. Kontoen er sperret i en time, og du har fått e-post om det.');
+      return res.redirect('/logg-inn');
+    }
+    return res.status(401).render('login-code', codePage(req, acc, { error: 'Feil kode. Sjekk at klokken på mobilen er riktig, og bruk den nyeste koden.' }));
   }
   auth.clearFailures(key);
   const { redirect, orgId } = req.session.pending2fa;
@@ -164,6 +179,7 @@ router.post('/logg-inn/kode', (req, res) => {
     redirect,
     orgId: orgId || null,
     activity: usedRecovery !== false ? 'reservekode-brukt' : 'innlogging',
+    method: usedRecovery !== false ? 'passord+reservekode' : 'passord+kode',
     flash: usedRecovery !== false ? `Du logget inn med en reservekode. Du har ${usedRecovery} igjen. Lag nye under Min profil → Tofaktorinnlogging.` : null,
   });
 });
@@ -229,14 +245,15 @@ router.post('/invitasjon/:token', (req, res) => {
   if (!acc) return res.status(404).render('error', { title: 'Ugyldig lenke', message: 'Lenken er ugyldig eller utløpt. Be administrator om en ny.' });
   const ic = inviteContext(platform, acc);
   const existingId = ic.db ? shooter.userShooterId(ic.db, ic.user) : null;
-  let err = auth.validatePassword(req.body.password) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
+  let err = auth.validatePassword(req.body.password, { email: acc.email, name: acc.name, clubName: ic.org && ic.org.name }) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
   if (!err && ic.db && !existingId && str(req.body.shooter_id)) {
     const r = shooter.saveShooterId(ic.db, ic.user, req.body.shooter_id);
     if (r.error) err = r.error;
   }
   if (err) return res.status(400).render('set-password', { title: 'Velg passord', invitee: acc, token: req.params.token, askShooterId: !!ic.db, shooterId: existingId, shooterValue: req.body.shooter_id, error: err });
   const hadPassword = !!acc.password_hash;
-  platform.db.prepare('UPDATE accounts SET password_hash = ?, invite_token = NULL, invite_expires = NULL WHERE id = ?')
+  // Nytt passord låser også opp en sperret konto
+  platform.db.prepare('UPDATE accounts SET password_hash = ?, invite_token = NULL, invite_expires = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?')
     .run(auth.hashPassword(req.body.password), acc.id);
   if (ic.org) logActivity(platform.orgDb(ic.org.id), acc.id, hadPassword ? 'passord-tilbakestilt' : 'passord-satt', null);
   if (hadPassword) {
@@ -245,15 +262,15 @@ router.post('/invitasjon/:token', (req, res) => {
     security.notifyUser(req, acc, 'passordet ditt er endret', ['Passordet til kontoen din i StyreAppen er nettopp endret via lenken for glemt passord.']);
   }
   const orgId = ic.org ? ic.org.id : null;
-  if (acc.totp_enabled) {
-    // Tofaktor gjelder fortsatt: be om kode før innlogging
+  if (platform.hasSecondFactor(acc)) {
+    // Tofaktor gjelder fortsatt: be om kode eller passkey før innlogging
     return req.session.regenerate(() => {
       req.session.pending2fa = { userId: acc.id, at: Date.now(), redirect: '/', orgId };
-      req.flash('ok', 'Passordet er lagret. Skriv inn koden fra mobilappen for å logge inn.');
+      req.flash('ok', 'Passordet er lagret. Bekreft med koden fra mobilappen eller passkey for å logge inn.');
       res.redirect('/logg-inn/kode');
     });
   }
-  security.completeLogin(req, res, acc, { trustDevice: !hadPassword, orgId, flash: 'Passordet er lagret. Velkommen!' });
+  security.completeLogin(req, res, acc, { trustDevice: !hadPassword, orgId, method: 'invitasjon', flash: 'Passordet er lagret. Velkommen!' });
 });
 
 // ---- DFS Skytter-ID ---------------------------------------------------------
@@ -287,7 +304,10 @@ router.get('/profil', auth.requireLogin, (req, res) => {
   const devices = pdb.prepare('SELECT * FROM account_devices WHERE account_id = ? ORDER BY last_seen DESC LIMIT 10').all(req.user.id)
     .map((d) => ({ ...d, label: security.describeAgent(d.user_agent) }));
   const recoveryLeft = JSON.parse(req.account.totp_recovery || '[]').length;
-  res.render('profile', { title: 'Min profil', devices, recoveryLeft, idleHours: security.IDLE_HOURS });
+  const passkeys = pdb.prepare('SELECT id, name, created_at, last_used FROM passkeys WHERE account_id = ? ORDER BY created_at').all(req.user.id);
+  const logins = pdb.prepare('SELECT * FROM login_events WHERE account_id = ? ORDER BY id DESC LIMIT 10').all(req.user.id)
+    .map((e) => ({ ...e, label: security.describeAgent(e.user_agent || '') }));
+  res.render('profile', { title: 'Min profil', devices, recoveryLeft, passkeys, logins, idleHours: security.IDLE_HOURS, maxDays: security.MAX_SESSION_DAYS });
 });
 
 router.post('/profil', auth.requireLogin, (req, res) => {
@@ -312,8 +332,9 @@ router.post('/profil/passord', auth.requireLogin, (req, res) => {
   if (!auth.verifyPassword(req.body.current || '', req.account.password_hash)) {
     req.flash('error', 'Nåværende passord er feil.'); return res.redirect('/profil');
   }
-  const err = auth.validatePassword(req.body.password) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
+  const err = auth.validatePassword(req.body.password, { email: req.account.email, name: req.account.name, clubName: req.ctx.org && req.ctx.org.name }) || (req.body.password !== req.body.password2 ? 'Passordene er ikke like.' : null);
   if (err) { req.flash('error', err); return res.redirect('/profil'); }
+  req.session.authAt = Date.now();
   platform.db.prepare('UPDATE accounts SET password_hash = ? WHERE id = ?').run(auth.hashPassword(req.body.password), req.user.id);
   logActivity(db, req.user.id, 'passord-endret', null);
   // Logg ut alle andre steder brukeren er innlogget
@@ -376,7 +397,7 @@ router.post('/profil/tofaktor', auth.requireLogin, (req, res) => {
     return res.render('two-factor-codes', { title: 'Reservekoder', codes: rec.codes, first: false });
   }
   if (action === 'slaav') {
-    if (auth.twoFactorRequired(req.user)) { req.flash('error', 'Rollen din krever tofaktorinnlogging. Den kan ikke slås av.'); return back(); }
+    if (auth.twoFactorRequired(req.user) && platform.passkeyCount(a.id) === 0) { req.flash('error', 'Rollen din krever tofaktorinnlogging. Den kan ikke slås av før du har lagt til en passkey.'); return back(); }
     if (!auth.verifyPassword(req.body.password || '', a.password_hash)) { req.flash('error', 'Feil passord.'); return back(); }
     pdb.prepare('UPDATE accounts SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?').run(a.id);
     logActivity(db, a.id, 'tofaktor-deaktivert', null);
@@ -387,6 +408,46 @@ router.post('/profil/tofaktor', auth.requireLogin, (req, res) => {
   return back();
 });
 
+// ---- Bekreft at det er deg (før følsomme handlinger) -------------------------------
+
+function reauthNext(req) {
+  const n = req.session.reauthNext;
+  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/';
+}
+
+router.get('/bekreft', auth.requireLogin, (req, res) => {
+  if (req.query.neste && String(req.query.neste).startsWith('/') && !String(req.query.neste).startsWith('//')) req.session.reauthNext = String(req.query.neste);
+  res.render('reauth', { title: 'Bekreft at det er deg', hasTotp: !!req.account.totp_enabled, hasPasskey: req.ctx.platform.passkeyCount(req.account.id) > 0, minutes: security.REAUTH_MINUTES });
+});
+
+router.post('/bekreft', auth.requireLogin, (req, res) => {
+  const { platform } = req.ctx;
+  const acc = platform.account(req.account.id);
+  const key = `reauth|${acc.id}`;
+  const fail = (error) => {
+    auth.registerFailure(key);
+    if (security.registerAccountFailure(req, acc, error.includes('kode') ? 'feil-kode' : 'feil-passord')) {
+      return req.session.destroy(() => res.redirect('/logg-inn'));
+    }
+    return res.status(401).render('reauth', { title: 'Bekreft at det er deg', hasTotp: !!acc.totp_enabled, hasPasskey: platform.passkeyCount(acc.id) > 0, minutes: security.REAUTH_MINUTES, error });
+  };
+  if (auth.tooManyAttempts(key)) return fail('For mange forsøk. Vent 15 minutter.');
+  if (!auth.verifyPassword(req.body.password || '', acc.password_hash)) return fail('Feil passord.');
+  if (acc.totp_enabled) {
+    const step = totp.verify(acc.totp_secret, req.body.code, { lastStep: acc.totp_last_step });
+    if (step == null) return fail('Feil kode fra mobilappen.');
+    platform.db.prepare('UPDATE accounts SET totp_last_step = ? WHERE id = ?').run(step, acc.id);
+  }
+  auth.clearFailures(key);
+  req.session.authAt = Date.now();
+  const next = reauthNext(req);
+  delete req.session.reauthNext;
+  req.flash('ok', 'Takk! Gjør endringen på nytt.');
+  res.redirect(next);
+});
+
 module.exports = router;
+module.exports.reauthNext = reauthNext;
+module.exports.usable = usable;
 module.exports.issueInvite = issueInvite;
 module.exports.baseUrl = baseUrl;

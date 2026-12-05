@@ -319,3 +319,12 @@ details.card > summary { cursor: pointer; }
 .org-pick:hover, .org-pick.current { border-color: var(--accent, #2f5d46); }
 .org-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .org-row input[type=text] { flex: 1 1 14rem; }
+
+/* Passkeys og bekreftelse */
+.card.narrow { max-width: 520px; }
+.passkey-box { margin: 1rem 0; }
+.passkey-box button { width: 100%; }
+.card .passkey-box button { width: auto; }
+.error-text { color: var(--red); }
+.login-log td { vertical-align: top; }
+.login-log .bad { color: var(--red); font-weight: 600; }

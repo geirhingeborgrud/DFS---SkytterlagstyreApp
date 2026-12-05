@@ -74,7 +74,39 @@ CREATE TABLE IF NOT EXISTS account_devices (
   last_seen   TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (account_id, device_hash)
 );
+
+-- Innloggingslogg: alle forsøk, vellykkede og mislykkede (vises for administrator i organisasjonen)
+CREATE TABLE IF NOT EXISTS login_events (
+  id         INTEGER PRIMARY KEY,
+  account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+  org_id     INTEGER,
+  result     TEXT NOT NULL,                       -- ok, feil-passord, feil-kode, sperret, passkey, reservekode
+  method     TEXT,                                -- passord, passord+kode, passkey, invitasjon
+  ip         TEXT,
+  user_agent TEXT,
+  at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS login_events_account ON login_events (account_id, at);
+
+-- Passkeys (WebAuthn): innlogging med fingeravtrykk, ansikt eller PIN på enheten
+CREATE TABLE IF NOT EXISTS passkeys (
+  id            INTEGER PRIMARY KEY,
+  account_id    INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  credential_id TEXT NOT NULL UNIQUE,             -- base64url
+  public_key    TEXT NOT NULL,                    -- SPKI DER, base64
+  alg           INTEGER NOT NULL,
+  sign_count    INTEGER NOT NULL DEFAULT 0,
+  name          TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used     TEXT
+);
 `;
+
+/** Kolonner lagt til etter første versjon av plattformdatabasen. */
+const ACCOUNT_COLUMNS = {
+  failed_logins: 'INTEGER NOT NULL DEFAULT 0',
+  locked_until: 'INTEGER',
+};
 
 function openPlatform(dataDir) {
   dataDir = path.resolve(dataDir);
@@ -82,6 +114,10 @@ function openPlatform(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'platform.db'));
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  const have = new Set(db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name));
+  for (const [col, def] of Object.entries(ACCOUNT_COLUMNS)) if (!have.has(col)) db.exec(`ALTER TABLE accounts ADD COLUMN ${col} ${def}`);
+  // Innloggingsloggen holdes i 12 måneder
+  db.exec("DELETE FROM login_events WHERE at < datetime('now', '-12 months')");
   const orgDbs = new Map();
 
   const org = (id) => db.prepare('SELECT * FROM orgs WHERE id = ?').get(id) || null;
@@ -155,6 +191,13 @@ function openPlatform(dataDir) {
         }
         return { accountId: acc.id, created };
       });
+    },
+    passkeyCount: (accountId) => db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE account_id = ?').get(accountId).n,
+    /** Har kontoen en ekstra faktor (kode fra app eller passkey)? */
+    hasSecondFactor: (acc) => !!acc && (!!acc.totp_enabled || p.passkeyCount(acc.id) > 0),
+    logLogin({ accountId = null, orgId = null, result, method = null, ip = null, userAgent = null }) {
+      db.prepare('INSERT INTO login_events (account_id, org_id, result, method, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(accountId, orgId, result, method, ip, userAgent ? String(userAgent).slice(0, 300) : null);
     },
     /** Kopierer navn og e-post fra kontoen til brukeren i en organisasjon. */
     syncUser(orgId, accountId) {

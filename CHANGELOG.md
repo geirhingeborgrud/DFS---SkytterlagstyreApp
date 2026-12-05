@@ -8,7 +8,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
-Versjon 2.0 (fase 0) er under arbeid. Første del er ferdig:
+Versjon 2.0 (fase 0) er under arbeid. Del A (flere organisasjoner) og del B (innlogging) er ferdige:
 
 ### Lagt til
 - **Flere organisasjoner i samme app.** Hver organisasjon har egen database og egen mappe for vedlegg (`data/orgs/<id>/`). Data fra én organisasjon vises aldri i en annen.
@@ -17,7 +17,17 @@ Versjon 2.0 (fase 0) er under arbeid. Første del er ferdig:
   - **Plattformadministrator** (`/plattform`) oppretter organisasjoner med type (skytterlag, idrettslag, forening, borettslag, AS) og første administrator, og kan avslutte en organisasjon. Siden krever tofaktor og viser ikke innholdet i organisasjonene.
   - Skytter-ID spørres bare om i skytterlag.
 
+- **Alle innloggingstiltak (fase 0, del B):**
+  - **Passkeys.** Logg inn med fingeravtrykk, ansikt eller PIN, uten passord. Passkeys legges til under Min profil eller når tofaktor settes opp. De teller som tofaktor og kan ikke brukes på falske nettsider. Bygget uten eksterne biblioteker (`src/webauthn.js`).
+  - **Tofaktor for alle som kan endre noe:** administrator, tillitsvalgte og valgkomité. Kode fra mobilappen eller passkey. Bare lesebrukere klarer seg med passord.
+  - **Kontosperre.** 10 feil forsøk på rad sperrer kontoen i en time, uansett IP-adresse, og eieren får e-post. «Glemt passord» eller administrator («Lås opp» under Styret) låser opp.
+  - **Bekreft at det er deg** (passord og kode, eller passkey) før endring av brukere og roller, sikkerhetskopi, eksport av medlemmer, passkeys og plattformadministrasjon. Bekreftelsen gjelder i 15 minutter.
+  - **Maks 30 dager per innlogging**, også ved aktivitet (`SESSION_MAX_DAYS`).
+  - **Innloggingslogg.** Administrator ser alle forsøk for organisasjonens brukere (Administrasjon → Innloggingslogg). Hver bruker ser sine siste innlogginger under Min profil. Loggen slettes etter 12 måneder.
+  - **Strengere passord:** minst 12 tegn. Vanlige passord, tallrekker og passord som ligner navn, e-post eller organisasjon avvises.
+
 ### Endret
+- Nullstilling av tofaktor (mistet mobil) fjerner også kontoens passkeys.
 - Passord, tofaktor, invitasjoner, enheter og økter ligger nå i plattformdatabasen (`data/platform.db`), ikke i lagets database.
 - **Begrensning for administrator.** Administrator i én organisasjon kan ikke endre navn eller e-post, eller nullstille tofaktor, for en person som også er med i andre styrer.
 - `npm run reset-2fa` bruker plattformdatabasen.
@@ -26,6 +36,9 @@ Versjon 2.0 (fase 0) er under arbeid. Første del er ferdig:
 - En eksisterende installasjon blir automatisk organisasjon nr. 1 ved første oppstart. Filene blir liggende der de er, og innloggede brukere forblir innlogget.
 - Den første aktive administratoren blir plattformadministrator.
 - Ta sikkerhetskopi før oppgradering.
+- Tillitsvalgte og valgkomité uten tofaktor blir bedt om å sette det opp (kode eller passkey) ved neste innlogging. Gi styret beskjed på forhånd.
+- Eksisterende passord under 12 tegn virker fortsatt. Kravet gjelder neste gang passordet byttes.
+- Passkeys krever HTTPS og at `BASE_URL` er satt til den offentlige adressen.
 
 ## [1.15.0] – 2026-12-05
 

@@ -32,6 +32,10 @@
       </div>
       <p class="small muted">Lesbar kopi: åpne mappen <em>Lesbar</em> etter utpakking. I Obsidian velger du «Open folder as vault» og starter med notatet «Start her». Den lesbare kopien er et arkiv og kan ikke legges tilbake i appen – bruk databasen til det.</p>
     </div>
+    <div class="card"><h2>Innlogging</h2>
+      <p class="small">Se hvem som har logget inn, og mislykkede forsøk, med enhet og IP-adresse.</p>
+      <a class="btn secondary" href="/admin/innlogginger">Innloggingslogg</a>
+    </div>
     <div class="card"><h2>Versjon</h2>
       <p>Styreappen <strong>v<%= appVersion.version %></strong><% if (appVersion.commit) { %> · commit <code><%= appVersion.commit %></code><% } %><br>
       <span class="small muted">Startet <%= fmtDateTime(appVersion.startedAt) %>. Endringer i hver versjon står i <code>CHANGELOG.md</code>.</span></p>

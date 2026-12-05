@@ -7,5 +7,6 @@
   <input id="password" name="password" type="password" required autocomplete="current-password">
   <button type="submit">Logg inn</button>
 </form>
+<%- include('partials/passkey-button', { mode: 'innlogging', label: 'Logg inn med passkey', secondary: true }) %>
 <p class="small center"><a href="/glemt-passord">Glemt passord?</a> · <a href="/sikkerhet">Sikkerhet og personvern</a></p>
 <%- include('partials/auth-bottom') %>

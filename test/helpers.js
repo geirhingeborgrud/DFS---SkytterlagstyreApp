@@ -28,14 +28,19 @@ async function startApp() {
 
 /** Minimal nettleser: holder på cookie og CSRF-token. */
 class Client {
-  constructor(base) { this.base = base; this.jar = new Map(); this.csrf = null; }
+  constructor(base) { this.base = base; this.jar = new Map(); this.csrf = null; this.headers = {}; }
   /** Alle informasjonskapsler som én Cookie-header (økt og enhet). */
   get cookie() { return [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '); }
   set cookie(v) { this.jar = new Map(); if (v) for (const p of v.split(';')) { const i = p.indexOf('='); if (i > 0) this.jar.set(p.slice(0, i).trim(), p.slice(i + 1).trim()); } }
-  async req(method, url, body, { multipart } = {}) {
-    const headers = { cookie: this.cookie };
+  async req(method, url, body, { multipart, json, accept } = {}) {
+    const headers = { cookie: this.cookie, ...this.headers };
+    if (accept) headers.accept = accept;
     let payload;
-    if (body && multipart) {
+    if (body && json) {
+      headers['content-type'] = 'application/json';
+      headers['x-csrf-token'] = this.csrf;
+      payload = JSON.stringify(body);
+    } else if (body && multipart) {
       payload = new FormData();
       for (const [k, v] of Object.entries({ _csrf: this.csrf, ...body })) {
         if (v && v.blob) payload.append(k, v.blob, v.name);
@@ -58,11 +63,14 @@ class Client {
     }
     const buf = Buffer.from(await res.arrayBuffer());
     const text = buf.toString('utf8');
-    const m = /name="_csrf" value="([^"]+)"/.exec(text);
+    const m = /(?:name="_csrf" value|data-csrf)="([^"]+)"/.exec(text);
     if (m) this.csrf = m[1];
     return { status: res.status, location: res.headers.get('location'), text, buf, headers: res.headers };
   }
-  get(url) { return this.req('GET', url); }
+  get(url, opts) { return this.req('GET', url, null, opts); }
+  /** GET som ber om JSON (som passkey-skriptet gjør) */
+  async getJson(url) { const r = await this.get(url, { accept: 'application/json' }); return { ...r, json: JSON.parse(r.text) }; }
+  postJson(url, body) { return this.post(url, body, { json: true }); }
   post(url, body, opts) { return this.req('POST', url, body, opts); }
   /** POST og følg redirect med GET. */
   async submit(url, body, opts) {

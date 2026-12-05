@@ -26,8 +26,8 @@
     <h2>Bytt passord</h2>
     <input type="email" value="<%= currentUser.email %>" autocomplete="username" hidden readonly>
     <label for="current">Nåværende passord</label><input id="current" name="current" type="password" required autocomplete="current-password">
-    <label for="password">Nytt passord</label><input id="password" name="password" type="password" required minlength="10" autocomplete="new-password">
-    <label for="password2">Gjenta nytt passord</label><input id="password2" name="password2" type="password" required minlength="10" autocomplete="new-password">
+    <label for="password">Nytt passord</label><input id="password" name="password" type="password" required minlength="12" autocomplete="new-password">
+    <label for="password2">Gjenta nytt passord</label><input id="password2" name="password2" type="password" required minlength="12" autocomplete="new-password">
     <div class="form-actions"><button>Bytt passord</button></div>
   </form>
   <div class="card">
@@ -38,10 +38,32 @@
       <p><span class="badge warn">Av</span> Med tofaktor trenger du både passord og en kode fra mobilen. Da kommer ingen inn selv om passordet blir stjålet.</p>
     <% } %>
     <a class="btn <%= currentUser.totp_enabled ? 'secondary' : '' %>" href="/profil/tofaktor"><%= currentUser.totp_enabled ? 'Administrer' : 'Slå på' %></a>
+  </div>
+  <div class="card" id="passkeys">
+    <h2>Passkeys</h2>
+    <p>Med en passkey logger du inn med fingeravtrykk, ansikt eller PIN på mobilen eller PC-en, uten passord. Passkeys kan ikke lures inn på falske nettsider, og de teller som tofaktor.</p>
+    <% if (passkeys.length) { %>
+    <ul class="list">
+      <% passkeys.forEach(pk => { %>
+      <li>
+        <span><strong><%= pk.name %></strong><br><span class="small muted">lagt til <%= fmtDateTime(pk.created_at) %><%= pk.last_used ? ' · sist brukt ' + fmtDateTime(pk.last_used) : '' %></span></span>
+        <form method="post" action="/profil/passkey/<%= pk.id %>/slett" class="inline-form" data-confirm="Fjerne passkey «<%= pk.name %>»?"><%- include('partials/csrf') %><button class="link small danger">Fjern</button></form>
+      </li>
+      <% }) %>
+    </ul>
+    <% } else { %><p class="empty">Ingen passkeys ennå.</p><% } %>
+    <%- include('partials/passkey-button', { mode: 'registrer', label: 'Legg til passkey på denne enheten', secondary: passkeys.length > 0 }) %>
+    <noscript><p class="small muted">Passkeys krever JavaScript.</p></noscript>
+  </div>
+  <div class="card">
+    <h2>Innlogginger og enheter</h2>
+    <h3>Siste innlogginger</h3>
+    <% if (!logins.length) { %><p class="empty">Ingen registrert ennå.</p><% } %>
+    <ul class="list"><% logins.forEach(e => { %><li><span><%= LOGIN_RESULTS[e.result] || e.result %><%= e.method ? ' (' + e.method + ')' : '' %><br><span class="small muted"><%= e.label %> · <%= e.ip %></span></span><span class="small muted"><%= fmtDateTime(e.at) %></span></li><% }) %></ul>
     <h3>Enheter du har logget inn fra</h3>
     <% if (!devices.length) { %><p class="empty">Ingen registrert ennå.</p><% } %>
     <ul class="list"><% devices.forEach(d => { %><li><span><%= d.label %></span><span class="small muted">sist <%= fmtDateTime(d.last_seen) %></span></li><% }) %></ul>
-    <p class="small muted">Du får e-post når noen logger inn fra en ny enhet, når passordet eller tilgangsnivået endres, og når tofaktor slås av eller på. Du logges ut automatisk etter <%= idleHours %> timer uten aktivitet.</p>
+    <p class="small muted">Du får e-post når noen logger inn fra en ny enhet, når passordet eller tilgangsnivået endres, og når tofaktor slås av eller på. Du logges ut automatisk etter <%= idleHours %> timer uten aktivitet, og må uansett logge inn på nytt etter <%= maxDays %> dager. Etter 10 feil forsøk på rad sperres kontoen i en time.</p>
   </div>
 </div>
 <%- include('partials/footer') %>

@@ -36,7 +36,7 @@ async function enableTwoFactor(client) {
   const done = await client.post('/profil/tofaktor', { action: 'aktiver', code: totp.generate(secret) });
   assert.equal(done.status, 200);
   assert.match(done.text, /Reservekoder/);
-  if (!adaSecret) adaSecret = secret;
+  if (!adaSecret) { adaSecret = secret; secrets.set('ada@example.com', secret); }
   return { secret, codes: [...done.text.matchAll(/<code>([A-Z0-9]{4}-[A-Z0-9]{4})<\/code>/g)].map((m) => m[1]) };
 }
 
@@ -44,11 +44,27 @@ function inviteToken(email) {
   return app.platform.db.prepare('SELECT invite_token FROM accounts WHERE email = ?').get(email).invite_token;
 }
 
+/** Tofaktornøkler for testbrukere (e-post → hemmelighet) */
+const secrets = new Map();
+
+/** Skriver inn koden fra «mobilappen» etter passord. Nullstiller sist brukte steg så tester kan logge inn ofte. */
+async function secondFactor(c, email) {
+  const secret = secrets.get(email.toLowerCase());
+  assert.ok(secret, `ingen tofaktornøkkel for ${email}`);
+  app.platform.db.prepare('UPDATE accounts SET totp_last_step = NULL WHERE email = ?').run(email);
+  await c.get('/logg-inn/kode');
+  return c.post('/logg-inn/kode', { code: totp.generate(secret) });
+}
+
 async function loginAs(email, password = 'passord-som-er-langt') {
   const c = new Client(app.base);
   await c.get('/logg-inn');
-  const r = await c.post('/logg-inn', { email, password });
+  let r = await c.post('/logg-inn', { email, password });
   assert.equal(r.status, 302, `innlogging feilet for ${email}`);
+  if (r.location === '/logg-inn/kode') {
+    r = await secondFactor(c, email);
+    assert.equal(r.status, 302, `tofaktor feilet for ${email}`);
+  }
   return c;
 }
 
@@ -62,6 +78,11 @@ async function invite(memberId, role) {
   await c.get(`/invitasjon/${tok}`);
   const r = await c.post(`/invitasjon/${tok}`, { password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
   assert.equal(r.status, 302);
+  // Alle som kan endre noe, må ha tofaktor
+  if (role !== 'les') {
+    const { secret } = await enableTwoFactor(c);
+    secrets.set(email.toLowerCase(), secret);
+  }
   return c;
 }
 
@@ -496,6 +517,9 @@ test('DFS Skytter-ID: spørres om ved innlogging, kan brukes til innlogging, og 
   // Uten Skytter-ID: passord lagres, men bruker blir spurt etter innlogging
   const ok = await per.post(`/invitasjon/${tok}`, { password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
   assert.equal(ok.status, 302);
+  // Styremedlem må slå på tofaktor før noe annet (også før Skytter-ID)
+  assert.equal((await per.get('/oppgaver')).location, '/profil/tofaktor');
+  secrets.set('per@example.com', (await enableTwoFactor(per)).secret);
   const home = await per.get('/oppgaver');
   assert.equal(home.status, 302);
   assert.equal(home.location, '/skytter-id');
@@ -519,7 +543,8 @@ test('DFS Skytter-ID: spørres om ved innlogging, kan brukes til innlogging, og 
   const c = new Client(app.base);
   await c.get('/logg-inn');
   const r = await c.post('/logg-inn', { email: '556677', password: 'passord-som-er-langt' });
-  assert.equal(r.status, 302);
+  assert.equal(r.location, '/logg-inn/kode');
+  await secondFactor(c, 'per@example.com');
   assert.match((await c.get('/profil')).text, /556677/);
 });
 
@@ -623,6 +648,9 @@ test('nivå Valgkomité: ser styret/utvalg, medlemmer med kontaktinfo og Skytter
   assert.equal(app.db.prepare('SELECT role FROM users WHERE id = ?').get(siriUser.id).role, 'valg');
 
   const siri = await loginAs('siri@example.com');
+  // Valgkomiteen skriver innstillingen og må derfor ha tofaktor
+  assert.equal((await siri.get('/')).location, '/profil/tofaktor');
+  secrets.set('siri@example.com', (await enableTwoFactor(siri)).secret);
   const home = await siri.get('/');
   assert.equal(home.status, 302);
   assert.equal(home.headers.get('location'), '/styret');
@@ -943,11 +971,20 @@ test('sikkerhet: tofaktor ved innlogging, reservekoder og krav for Skytterlagadm
   await c.post('/profil/tofaktor', { action: 'slaav', password: 'hemmelig-passord', code: totp.generate(adaSecret, Date.now() - 30000) });
   assert.equal(app.platform.db.prepare("SELECT totp_enabled FROM accounts WHERE email = 'ada@example.com'").get().totp_enabled, 1);
 
-  // Kari (tillitsvalgt) slår på tofaktor frivillig, logger inn med reservekode, og slår det av igjen
+  // Kari (tillitsvalgt) har tofaktor fordi hun kan endre ting. Hun lager nye reservekoder og logger inn med én
   const kari = await loginAs('kari@example.com');
-  assert.equal((await kari.get('/')).status, 200, 'tofaktor er valgfritt for andre enn Skytterlagadmin');
-  const { secret, codes } = await enableTwoFactor(kari);
+  assert.equal((await kari.get('/')).status, 200);
+  const secret = secrets.get('kari@example.com');
+  app.platform.db.prepare("UPDATE accounts SET totp_last_step = NULL WHERE email = 'kari@example.com'").run();
+  await kari.get('/profil/tofaktor');
+  const fresh = await kari.post('/profil/tofaktor', { action: 'reservekoder', code: totp.generate(secret) });
+  const codes = [...fresh.text.matchAll(/<code>([A-Z0-9]{4}-[A-Z0-9]{4})<\/code>/g)].map((m) => m[1]);
   assert.equal(codes.length, 10);
+  // Tofaktor kan ikke slås av når rollen krever det (og hun ikke har passkey)
+  app.platform.db.prepare("UPDATE accounts SET totp_last_step = NULL WHERE email = 'kari@example.com'").run();
+  await kari.get('/profil/tofaktor');
+  await kari.post('/profil/tofaktor', { action: 'slaav', password: 'passord-som-er-langt', code: totp.generate(secret) });
+  assert.equal(app.platform.db.prepare("SELECT totp_enabled FROM accounts WHERE email = 'kari@example.com'").get().totp_enabled, 1);
   const k2 = new Client(app.base);
   await k2.get('/logg-inn');
   await k2.post('/logg-inn', { email: 'kari@example.com', password: 'passord-som-er-langt' });
@@ -980,6 +1017,10 @@ test('sikkerhet: tofaktor ved innlogging, reservekoder og krav for Skytterlagadm
   assert.equal((await kAdmin.post('/admin/innstillinger', { club: 'Hacket' })).status, 403);
   await A.get('/styret');
   await A.post(`/styret/brukere/${kariId}`, { name: kariUser.name, email: kariUser.email, role: 'styre', active: '1', member_id: kariUser.member_id });
+  // Også som tillitsvalgt må Kari sette opp tofaktor på nytt
+  assert.equal((await kAdmin.get('/')).location, '/profil/tofaktor');
+  secrets.set('kari@example.com', (await enableTwoFactor(kAdmin)).secret);
+  assert.equal((await kAdmin.get('/')).status, 200);
 });
 
 test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => {
@@ -991,6 +1032,7 @@ test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => 
   await kari.post('/logg-ut', {});
   await kari.get('/logg-inn');
   await kari.post('/logg-inn', { email: 'kari@example.com', password: 'passord-som-er-langt' });
+  await secondFactor(kari, 'kari@example.com');
   assert.equal(app.sent.filter((m) => /ny enhet/.test(m.subject)).length, 0);
   assert.match((await kari.get('/profil')).text, /Enheter du har logget inn fra/);
 

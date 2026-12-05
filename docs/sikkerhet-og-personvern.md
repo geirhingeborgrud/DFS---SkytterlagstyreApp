@@ -11,18 +11,18 @@ Noen tiltak finnes allerede, mens andre kommer med versjon 2.0 (fase 0). Det er 
 | Tiltak | Status |
 |---|---|
 | Passord lagres bare som en kryptografisk hash (scrypt), aldri i klartekst | Finnes |
-| To-trinns pålogging med kode fra app (for eksempel Google Authenticator eller Microsoft Authenticator), med reservekoder | Finnes. Påkrevd for Skytterlagadmin. |
+| To-trinns pålogging med kode fra app (for eksempel Google Authenticator eller Microsoft Authenticator), med reservekoder | Finnes |
 | E-post til brukeren ved innlogging fra en ny enhet og ved endring av passord, tilgangsnivå eller to-trinns pålogging | Finnes |
 | Automatisk utlogging etter 8 timer uten aktivitet | Finnes |
 | Utlogging fra alle enheter når passordet endres | Finnes |
 | Innloggingen stoppes i 15 minutter etter 8 feil forsøk fra samme nettverksadresse og konto | Finnes |
-| Passnøkkel (Face ID, fingeravtrykk eller PIN) som hovedmåte å logge inn på | Kommer i 2.0 |
-| To-trinns pålogging påkrevd for alle med skrivetilgang | Kommer i 2.0 |
-| Kontoen stenges midlertidig etter mange feil forsøk, uansett hvor forsøkene kommer fra, og brukeren varsles | Kommer i 2.0 |
-| Bekreftelse på nytt ved signering, eksport, endring av roller og sletting | Kommer i 2.0 |
-| En innlogging varer høyst 30 dager, også ved aktivitet | Kommer i 2.0 |
-| Innloggingslogg som admin i organisasjonen kan se | Kommer i 2.0 |
-| Passord på minst 12 tegn, og vanlige passord avvises | Kommer i 2.0 |
+| Passkey (Face ID, fingeravtrykk eller PIN) som kan brukes i stedet for passord. Den virker bare på appens egen adresse og kan ikke lures inn på falske nettsider | Finnes |
+| To-trinns pålogging (kode fra app eller passkey) påkrevd for alle som kan gjøre endringer. Bare lesebrukere kan klare seg med passord | Finnes |
+| Kontoen sperres i én time etter 10 feil forsøk på rad, uansett hvor forsøkene kommer fra, og eieren får e-post. «Glemt passord» eller administrator låser opp | Finnes |
+| Bekreftelse på nytt (passord og kode, eller passkey) før endring av brukere og roller, sikkerhetskopi, eksport av medlemmer, passkeys og plattformadministrasjon. Gjelder i 15 minutter. Signering og sletting av organisasjon får det samme når de kommer | Finnes |
+| En innlogging varer høyst 30 dager, også ved aktivitet | Finnes |
+| Innloggingslogg med alle forsøk, enhet og IP-adresse. Administrator ser loggen for sin organisasjon under Administrasjon, og hver bruker ser sine egne under Min profil. Loggen slettes etter 12 måneder | Finnes |
+| Passord på minst 12 tegn. Vanlige passord, tallrekker og passord som ligner navn, e-post eller organisasjon avvises | Finnes |
 
 ### Tilgang i appen
 
@@ -38,7 +38,7 @@ Noen tiltak finnes allerede, mens andre kommer med versjon 2.0 (fase 0). Det er 
 |---|---|
 | Alle opplysninger lagres på serveren der appen kjører, ikke hos andre tjenester | Finnes |
 | Server i et norsk datasenter | Kommer i 2.0 (valg av leverandør) |
-| Hver organisasjon får egen database og egen dokumentmappe, adskilt fra de andre | Kommer i 2.0 |
+| Hver organisasjon får egen database og egen dokumentmappe, adskilt fra de andre | Finnes |
 | Dokumenter krypteres med en egen nøkkel per organisasjon (AES-256) | Kommer i 2.0 |
 | Nøklene låses med en hovednøkkel som ligger utenfor datadisken | Kommer i 2.0 |
 | Kryptert serverdisk | Kommer i 2.0 (driftsoppsett) |

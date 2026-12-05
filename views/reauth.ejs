@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<div class="card narrow">
+  <h1>Bekreft at det er deg</h1>
+  <p>Endringen du vil gjøre, er følsom (tilganger, sikkerhetskopi, eksport av personopplysninger eller passkeys). Bekreft at det er deg. Bekreftelsen gjelder i <%= minutes %> minutter.</p>
+  <% if (locals.error) { %><p class="flash error"><%= error %></p><% } %>
+  <% if (hasPasskey) { %>
+  <%- include('partials/passkey-button', { mode: 'bekreft', label: 'Bekreft med passkey' }) %>
+  <p class="small muted">Eller med passord<%= hasTotp ? ' og kode' : '' %>:</p>
+  <% } %>
+  <form method="post" action="/bekreft">
+    <%- include('partials/csrf') %>
+    <input type="email" value="<%= currentAccount.email %>" autocomplete="username" readonly hidden>
+    <label for="password">Passord</label>
+    <input id="password" name="password" type="password" required autocomplete="current-password" <%= hasPasskey ? '' : 'autofocus' %>>
+    <% if (hasTotp) { %>
+    <label for="code">Kode fra mobilappen</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="123456">
+    <% } %>
+    <div class="form-actions"><button type="submit" class="<%= hasPasskey ? 'secondary' : '' %>">Bekreft</button> <a href="/" class="btn secondary">Avbryt</a></div>
+  </form>
+</div>
+<%- include('partials/footer') %>

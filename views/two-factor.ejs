@@ -21,11 +21,18 @@
     <div class="form-actions"><button class="secondary danger">Slå av tofaktorinnlogging</button></div>
   </form>
   <% } else { %>
-  <div class="card"><h2>Påkrevd</h2><p class="small muted">Tofaktorinnlogging er påkrevd for Skytterlagadmin og kan ikke slås av. Har du ny mobil, kan en annen Skytterlagadmin nullstille tofaktor for deg under Styret og tilganger. Deretter setter du det opp på nytt.</p></div>
+  <div class="card"><h2>Påkrevd</h2><p class="small muted">Tofaktorinnlogging er påkrevd for alle som kan gjøre endringer, og kan ikke slås av før du har lagt til en passkey. Har du ny mobil, kan en administrator nullstille tofaktor for deg under Styret og tilganger. Deretter setter du det opp på nytt.</p></div>
   <% } %>
 </div>
 <% } else { %>
-<% if (required) { %><div class="flash warn">Som Skytterlagadmin må du slå på tofaktorinnlogging før du kan bruke appen. Det tar et par minutter.</div><% } %>
+<% if (required) { %><div class="flash warn">Med ditt tilgangsnivå må du slå på tofaktorinnlogging før du kan bruke appen. Velg kode fra en mobilapp (under) eller en passkey. Det tar et par minutter.</div><% } %>
+<div class="card" id="passkey">
+  <h2>Enklest: bruk passkey</h2>
+  <p>Med passkey logger du inn med fingeravtrykk, ansikt eller PIN på denne mobilen eller PC-en. Du trenger ingen egen app, og det teller som tofaktor.</p>
+  <%- include('partials/passkey-button', { mode: 'registrer', label: 'Legg til passkey på denne enheten' }) %>
+  <noscript><p class="small muted">Passkeys krever JavaScript. Bruk kode fra mobilappen under.</p></noscript>
+</div>
+<h2>Eller: kode fra en mobilapp</h2>
 <div class="grid grid-2">
   <div class="card">
     <h2>1. Installer en app</h2>

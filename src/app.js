@@ -48,6 +48,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
 
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.json({ limit: '100kb' })); // passkeys
 
   app.use(session({
     store: new SqliteStore(platform.db),
@@ -91,6 +92,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen FROM users WHERE id = ?').get(req.account.id);
       if (u && u.active) {
         u.totp_enabled = req.account.totp_enabled;
+        u.secondFactor = platform.hasSecondFactor(req.account);
         u.platformAdmin = !!req.account.platform_admin;
         u.boardRoles = u.member_id
           ? db.prepare('SELECT role FROM member_roles WHERE member_id = ?').all(u.member_id).map((r) => r.role)
@@ -158,7 +160,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   });
 
   // Innlogget, men ingen organisasjon valgt: velg organisasjon først
-  const NO_ORG_OK = /^\/(organisasjon|plattform|logg-ut|sikkerhet|static\/|versjon)(\/|$)/;
+  const NO_ORG_OK = /^\/(organisasjon|plattform|logg-ut|bekreft|sikkerhet|static\/|versjon)(\/|$)/;
   app.use((req, res, next) => {
     if (req.account && !req.user && !NO_ORG_OK.test(req.path)) {
       if (req.method !== 'GET') return res.redirect('/organisasjon');
@@ -167,18 +169,18 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
     next();
   });
 
-  // Skytterlagadmin må ha tofaktorinnlogging: send til oppsett før noe annet
-  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon|sikkerhet|organisasjon)/;
+  // Alle med skrivetilgang må ha tofaktor (kode fra app eller passkey): send til oppsett før noe annet
+  const TWO_FACTOR_EXEMPT = /^\/(profil\/(tofaktor|passkey)|bekreft|logg-ut|static\/|logo|versjon|sikkerhet|organisasjon)/;
   app.use((req, res, next) => {
-    if (req.user && auth.twoFactorRequired(req.user) && !req.user.totp_enabled && !TWO_FACTOR_EXEMPT.test(req.path)) {
-      if (req.method !== 'GET') return res.status(403).render('error', { title: 'Tofaktor kreves', message: 'Skytterlagadmin må slå på tofaktorinnlogging før de kan gjøre endringer.' });
+    if (req.user && auth.twoFactorRequired(req.user) && !req.user.secondFactor && !TWO_FACTOR_EXEMPT.test(req.path)) {
+      if (req.method !== 'GET') return res.status(403).render('error', { title: 'Tofaktor kreves', message: 'Du må slå på tofaktorinnlogging (kode fra mobilappen eller passkey) før du kan gjøre endringer.' });
       return res.redirect('/profil/tofaktor');
     }
     next();
   });
 
   // Be innloggede brukere uten DFS Skytter-ID om å registrere den (kan utsettes til neste innlogging)
-  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|sikkerhet|organisasjon|plattform|invitasjon\/)/;
+  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|bekreft|static\/|logo|versjon|sikkerhet|organisasjon|plattform|invitasjon\/)/;
   app.use((req, res, next) => {
     if (req.user && req.ctx.org.org_type === 'skytterlag' && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
       req.session.afterShooterId = req.originalUrl;
@@ -188,7 +190,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   });
 
   // Valgkomiteen ser bare styret/utvalg, medlemmer og SkytterNorge (pluss egen profil)
-  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|sikkerhet|organisasjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
+  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|bekreft|static\/|logo|versjon|sikkerhet|organisasjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
   app.use((req, res, next) => {
     if (!req.user || req.user.role !== 'valg') return next();
     if (req.path === '/') return res.redirect('/styret');
@@ -203,6 +205,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   });
 
   app.use(require('./routes/auth'));
+  app.use(require('./routes/passkeys'));
   app.use(require('./routes/orgs'));
   app.use(require('./routes/dashboard'));
   app.use('/dokumenter', require('./routes/documents'));

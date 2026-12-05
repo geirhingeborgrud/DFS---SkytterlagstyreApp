@@ -7,6 +7,7 @@
  * Plattformadministrator ser bare navn, type og antall brukere, ikke innholdet i organisasjonene.
  */
 const express = require('express');
+const { requireRecentAuth } = require('../security');
 const { logActivity } = require('../db');
 const auth = require('../auth');
 const { str, int } = require('../helpers');
@@ -64,7 +65,7 @@ router.get('/plattform', requireAccount, requirePlatformAdmin, (req, res) => {
   delete req.session.platformInvite;
 });
 
-router.post('/plattform/organisasjoner', requireAccount, requirePlatformAdmin, async (req, res, next) => {
+router.post('/plattform/organisasjoner', requireAccount, requirePlatformAdmin, requireRecentAuth, async (req, res, next) => {
   try {
     const { platform, mailer } = req.ctx;
     const values = { name: str(req.body.name), org_type: str(req.body.org_type), admin_name: str(req.body.admin_name), admin_email: str(req.body.admin_email) };
@@ -98,7 +99,7 @@ router.post('/plattform/organisasjoner', requireAccount, requirePlatformAdmin, a
   } catch (e) { next(e); }
 });
 
-router.post('/plattform/organisasjoner/:id', requireAccount, requirePlatformAdmin, (req, res) => {
+router.post('/plattform/organisasjoner/:id', requireAccount, requirePlatformAdmin, requireRecentAuth, (req, res) => {
   const { platform } = req.ctx;
   const o = platform.org(int(req.params.id));
   if (!o) return res.redirect('/plattform');

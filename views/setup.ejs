@@ -10,10 +10,10 @@
   <input id="email" name="email" type="email" required value="<%= values.email || '' %>" autocomplete="email">
   <label for="shooter_id">Din DFS Skytter-ID</label>
   <input id="shooter_id" name="shooter_id" type="text" inputmode="numeric" value="<%= values.shooter_id || '' %>" placeholder="Finnes på mittdfs.no">
-  <label for="password">Passord (minst 10 tegn)</label>
-  <input id="password" name="password" type="password" required minlength="10" autocomplete="new-password">
+  <label for="password">Passord (minst 12 tegn)</label>
+  <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password">
   <label for="password2">Gjenta passord</label>
-  <input id="password2" name="password2" type="password" required minlength="10" autocomplete="new-password">
+  <input id="password2" name="password2" type="password" required minlength="12" autocomplete="new-password">
   <button type="submit">Opprett</button>
 </form>
 <%- include('partials/auth-bottom') %>

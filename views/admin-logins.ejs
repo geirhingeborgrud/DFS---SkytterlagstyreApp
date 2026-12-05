@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+<p><a href="/admin">← Administrasjon</a></p>
+<h1>Innloggingslogg</h1>
+<p>Alle innloggingsforsøk for brukerne i <%= clubName %> de siste 90 dagene: vellykkede og mislykkede, med enhet og IP-adresse. Loggen slettes etter 12 måneder.</p>
+<% if (failed24h) { %><p class="flash warn"><%= failed24h %> mislykkede forsøk det siste døgnet. Mange forsøk mot samme bruker kan bety at noen prøver å gjette passordet. Kontoen sperres automatisk i en time etter 10 feil på rad.</p><% } %>
+<p><a href="/admin/innlogginger" class="btn <%= onlyFailed ? 'secondary' : '' %>">Alle</a> <a href="/admin/innlogginger?vis=feil" class="btn <%= onlyFailed ? '' : 'secondary' %>">Bare mislykkede</a></p>
+<div class="card">
+<% if (!events.length) { %><p class="empty">Ingen innlogginger registrert.</p><% } else { %>
+<div class="table-wrap">
+<table class="login-log">
+  <thead><tr><th>Tid</th><th>Bruker</th><th>Resultat</th><th>Metode</th><th>Enhet</th><th>IP-adresse</th></tr></thead>
+  <tbody>
+  <% events.forEach(e => { %>
+    <tr>
+      <td><%= fmtDateTime(e.at) %></td>
+      <td><%= e.name %></td>
+      <td class="<%= e.result === 'ok' ? '' : 'bad' %>"><%= LOGIN_RESULTS[e.result] || e.result %></td>
+      <td><%= e.method || '' %></td>
+      <td><%= e.device %></td>
+      <td><%= e.ip || '' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>
+</div>
+<%- include('partials/footer') %>

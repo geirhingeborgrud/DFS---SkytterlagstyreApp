@@ -1,5 +1,6 @@
 'use strict';
 const express = require('express');
+const { requireRecentAuth } = require('../security');
 const multer = require('multer');
 const { tx, logActivity } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
@@ -130,7 +131,7 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
   res.redirect('/medlemmer');
 });
 
-router.get('/eksport.csv', (req, res) => {
+router.get('/eksport.csv', requireRecentAuth, (req, res) => {
   const { db } = req.ctx;
   const rows = db.prepare('SELECT * FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   const esc = (v) => (v == null ? '' : /[";\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));

@@ -2,7 +2,8 @@
 const express = require('express');
 const multer = require('multer');
 const { logActivity, tx } = require('../db');
-const { requireLogin, requireRole, verifyCsrf } = require('../auth');
+const auth = require('../auth');
+const { requireLogin, requireRole, verifyCsrf } = auth;
 const { str, int, asArray, BOARD_CORE, BOARD_ROLES, ROLE_LABELS, fullName } = require('../helpers');
 const security = require('../security');
 const { parseVerv, matchMember, readUpload } = require('../verv-import');
@@ -34,7 +35,14 @@ router.get('/', (req, res) => {
                             FROM users u ORDER BY u.active DESC, u.name`).all()
     .map((u) => {
       const a = platform.account(u.id) || {};
-      return { ...u, has_password: !!a.password_hash, totp_enabled: a.totp_enabled || 0, otherOrgs: platform.membershipCount(u.id) - 1 };
+      return {
+        ...u,
+        has_password: !!a.password_hash,
+        totp_enabled: a.totp_enabled || 0,
+        passkeys: a.id ? platform.passkeyCount(a.id) : 0,
+        locked: security.isLocked(a),
+        otherOrgs: platform.membershipCount(u.id) - 1,
+      };
     });
   const linkedIds = new Set(users.map((u) => u.member_id).filter(Boolean));
   const members = db.prepare('SELECT id, first_name, last_name, email FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
@@ -180,7 +188,7 @@ async function sendInvite(req, res, user) {
 }
 
 /** Gi innloggingstilgang – enten fra et medlem i registeret eller med navn/e-post direkte. */
-router.post('/brukere', requireRole('admin'), async (req, res, next) => {
+router.post('/brukere', requireRole('admin'), security.requireRecentAuth, async (req, res, next) => {
   try {
     const { db, platform, org } = req.ctx;
     const member = int(req.body.member_id) ? db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.body.member_id)) : null;
@@ -215,7 +223,7 @@ router.post('/brukere/:id/inviter', requireRole('admin'), async (req, res, next)
   } catch (e) { next(e); }
 });
 
-router.post('/brukere/:id', requireRole('admin'), (req, res) => {
+router.post('/brukere/:id', requireRole('admin'), security.requireRecentAuth, (req, res) => {
   const { db, platform, org } = req.ctx;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
   if (!user) return res.redirect('/styret');
@@ -254,7 +262,7 @@ router.post('/brukere/:id', requireRole('admin'), (req, res) => {
   if (role !== user.role) {
     security.notifyUser(req, user, 'tilgangsnivået ditt er endret', [
       `${req.user.name} har endret tilgangsnivået ditt i StyreAppen for ${res.locals.clubName} fra «${ROLE_LABELS[user.role]}» til «${ROLE_LABELS[role]}».`,
-      ...(role === 'admin' && !acc.totp_enabled ? ['', 'Som administrator må du slå på tofaktorinnlogging neste gang du logger inn.'] : []),
+      ...(auth.twoFactorRequired({ role }) && !platform.hasSecondFactor(acc) ? ['', 'Med dette tilgangsnivået må du slå på tofaktorinnlogging (kode fra mobilappen eller passkey) neste gang du logger inn.'] : []),
     ]);
   }
   if (email.toLowerCase() !== user.email.toLowerCase()) {
@@ -267,7 +275,7 @@ router.post('/brukere/:id', requireRole('admin'), (req, res) => {
   res.redirect('/styret');
 });
 
-router.post('/brukere/:id/nullstill-tofaktor', requireRole('admin'), (req, res) => {
+router.post('/brukere/:id/nullstill-tofaktor', requireRole('admin'), security.requireRecentAuth, (req, res) => {
   const { db, platform } = req.ctx;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
   if (!user || user.id === req.user.id) return res.redirect('/styret');
@@ -276,14 +284,27 @@ router.post('/brukere/:id/nullstill-tofaktor', requireRole('admin'), (req, res) 
     req.flash('error', `${user.name} er også med i andre organisasjoner. Be plattformadministrator om å nullstille tofaktor.`);
     return res.redirect('/styret');
   }
+  // Mistet mobil betyr ofte at passkeyen på mobilen også er borte: begge nullstilles
   platform.db.prepare('UPDATE accounts SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?').run(user.id);
+  platform.db.prepare('DELETE FROM passkeys WHERE account_id = ?').run(user.id);
   security.endSessions(req, user.id);
   logActivity(db, req.user.id, 'tofaktor-nullstilt', user.name);
   security.notifyUser(req, user, 'tofaktorinnlogging er nullstilt', [
     `${req.user.name} har nullstilt tofaktorinnloggingen din (f.eks. fordi du har fått ny mobil).`,
-    'Sett den opp på nytt under Min profil → Tofaktorinnlogging. Den gamle oppføringen i autentiseringsappen kan slettes.',
+    'Passkeys på kontoen er også fjernet.',
+    'Sett opp tofaktor på nytt under Min profil → Tofaktorinnlogging. Den gamle oppføringen i autentiseringsappen kan slettes.',
   ]);
   req.flash('ok', `Tofaktor er nullstilt for ${user.name}, og brukeren er logget ut.`);
+  res.redirect('/styret');
+});
+
+router.post('/brukere/:id/las-opp', requireRole('admin'), (req, res) => {
+  const { db, platform } = req.ctx;
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
+  if (!user) return res.redirect('/styret');
+  platform.db.prepare('UPDATE accounts SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
+  logActivity(db, req.user.id, 'konto-låst-opp', user.name);
+  req.flash('ok', `Kontoen til ${user.name} er låst opp.`);
   res.redirect('/styret');
 });
 

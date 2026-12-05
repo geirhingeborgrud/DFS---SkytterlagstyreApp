@@ -18,10 +18,7 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-function validatePassword(pw) {
-  if (typeof pw !== 'string' || pw.length < 10) return 'Passordet må ha minst 10 tegn.';
-  return null;
-}
+const { validatePassword, MIN_LENGTH: PASSWORD_MIN } = require('./password-policy');
 
 function newToken() {
   return crypto.randomBytes(32).toString('base64url');
@@ -82,9 +79,13 @@ function requireBoardRole(...roles) {
 
 function canWrite(user) { return !!user && ROLE_RANK[user.role] >= ROLE_RANK.styre; }
 
-/** Må brukeren ha tofaktorinnlogging? Gjelder Skytterlagadmin og plattformadministrator. */
+/**
+ * Må brukeren ha tofaktorinnlogging (kode fra app eller passkey)?
+ * Gjelder alle som kan endre noe: administrator, styre, valgkomité og plattformadministrator.
+ * Bare lesebrukere kan klare seg med passord.
+ */
 function twoFactorRequired(user) {
-  return !!user && (user.role === 'admin' || !!user.platformAdmin);
+  return !!user && (user.role !== 'les' || !!user.platformAdmin);
 }
 
 // ---- CSRF -----------------------------------------------------------------
@@ -104,7 +105,7 @@ function verifyCsrf(req, res, next) {
 }
 
 module.exports = {
-  hashPassword, verifyPassword, validatePassword, newToken,
+  hashPassword, verifyPassword, validatePassword, PASSWORD_MIN, newToken,
   tooManyAttempts, registerFailure, clearFailures,
   requireLogin, requireRole, canWrite, twoFactorRequired, ROLE_RANK, hasBoardRole, requireBoardRole,
   csrfToken, verifyCsrf,
