@@ -8,6 +8,11 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+### Lagt til
+
+- Ny StyreAppen-logo (Kvernsteinen) med undertekst «– et Kvernbitt Kraft-produkt –» på innloggingssidene, og som fane-ikon når laget ikke har egen logo.
+- Kort intro (under 2 sekunder) på innloggingssiden. Vises én gang per nettleserøkt, kan hoppes over, og vises ikke når brukeren har slått på redusert bevegelse.
+
 ## [2.0.0] – 2026-12-05
 
 Fase 0: StyreAppen for mange organisasjoner, med sikker innlogging og lagring.

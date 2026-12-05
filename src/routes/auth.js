@@ -82,7 +82,7 @@ router.post('/oppsett', (req, res) => {
 
 router.get('/logg-inn', (req, res) => {
   if (req.account) return res.redirect('/');
-  res.render('login', { title: 'Logg inn', email: '' });
+  res.render('login', { title: 'Logg inn', email: '', intro: true });
 });
 
 router.post('/logg-inn', (req, res) => {
