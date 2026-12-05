@@ -48,7 +48,7 @@ function dosDateTime(d) {
   return { time, date };
 }
 
-/** Skriver zip til en strøm. entries: [{ name, path } | { name, data: Buffer }] */
+/** Skriver zip til en strøm. entries: [{ name, path } | { name, data: Buffer } | { name, read() }]. read() som gir null hoppes over. */
 async function writeZip(out, entries, now = new Date()) {
   const { time, date } = dosDateTime(now);
   const central = [];
@@ -61,6 +61,7 @@ async function writeZip(out, entries, now = new Date()) {
 
   for (const entry of entries) {
     const raw = entry.data || (entry.read ? await entry.read() : await fs.promises.readFile(entry.path));
+    if (!raw) continue; // f.eks. en PDF-kopi som ikke lot seg lage
     const crc = zlib.crc32(raw);
     const deflated = await deflateRaw(raw, { level: 6 });
     const useDeflate = deflated.length < raw.length;
@@ -121,6 +122,12 @@ Lesbar kopi (mappen Lesbar)
   - *.csv        medlemmer, styret/utvalg, våpen, ammunisjon, utlån og
                  arbeidslogg – åpnes i Excel
   - *.md         møter, årsberetning, stillingsinstrukser, årshjul og oppgaver
+  - *.pdf/*.docx møteprotokoller og innkallinger, årsberetninger og
+                 stillingsinstrukser som PDF og Word, med lagets og
+                 hovedorganisasjonens logo. Oppgaver, årshjul, arbeidslogg og
+                 styret og utvalg, utlånserklæringer og elektronisk signerte
+                 avsnitt (mappen Signerte dokumenter) som PDF. Opplastede Word-/Excel-filer får
+                 også en PDF-kopi når serveren har LibreOffice.
   - Obsidian:    velg «Open folder as vault» og pek på mappen Lesbar.
                  Start med notatet «Start her».
   Den lesbare kopien er et arkiv. Den kan ikke legges tilbake i appen.

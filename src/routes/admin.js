@@ -74,7 +74,7 @@ router.post('/sikkerhetskopi', requireRecentAuth, async (req, res, next) => {
   const clubName = res.locals.clubName;
   // Årsberetninger: årene som har avsnitt fra valgkomité/ungdomsleder/revisor, pluss inneværende regnskapsår
   const years = [...new Set([currentFiscalYear(db), ...db.prepare('SELECT DISTINCT year FROM report_sections').all().map((r) => r.year)])].sort((a, b) => b - a);
-  const readable = wantReadable ? () => buildReadable(db, files, { clubName, version: appVersion.label, beretningBlocks, years }) : null;
+  const readable = wantReadable ? () => buildReadable(db, files, { clubName, version: appVersion.label, beretningBlocks, years, parentName: res.locals.parentOrg }) : null;
   try {
     const r = await sendBackup(res, { db, files, clubName, version: appVersion.label, withUploads, readable, readableOnly });
     const what = readableOnly ? 'lesbar kopi' : `${withUploads ? 'database og vedlegg' : 'bare database'}${wantReadable ? ' + lesbar kopi' : ''}`;

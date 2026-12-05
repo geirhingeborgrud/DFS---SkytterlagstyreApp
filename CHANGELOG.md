@@ -17,6 +17,11 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Sikkerhetskopien (lesbar kopi) har nå dokumentene som PDF og Word, med lagets og hovedorganisasjonens logo i brevhodet: møteprotokoller (gjennomførte møter) og innkallinger, årsberetninger og stillingsinstrukser. Oppgaver, årshjul, arbeidslogg, styret og utvalg og utlånserklæringer følger med som PDF.
+- Elektronisk signerte avsnitt (valgkomiteens innstilling, ungdomsleders beretning, revisjonsberetning) ligger som PDF med signaturene i mappen *Signerte dokumenter*. Signerte møteprotokoller kommer når signering av protokoller er på plass.
+- Opplastede Word-, Excel-, PowerPoint-, OpenDocument- og RTF-filer får en PDF-kopi i eksporten når serveren har LibreOffice (kan slås av med `SOFFICE_PATH=off`). Originalen følger alltid med.
+- PDF og Word lages uten nye avhengigheter, én fil om gangen mens zip-filen skrives.
+
 - Ny StyreAppen-logo (Kvernsteinen) med undertekst «– et Kvernbitt Kraft-produkt –» og «mitiger med notoritet» i kursiv nederst på siden på innloggingssidene, og som fane-ikon når laget ikke har egen logo.
 - Nye organisasjonstyper: volleyballklubb, speidergruppe og NROF-avdeling.
 - Hovedorganisasjon med egen logo (Administrasjon › Hovedorganisasjon). Standard er DFS for skytterlag, Norges Volleyballforbund for volleyballklubber, Norges speiderforbund for speidergrupper og NROF for NROF-avdelinger. Navnet kan endres.

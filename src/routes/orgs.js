@@ -179,7 +179,7 @@ router.post('/plattform/organisasjoner/:id/eksport', requireAccount, requirePlat
     logActivity(db, null, 'eksport', `Full eksport tatt av plattformadministrator ${req.account.name}`);
     await sendBackup(res, {
       db, files, clubName: o.name, version: appVersion.label, withUploads: true,
-      readable: () => buildReadable(db, files, { clubName: o.name, version: appVersion.label, beretningBlocks, years }),
+      readable: () => buildReadable(db, files, { clubName: o.name, version: appVersion.label, beretningBlocks, years, parentName: platform.PARENT_ORGS[o.org_type] || '' }),
     });
   } catch (err) {
     if (res.headersSent) { res.destroy(err); return; }

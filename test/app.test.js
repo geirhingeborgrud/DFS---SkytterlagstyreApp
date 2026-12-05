@@ -933,7 +933,20 @@ test('sikkerhetskopi: lesbar kopi for Word, Excel og Obsidian med lenker som vir
   const budget = names.find((n) => /^Lesbar\/Dokumenter\/Større saker\/Budsjett 2027\.txt$/.test(n));
   assert.ok(budget, names.filter((n) => n.includes('Dokumenter')).join('\n'));
   const docCount = app.db.prepare('SELECT COUNT(*) AS n FROM documents WHERE current_version_id IS NOT NULL').get().n;
-  assert.equal(names.filter((n) => n.startsWith('Lesbar/Dokumenter/')).length, docCount);
+  const docNames = names.filter((n) => n.startsWith('Lesbar/Dokumenter/'));
+  // Opplastede Word/RTF-filer kan i tillegg få en PDF-kopi (når LibreOffice finnes)
+  const officeCopies = docNames.filter((n) => n.endsWith('.pdf') && docNames.some((o) => o !== n && o.replace(/\.[^.]+$/, '') === n.slice(0, -4)));
+  assert.equal(docNames.length - officeCopies.length, docCount);
+  // PDF og Word: protokoller/innkallinger, årsberetning, stillingsinstrukser, lister og signerte dokumenter
+  const isPdf = (n) => files[n] && files[n].subarray(0, 5).toString() === '%PDF-';
+  const isDocx = (n) => files[n] && files[n].subarray(0, 2).toString() === 'PK' && files[n].includes(Buffer.from('word/document.xml'));
+  for (const f of ['Oppgaver.pdf', 'Årshjul.pdf', 'Arbeidslogg.pdf', 'Styret og utvalg.pdf', 'Stillingsinstrukser/Ammunisjonsansvarlig.pdf']) assert.ok(isPdf(`Lesbar/${f}`), f);
+  assert.ok(isDocx('Lesbar/Stillingsinstrukser/Ammunisjonsansvarlig.docx'));
+  assert.ok(names.some((n) => /^Lesbar\/Møter\/Styremøter\/.* – innkalling\.pdf$/.test(n) && isPdf(n)));
+  assert.ok(names.some((n) => /^Lesbar\/Møter\/Styremøter\/.* – innkalling\.docx$/.test(n) && isDocx(n)));
+  assert.ok(names.some((n) => /^Lesbar\/Årsberetning\/.*\.pdf$/.test(n) && isPdf(n)));
+  assert.ok(names.some((n) => /^Lesbar\/Utlånserklæringer\/.*\.pdf$/.test(n) && isPdf(n)));
+  assert.ok(names.some((n) => /^Lesbar\/Signerte dokumenter\/Revisjonsberetning .*\.pdf$/.test(n) && isPdf(n)), names.filter((n) => n.includes('Signerte')).join());
   // Møter, årsberetning og stillingsinstrukser som notater
   const meeting = names.find((n) => n.startsWith('Lesbar/Møter/Styremøter/') && n.endsWith('.md'));
   assert.ok(meeting);

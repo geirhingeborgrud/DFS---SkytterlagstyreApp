@@ -11,10 +11,20 @@
  *   Lesbar/Utlånserklæringer/    utfylte erklæringer
  *   Lesbar/Årshjul.md, Oppgaver.md
  *
+ * I tillegg som PDF (og Word der det gir mening), med lagets og hovedorganisasjonens logo i brevhodet:
+ *   møteprotokoller og innkallinger, årsberetninger og stillingsinstrukser (PDF og Word),
+ *   oppgaver, årshjul, arbeidslogg og styret og utvalg (PDF),
+ *   utlånserklæringer og elektronisk signerte avsnitt (Signerte dokumenter/) som PDF,
+ *   og en PDF-kopi av opplastede Word-, Excel- og PowerPoint-filer når LibreOffice finnes på serveren.
+ * PDF- og Word-filene lages først når zip-filen skrives, én om gangen.
+ *
  * Markdown-filene bruker vanlige relative lenker, slik at både Obsidian og andre programmer kan følge dem.
  */
 const path = require('node:path');
 const fs = require('node:fs');
+const content = require('./docgen/content');
+const { fiscalPeriod } = require('./fiscal');
+const office = require('./docgen/office');
 const { fullName, fmtDate, fmtLocal, caseNo, BOARD_ROLES, MONTHS, TASK_STATUS, MEETING_STATUS, WEAPON_STATUS, AMMO_KIND } = require('./helpers');
 
 const ROOT = 'Lesbar';
@@ -76,11 +86,32 @@ function folderPaths(db) {
 /**
  * @returns {{ entries: Array<{name, path?, data?, size}>, docPathById: Map<number,string> }}
  */
-function buildReadable(db, files, { clubName, version, beretningBlocks, years = [] }) {
+function buildReadable(db, files, { clubName, version, beretningBlocks, years = [], parentName = '', officePdf = true }) {
   const entries = [];
   const add = (name, data) => entries.push({ name: `${ROOT}/${name}`, data, size: data.length });
   const unique = uniquePaths();
   const folderOf = folderPaths(db);
+  // PDF/Word lages når zip-filen skrives. Størrelsen er et anslag (brukes bare mot 4 GB-grensen).
+  let brand;
+  const getBrand = () => (brand ||= content.brand(db, files, { parentDefault: parentName }));
+  const logoBytes = ['logo_file', 'parent_logo_file'].reduce((n, k) => {
+    const f = db.prepare('SELECT value FROM settings WHERE key = ?').get(k);
+    try { return n + (f && files.exists(f.value) ? fs.statSync(files.path(f.value)).size : 0); } catch { return n; }
+  }, 0);
+  const printed = []; // { pdf, docx } stier relativt til Lesbar/, for startsiden
+  const addPrinted = (base, makeBlocks, { title, word = true }) => {
+    let blocks;
+    const get = () => (blocks ||= makeBlocks());
+    const meta = { title, author: clubName };
+    const pdf = unique(`${base}.pdf`);
+    entries.push({ name: `${ROOT}/${pdf}`, read: () => content.toPdf(get(), meta), size: 64 * 1024 + logoBytes * 2 });
+    let docx = null;
+    if (word) {
+      docx = unique(`${base}.docx`);
+      entries.push({ name: `${ROOT}/${docx}`, read: () => { const out = content.toDocx(get(), meta); blocks = null; return out; }, size: 32 * 1024 + logoBytes });
+    }
+    return { pdf, docx };
+  };
 
   // ---- Dokumenter (gjeldende versjon) ------------------------------------------
   const docPathById = new Map(); // id -> sti relativt til Lesbar/
@@ -93,7 +124,13 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
     const base = safeName(d.title || path.basename(d.original_name || '', ext));
     const rel = unique(`Dokumenter/${folderOf(d.folder_id)}/${base}${ext.toLowerCase() === path.extname(base).toLowerCase() ? '' : ext}`);
     docPathById.set(d.id, rel);
-    entries.push({ name: `${ROOT}/${rel}`, path: file, read: () => files.readAsync(d.stored_name), size: fs.statSync(file).size });
+    const size = fs.statSync(file).size;
+    entries.push({ name: `${ROOT}/${rel}`, path: file, read: () => files.readAsync(d.stored_name), size });
+    if (officePdf && office.canConvert(d.original_name)) {
+      const pdfRel = unique(`${rel.slice(0, rel.length - path.posix.extname(rel).length)}.pdf`);
+      // null = konverteringen feilet; da hoppes PDF-kopien over
+      entries.push({ name: `${ROOT}/${pdfRel}`, read: async () => office.officeToPdf(await files.readAsync(d.stored_name), d.original_name), size: size * 2 + 64 * 1024 });
+    }
   }
   const docLink = (from, id, text) => (docPathById.has(id) ? link(from, docPathById.get(id), text) : text);
 
@@ -138,6 +175,7 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
     const rel = unique(`Utlånserklæringer/${safeName(`${l.from_date} ${fullName(l)} – ${[l.manufacturer, l.model, l.serial_number].filter(Boolean).join(' ')}`)}.md`);
     loanFile.set(l.id, rel);
     add(rel, md(`${yaml({ type: 'utlån', låntaker: fullName(l), fra: l.from_date, til: l.to_date, status: l.status })}# Utlånserklæring – ${fullName(l)}\n\n${l.text}\n`));
+    addPrinted(rel.slice(0, -3), () => content.loanBlocks(getBrand(), l), { title: `Utlånserklæring – ${fullName(l)}`, word: false });
   }
   add('Utlån.csv', csv(['Fra', 'Til', 'Låntaker', 'Våpen', 'Serienummer', 'Formål', 'Status', 'Returnert', 'Erklæring'],
     loans.map((l) => [fmtDate(l.from_date), fmtDate(l.to_date), fullName(l), [l.manufacturer, l.model].filter(Boolean).join(' '), l.serial_number,
@@ -176,6 +214,11 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
     }
     if (m.notes) out += `## Notater / protokoll\n\n${m.notes}\n\n`;
     if (allDocs.length) out += `## Dokumenter\n\n${allDocs.map((d) => `- ${docLink(rel, d.id, d.title)}`).join('\n')}\n\n`;
+    const base = rel.slice(0, -3);
+    const prot = m.status === 'gjennomfort' ? addPrinted(`${base} – protokoll`, () => content.meetingBlocks(db, m, getBrand(), 'protokoll'), { title: `Protokoll – ${m.title}` }) : null;
+    const inv = addPrinted(`${base} – innkalling`, () => content.meetingBlocks(db, m, getBrand(), 'innkalling'), { title: `Innkalling – ${m.title}` });
+    const fmtLinks = (label, x) => `- ${label}: ${link(rel, x.pdf, 'PDF')}${x.docx ? ` · ${link(rel, x.docx, 'Word')}` : ''}`;
+    out += `## Utskrift\n\n${[prot && fmtLinks('Protokoll', prot), fmtLinks('Innkalling', inv)].filter(Boolean).join('\n')}\n\n`;
     if (tasks.length) out += `## Oppgaver\n\n${tasks.map((t) => `- [${t.status === 'ferdig' ? 'x' : ' '}] ${t.title}${t.assignee ? ` – ${t.assignee}` : ''}${t.due_date ? ` (frist ${fmtDate(t.due_date)})` : ''}`).join('\n')}\n`;
     add(rel, md(out));
     meetingIndex.push({ rel, m });
@@ -198,7 +241,17 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
       }).join('\n');
       add(rel, md(`${yaml({ type: 'årsberetning', år: y })}${body}\n`));
       reportFiles.push(rel);
+      const pr = addPrinted(rel.slice(0, -3), () => content.reportBlocks(getBrand(), beretningBlocks(db, y, clubName)), { title });
+      printed.push({ label: title, ...pr });
     }
+  }
+
+  // ---- Signerte dokumenter (elektronisk godkjent og signert i appen) -------------
+  const signedFiles = [];
+  for (const row of db.prepare("SELECT * FROM report_sections WHERE approved_text IS NOT NULL AND signatures != '[]' ORDER BY year DESC, section").all()) {
+    const label = `${content.sectionTitle(row.section)} ${fiscalPeriod(db, row.year).name}`;
+    const pr = addPrinted(`Signerte dokumenter/${safeName(label)}`, () => content.signedSectionBlocks(db, getBrand(), row), { title: label, word: false });
+    signedFiles.push({ label, ...pr });
   }
 
   // ---- Stillingsinstrukser (sjekklister) ----------------------------------------
@@ -223,6 +276,8 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
     }
     add(rel, md(out));
     positionFiles.push({ rel, label });
+    const pr = addPrinted(rel.slice(0, -3), () => content.positionBlocks(db, getBrand(), role, holders), { title: `Stillingsinstruks – ${label}` });
+    printed.push({ label: `Stillingsinstruks – ${label}`, ...pr });
   }
 
   // ---- Årshjul og oppgaver -------------------------------------------------------
@@ -236,6 +291,9 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
   }
   add('Årshjul.md', md(wheel));
   const tasks = db.prepare(`SELECT t.*, u.name AS assignee FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id ORDER BY t.status = 'ferdig', t.due_date IS NULL, t.due_date`).all();
+  const lists = [
+    ['Oppgaver', content.tasksBlocks], ['Årshjul', content.wheelBlocks], ['Arbeidslogg', content.worklogBlocks], ['Styret og utvalg', content.boardBlocks],
+  ].map(([label, fn]) => ({ label, ...addPrinted(label, () => fn(db, getBrand()), { title: label, word: false }) }));
   add('Oppgaver.md', md(`# Oppgaver\n\n${tasks.map((t) => `- [${t.status === 'ferdig' ? 'x' : ' '}] ${t.title}${t.assignee ? ` – ${t.assignee}` : ''}${t.due_date ? ` (frist ${fmtDate(t.due_date)})` : ''} *${TASK_STATUS[t.status] || t.status}*`).join('\n') || '*Ingen oppgaver.*'}\n`));
 
   // ---- Startside -----------------------------------------------------------------
@@ -247,6 +305,10 @@ function buildReadable(db, files, { clubName, version, beretningBlocks, years = 
   index += '## Register\n\n';
   index += ['Medlemmer.csv', 'Styret og utvalg.csv', 'Våpen og våpendeler.csv', 'Ammunisjon – transaksjoner.csv', 'Utlån.csv', 'Arbeidslogg.csv'].map((f) => `- ${link(start, f, f)}`).join('\n');
   index += `\n- ${link(start, 'Årshjul.md', 'Årshjul')}\n- ${link(start, 'Oppgaver.md', 'Oppgaver')}\n\n`;
+  index += `## PDF og Word\n\n${lists.map((x) => `- ${link(start, x.pdf, `${x.label} (PDF)`)}`).join('\n')}\n`;
+  index += `${printed.map((x) => `- ${x.label}: ${link(start, x.pdf, 'PDF')}${x.docx ? ` · ${link(start, x.docx, 'Word')}` : ''}`).join('\n')}\n`;
+  index += '- Møteprotokoller og innkallinger ligger som PDF og Word ved siden av hvert møte. Utlånserklæringene ligger også som PDF. Signerte protokoller kommer som PDF når signering av protokoller er tatt i bruk.\n\n';
+  if (signedFiles.length) index += `## Signerte dokumenter\n\n${signedFiles.map((x) => `- ${link(start, x.pdf, x.label)}`).join('\n')}\n\n`;
   if (reportFiles.length) index += `## Årsberetning\n\n${reportFiles.map((r) => `- ${link(start, r, path.posix.basename(r, '.md'))}`).join('\n')}\n\n`;
   for (const [type, label] of [['arsmote', 'Årsmøter'], ['styremote', 'Styremøter']]) {
     const list = meetingIndex.filter((x) => x.m.type === type).reverse();
