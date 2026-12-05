@@ -76,6 +76,22 @@ test('uinnlogget blir sendt til innlogging, og innloggingssiden viser lagets nav
   assert.equal(bad.status, 401);
 });
 
+test('Sikkerhet og personvern vises både før og etter innlogging', async () => {
+  const c = new Client(app.base);
+  const open = await c.get('/sikkerhet');
+  assert.equal(open.status, 200);
+  assert.match(open.text, /<h1>Sikkerhet, sikkerhetskopi og personvern<\/h1>/);
+  assert.match(open.text, /Databehandleravtale/);
+  assert.match(open.text, /<table>/);
+  assert.match(open.text, /Til innlogging/);
+  const login = await c.get('/logg-inn');
+  assert.match(login.text, /href="\/sikkerhet"/);
+  const inside = await A.get('/sikkerhet');
+  assert.equal(inside.status, 200);
+  assert.match(inside.text, /Rutine for sletting/);
+  assert.doesNotMatch(inside.text, /Til innlogging/);
+});
+
 test('POST uten CSRF-token avvises', async () => {
   const r = await fetch(`${app.base}/oppgaver`, { method: 'POST', headers: { cookie: A.cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: 'title=x' });
   assert.equal(r.status, 403);

@@ -300,3 +300,15 @@ details.card > summary { cursor: pointer; }
 .ring-legend li { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
 .sw { width: .9rem; height: .9rem; border-radius: 3px; flex: none; opacity: .75; }
 .soon-h { font-size: 1rem; margin: 1rem 0 .4rem; }
+
+/* Hjelpesider (Sikkerhet og personvern) */
+.auth-card:has(.doc-page) { max-width: 860px; }
+.auth-card .doc-page { box-shadow: none; padding: 0; border: 0; background: none; text-align: left; }
+.auth-card .doc-page h1 { text-align: left; }
+.doc-page { max-width: 860px; line-height: 1.6; overflow-wrap: anywhere; }
+.doc-page h1 { margin-top: 0; }
+.doc-page h2 { margin-top: 2rem; }
+.doc-page h3 { margin-top: 1.4rem; }
+.doc-page table { width: 100%; border-collapse: collapse; margin: .6rem 0 1rem; }
+.doc-page th, .doc-page td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--border, #ddd); }
+.doc-page ul { padding-left: 1.2rem; }

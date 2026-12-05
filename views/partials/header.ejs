@@ -57,7 +57,7 @@
         <span class="small"><%= ROLE_LABELS[currentUser.role] %><% if (currentUser.boardRoles && currentUser.boardRoles.length) { %> · <%= currentUser.boardRoles.map(r => BOARD_ROLES[r]).join(', ') %><% } %></span><br>
         <form method="post" action="/logg-ut"><input type="hidden" name="_csrf" value="<%= csrfToken() %>"><button type="submit">Logg ut</button></form>
       </div>
-      <div class="app-version" title="Versjon av styreappen"><%= appVersion.label %></div>
+      <div class="app-version" title="Versjon av styreappen"><%= appVersion.label %> · <a href="/sikkerhet">Sikkerhet og personvern</a></div>
       <% } %>
   </aside>
   <main>

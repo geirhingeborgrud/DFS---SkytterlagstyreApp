@@ -49,6 +49,8 @@ Eieren velger standardtilgang for hele styret (ingen / les / rediger) og kan gi 
 
 ## Sikkerhet
 
+Brukerne finner en forklaring av sikkerhet, sikkerhetskopi og personvern i appen under *Sikkerhet og personvern* (`/sikkerhet`), også før innlogging. Teksten ligger i [docs/sikkerhet-og-personvern.md](docs/sikkerhet-og-personvern.md).
+
 - **Tofaktorinnlogging** med kode fra en app på mobilen (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden o.l.).
   - Påkrevd for Skytterlagadmin og valgfri for andre. Slås på under *Min profil → Tofaktorinnlogging*.
   - Brukeren får 10 reservekoder som kan brukes én gang hver.

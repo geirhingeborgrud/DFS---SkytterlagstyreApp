@@ -109,6 +109,15 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     res.sendFile(path.join(uploadDir, file), { headers: { 'Content-Type': getSetting(db, 'logo_mime', 'image/png') } });
   });
 
+  // Sikkerhet, sikkerhetskopi og personvern (åpen side, også før innlogging)
+  let securityHtml = null;
+  app.get('/sikkerhet', (req, res) => {
+    if (!securityHtml) {
+      securityHtml = require('./markdown').render(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sikkerhet-og-personvern.md'), 'utf8'));
+    }
+    res.render('security', { title: 'Sikkerhet og personvern', body: securityHtml });
+  });
+
   // Første gangs oppsett: ingen brukere => send til /oppsett
   app.use((req, res, next) => {
     const hasUsers = db.prepare('SELECT 1 FROM users LIMIT 1').get();
@@ -117,7 +126,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Skytterlagadmin må ha tofaktorinnlogging: send til oppsett før noe annet
-  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon)/;
+  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon|sikkerhet)/;
   app.use((req, res, next) => {
     if (req.user && req.user.role === 'admin' && !req.user.totp_enabled && !TWO_FACTOR_EXEMPT.test(req.path)) {
       if (req.method !== 'GET') return res.status(403).render('error', { title: 'Tofaktor kreves', message: 'Skytterlagadmin må slå på tofaktorinnlogging før de kan gjøre endringer.' });
@@ -127,7 +136,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Be innloggede brukere uten DFS Skytter-ID om å registrere den (kan utsettes til neste innlogging)
-  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|invitasjon\/)/;
+  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|sikkerhet|invitasjon\/)/;
   app.use((req, res, next) => {
     if (req.user && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
       req.session.afterShooterId = req.originalUrl;
@@ -137,7 +146,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Valgkomiteen ser bare styret/utvalg, medlemmer og SkytterNorge (pluss egen profil)
-  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
+  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|sikkerhet|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
   app.use((req, res, next) => {
     if (!req.user || req.user.role !== 'valg') return next();
     if (req.path === '/') return res.redirect('/styret');

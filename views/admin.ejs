@@ -19,7 +19,7 @@
     </form>
     <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
       <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>
-      <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier.</p>
+      <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier. Se også <a href="/sikkerhet">Sikkerhet og personvern</a>.</p>
       <% if (lastBackup) { %><p class="small">Sist tatt <%= fmtDateTime(lastBackup.at) %> av <%= lastBackup.by %> (<%= lastBackup.what || (lastBackup.withUploads ? 'database og vedlegg' : 'bare database') %>, <%= fileSize(lastBackup.bytes) %>).</p>
       <% } else { %><p class="small"><span class="badge warn">Ingen sikkerhetskopi tatt ennå</span></p><% } %>
       <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="vedlegg" value="1">

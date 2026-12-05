@@ -8,6 +8,14 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+## [1.15.0] – 2026-12-05
+
+### Lagt til
+- **Sikkerhet og personvern.** Ny side for brukerne (`/sikkerhet`) som forklarer innlogging, tilgang, lagring, sikkerhetskopi og personvern. Den viser hva som finnes i dag og hva som kommer i versjon 2.0.
+  - Personvern: organisasjonen er behandlingsansvarlig og den som drifter appen er databehandler. Siden beskriver databehandleravtale, personvernerklæring, risikovurdering og rutine for sletting når et lag slutter.
+  - Siden kan åpnes før innlogging. Den er lenket fra innloggingssiden, menyen og sikkerhetskopien under Administrasjon.
+  - Teksten ligger i `docs/sikkerhet-og-personvern.md`.
+
 ## [1.14.0] – 2026-12-03
 
 ### Lagt til
