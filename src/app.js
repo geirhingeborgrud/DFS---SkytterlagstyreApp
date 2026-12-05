@@ -121,6 +121,10 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       clubName: cdb ? getSetting(cdb, 'club_name', 'Skytterlaget') : 'StyreAppen',
       hasLogo: !!(cdb && getSetting(cdb, 'logo_file')),
       logoVersion: cdb ? getSetting(cdb, 'logo_file', '').slice(0, 8) : '',
+      // Hovedorganisasjon (DFS, NVBF, Norges speiderforbund, NROF …) med egen logo i innkalling og protokoll
+      parentOrg: cdb ? getSetting(cdb, 'parent_org_name', platform.PARENT_ORGS[req.ctx.org && req.ctx.org.org_type] || '') : '',
+      hasParentLogo: !!(cdb && getSetting(cdb, 'parent_logo_file')),
+      parentLogoVersion: cdb ? getSetting(cdb, 'parent_logo_file', '').slice(0, 8) : '',
       path: req.path,
       LEVEL_LABELS,
       reportSections: reportSections.editableSections(req.user),
@@ -142,6 +146,15 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
     if (!file || !files.exists(file)) return res.status(404).end();
     res.set('Cache-Control', 'public, max-age=300');
     res.type(getSetting(db, 'logo_mime', 'image/png')).send(files.read(file));
+  });
+
+  // Hovedorganisasjonens logo (lagret av laget selv)
+  app.get('/logo/hovedorganisasjon', (req, res) => {
+    const { db, files } = req.ctx;
+    const file = db && getSetting(db, 'parent_logo_file');
+    if (!file || !files.exists(file)) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=300');
+    res.type(getSetting(db, 'parent_logo_mime', 'image/png')).send(files.read(file));
   });
 
   // Sikkerhet, sikkerhetskopi og personvern (åpen side, også før innlogging)

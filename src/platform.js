@@ -20,10 +20,21 @@ const vault = require('./vault');
 
 const ORG_TYPES = {
   skytterlag: 'Skytterlag',
+  volleyballklubb: 'Volleyballklubb',
+  speidergruppe: 'Speidergruppe',
+  nrof: 'NROF-avdeling',
   idrettslag: 'Idrettslag',
   forening: 'Forening',
   borettslag: 'Borettslag',
   as: 'Aksjeselskap (AS)',
+};
+
+/** Hovedorganisasjonen en organisasjonstype normalt hører til. Kan endres per organisasjon under Administrasjon. */
+const PARENT_ORGS = {
+  skytterlag: 'Det frivillige Skyttervesen (DFS)',
+  volleyballklubb: 'Norges Volleyballforbund (NVBF)',
+  speidergruppe: 'Norges speiderforbund',
+  nrof: 'Norges reserveoffisersforbund (NROF)',
 };
 
 const SCHEMA = `
@@ -151,6 +162,7 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
     db,
     dataDir,
     ORG_TYPES,
+    PARENT_ORGS,
     org,
     orgs: ({ all = false } = {}) => db.prepare(`SELECT * FROM orgs ${all ? '' : "WHERE status = 'aktiv'"} ORDER BY name`).all(),
     /** Databasen til en organisasjon (åpnes én gang og holdes åpen). */

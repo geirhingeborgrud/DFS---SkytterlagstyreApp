@@ -15,6 +15,9 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 ### Lagt til
 
 - Ny StyreAppen-logo (Kvernsteinen) med undertekst «– et Kvernbitt Kraft-produkt –» på innloggingssidene, og som fane-ikon når laget ikke har egen logo.
+- Nye organisasjonstyper: volleyballklubb, speidergruppe og NROF-avdeling.
+- Hovedorganisasjon med egen logo (Administrasjon › Hovedorganisasjon). Standard er DFS for skytterlag, Norges Volleyballforbund for volleyballklubber, Norges speiderforbund for speidergrupper og NROF for NROF-avdelinger. Navnet kan endres.
+- Innkalling og protokoll har brevhode med lagets logo og navn til venstre og hovedorganisasjonens logo til høyre. Ny utskriftsvennlig innkalling med saksliste (Innkalling-knappen på møtet).
 - Mal for styremøter: faste saker legges inn automatisk når et møte opprettes (godkjenning av innkalling og protokoll, oppfølging, perioderegnskap, orienteringer, eventuelt). Malen kan endres under Styremøter › Møtemal.
 - Sakstyper (fast sak, orienterings-, diskusjons- og vedtakssak, eventuelt). Nye saker legges alltid foran «Eventuelt», og saksnumrene følger sakslisten.
 - Automatisk innhold i sakslisten: lenke til forrige protokoll, åpne oppgaver og vedtak som ikke er fulgt opp.

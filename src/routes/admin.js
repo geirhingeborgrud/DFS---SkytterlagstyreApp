@@ -90,24 +90,42 @@ router.post('/sikkerhetskopi', requireRecentAuth, async (req, res, next) => {
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
-router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
+/** Lagrer eller fjerner et logobilde. prefix: 'logo' (egen) eller 'parent_logo' (hovedorganisasjonen). Returnerer feilmelding eller null. */
+function storeLogo(req, prefix) {
   const { db } = req.ctx;
-  const old = getSetting(db, 'logo_file');
+  const old = getSetting(db, `${prefix}_file`);
   if (req.body.remove === '1') {
-    setSetting(db, 'logo_file', null);
+    setSetting(db, `${prefix}_file`, null);
   } else {
-    if (!req.file || !LOGO_TYPES.includes(req.file.mimetype)) {
-      req.flash('error', 'Velg et bilde i formatet PNG, JPG, WebP eller GIF.'); return res.redirect('/admin');
-    }
-    const name = `logo-${crypto.randomBytes(8).toString('hex')}`;
+    if (!req.file || !LOGO_TYPES.includes(req.file.mimetype)) return 'Velg et bilde i formatet PNG, JPG, WebP eller GIF.';
+    const name = `${prefix.replace('_', '-')}-${crypto.randomBytes(8).toString('hex')}`;
     req.ctx.files.write(name, req.file.buffer);
-    setSetting(db, 'logo_file', name);
-    setSetting(db, 'logo_mime', req.file.mimetype);
+    setSetting(db, `${prefix}_file`, name);
+    setSetting(db, `${prefix}_mime`, req.file.mimetype);
   }
   if (old) req.ctx.files.remove(old);
-  logActivity(db, req.user.id, 'logo-endret', null);
+  return null;
+}
+
+router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
+  const err = storeLogo(req, 'logo');
+  if (err) { req.flash('error', err); return res.redirect('/admin'); }
+  logActivity(req.ctx.db, req.user.id, 'logo-endret', null);
   req.flash('ok', req.body.remove === '1' ? 'Logoen er fjernet.' : 'Logoen er lagret.');
   res.redirect('/admin');
+});
+
+/** Hovedorganisasjonen: navn og logo som vises i innkalling og protokoll. */
+router.post('/hovedorganisasjon', logoUpload.single('logo'), verifyCsrf, (req, res) => {
+  const { db } = req.ctx;
+  setSetting(db, 'parent_org_name', str(req.body.parent_name) || '');
+  if (req.file || req.body.remove === '1') {
+    const err = storeLogo(req, 'parent_logo');
+    if (err) { req.flash('error', err); return res.redirect('/admin#hovedorganisasjon'); }
+  }
+  logActivity(db, req.user.id, 'hovedorganisasjon-endret', str(req.body.parent_name));
+  req.flash('ok', 'Hovedorganisasjonen er lagret.');
+  res.redirect('/admin#hovedorganisasjon');
 });
 
 router.post('/mapper', (req, res) => {

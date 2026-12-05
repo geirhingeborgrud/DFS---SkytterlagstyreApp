@@ -7,6 +7,7 @@
   </div>
   <div class="actions">
     <% if (meeting.meet_url) { %><a class="btn" href="<%= meeting.meet_url %>" target="_blank" rel="noopener">Bli med i Google Meet</a><% } %>
+    <a class="btn secondary" href="<%= base %>/<%= meeting.id %>/innkalling">Innkalling</a>
     <a class="btn secondary" href="<%= base %>/<%= meeting.id %>/protokoll">Protokoll</a>
     <% if (canWrite) { %>
       <a class="btn secondary" href="/epost/ny?mote=<%= meeting.id %>">Send innkalling</a>

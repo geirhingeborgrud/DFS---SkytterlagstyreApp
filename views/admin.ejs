@@ -3,7 +3,7 @@
 <div class="grid grid-2">
   <div>
     <form class="card" method="post" action="/admin/innstillinger"><%- include('partials/csrf') %>
-      <h2>Skytterlaget</h2>
+      <h2>Organisasjonen</h2>
       <label>Navn</label><input name="club" type="text" value="<%= clubName %>" required>
       <label for="fiscal_start">Regnskapsår</label>
       <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
@@ -14,8 +14,19 @@
       <h2>Logo</h2>
       <% if (hasLogo) { %><p><img src="/logo?v=<%= logoVersion %>" alt="Logo" class="admin-logo"></p><% } %>
       <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-      <p class="small muted">Vises på innloggingssiden, i menyen og på forsiden. PNG med gjennomsiktig bakgrunn ser best ut.</p>
+      <p class="small muted">Vises på innloggingssiden, i menyen, på forsiden og øverst i innkalling og protokoll. PNG med gjennomsiktig bakgrunn ser best ut.</p>
       <div class="form-actions"><button>Last opp logo</button><% if (hasLogo) { %><button class="secondary" name="remove" value="1" formnovalidate>Fjern logo</button><% } %></div>
+    </form>
+    <form class="card" id="hovedorganisasjon" method="post" action="/admin/hovedorganisasjon" enctype="multipart/form-data"><%- include('partials/csrf') %>
+      <h2>Hovedorganisasjon</h2>
+      <p class="small muted">Forbundet eller organisasjonen laget hører til, f.eks. DFS, Norges Volleyballforbund, Norges speiderforbund eller NROF. Navn og logo vises øverst til høyre i innkalling og protokoll.</p>
+      <label for="parent_name">Navn</label>
+      <input id="parent_name" name="parent_name" type="text" value="<%= parentOrg %>" placeholder="Tomt = ingen hovedorganisasjon">
+      <% if (hasParentLogo) { %><p><img src="/logo/hovedorganisasjon?v=<%= parentLogoVersion %>" alt="Logoen til <%= parentOrg %>" class="admin-logo"></p><% } %>
+      <label for="parent_logo">Logo</label>
+      <input id="parent_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+      <p class="small muted">Last ned logoen fra forbundets egne sider og følg deres retningslinjer for bruk. StyreAppen leverer ikke forbundslogoer.</p>
+      <div class="form-actions"><button>Lagre</button><% if (hasParentLogo) { %><button class="secondary" name="remove" value="1">Fjern logo</button><% } %></div>
     </form>
     <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
       <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>

@@ -129,3 +129,28 @@ test('innlogging: DFS Skytter-ID bare for skytterlag, e-post for alle', async ()
   assert.equal((await anon2.post('/logg-inn', { email: 'ada@example.com', password: PW })).location, '/logg-inn/kode');
   app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
 });
+
+test('innkalling og protokoll har egen logo og hovedorganisasjonens logo', async () => {
+  // Skytterlag: DFS er forhåndsvalgt som hovedorganisasjon
+  let page = await A.get(`/moter/${ids.m1}/innkalling`);
+  assert.match(page.text, /Tilsluttet Det frivillige Skyttervesen \(DFS\)/);
+  assert.doesNotMatch(page.text, /logo\/hovedorganisasjon/);
+
+  await A.get('/admin');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const r = await A.post('/admin/hovedorganisasjon', { parent_name: 'Det frivillige Skyttervesen (DFS)', logo: { blob: new Blob([png], { type: 'image/png' }), name: 'dfs.png' } }, { multipart: true });
+  assert.equal(r.status, 302);
+  const logo = await A.get('/logo/hovedorganisasjon');
+  assert.equal(logo.status, 200);
+  for (const url of [`/moter/${ids.m1}/innkalling`, `/moter/${ids.m1}/protokoll`]) {
+    page = await A.get(url);
+    assert.match(page.text, /class="doc-head-parent" src="\/logo\/hovedorganisasjon/);
+  }
+  assert.match(page.text, /Sak 6\/27 Innkjøp av skiver/);
+
+  // Volleyballklubb: NVBF er standard når laget ikke har valgt selv
+  app.db.prepare("DELETE FROM settings WHERE key = 'parent_org_name'").run();
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'volleyballklubb'").run();
+  assert.match((await A.get(`/moter/${ids.m1}/protokoll`)).text, /Tilsluttet Norges Volleyballforbund \(NVBF\)/);
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
+});

@@ -190,6 +190,13 @@ module.exports = function meetingsRouter(type) {
     res.render('meetings/minutes', { title: `Protokoll – ${m.title}`, meeting: m, ...meetingData(db, req.user, m), base, cfg, print: true, KINDS: tpl.ITEM_KINDS });
   });
 
+  router.get('/:id/innkalling', (req, res) => {
+    const { db } = req.ctx;
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    res.render('meetings/agenda', { title: `Innkalling – ${m.title}`, meeting: m, ...meetingData(db, req.user, m), base, cfg, print: true, KINDS: tpl.ITEM_KINDS });
+  });
+
   router.get('/:id/rediger', requireRole('styre'), (req, res) => {
     const m = loadMeeting(req, res);
     if (!m) return;
