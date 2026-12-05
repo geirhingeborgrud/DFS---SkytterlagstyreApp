@@ -107,7 +107,7 @@ router.post('/ny', async (req, res, next) => {
     if (docs.length && mode === 'vedlegg') {
       const total = docs.reduce((s, d) => s + (d.size || 0), 0);
       if (total > MAX_ATTACH) return fail('Vedleggene er til sammen over 20 MB. Velg «Send som lenker» i stedet.');
-      attachments = docs.map((d) => ({ filename: d.original_name, path: path.join(uploadDir, d.stored_name), contentType: d.mime || undefined }));
+      attachments = docs.map((d) => ({ filename: d.original_name, content: req.ctx.files.read(d.stored_name), contentType: d.mime || undefined }));
     } else if (docs.length) {
       const base = baseUrl(req);
       text += `\n\nDokumenter (krever innlogging):\n${docs.map((d) => `- ${d.title}: ${base}/dokumenter/${d.id}`).join('\n')}`;

@@ -27,7 +27,8 @@ function cardUpload(req, res, next) {
   const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
-      storage: multer.diskStorage({ destination: dir, filename: (r, f, cb) => cb(null, crypto.randomBytes(16).toString('hex')) }),
+      // Filen krypteres mens den lastes opp
+      storage: req.ctx.files.multerStorage(() => crypto.randomBytes(16).toString('hex')),
       limits: { fileSize: 25 * 1024 * 1024, files: 1 },
       defParamCharset: 'utf8',
     }));
@@ -314,7 +315,7 @@ function loanHtml(loan, clubName) {
 /** Sender erklæringen til skytteren (kopi til avsender) og arkiverer den i mappen «Utlånserklæringer». */
 router.post('/utlan/:id/send', canEditWeapons, async (req, res, next) => {
   try {
-    const { db, mailer, uploadDir } = req.ctx;
+    const { db, mailer, files } = req.ctx;
     const loan = loadLoan(db, int(req.params.id));
     if (!loan) return res.redirect('/vapen/utlan');
     const to = str(req.body.to) || loan.email;
@@ -343,7 +344,7 @@ router.post('/utlan/:id/send', canEditWeapons, async (req, res, next) => {
         db.prepare("UPDATE loans SET emailed_at = datetime('now') WHERE id = ?").run(loan.id);
         // Arkiver kopi i dokumentarkivet
         const stored = crypto.randomBytes(16).toString('hex');
-        fs.writeFileSync(path.join(uploadDir, stored), html);
+        files.write(stored, html);
         const d = db.prepare("INSERT INTO documents (title, folder_id, owner_id, default_access) VALUES (?, ?, ?, 'read')")
           .run(`Utlånserklæring – ${name} (${fmtDate(loan.from_date)})`, folderIdByKey(db, 'utlan'), req.user.id);
         const v = db.prepare(`INSERT INTO document_versions (document_id, version, stored_name, original_name, mime, size, uploaded_by)

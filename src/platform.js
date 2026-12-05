@@ -14,7 +14,9 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
+const crypto = require('node:crypto');
 const { openDb, tx } = require('./db');
+const vault = require('./vault');
 
 const ORG_TYPES = {
   skytterlag: 'Skytterlag',
@@ -88,6 +90,15 @@ CREATE TABLE IF NOT EXISTS login_events (
 );
 CREATE INDEX IF NOT EXISTS login_events_account ON login_events (account_id, at);
 
+-- Plattformlogg: oppretting, avslutning, gjenoppretting, eksport og sletting av organisasjoner
+CREATE TABLE IF NOT EXISTS platform_log (
+  id         INTEGER PRIMARY KEY,
+  account_id INTEGER,
+  action     TEXT NOT NULL,
+  detail     TEXT,
+  at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Passkeys (WebAuthn): innlogging med fingeravtrykk, ansikt eller PIN på enheten
 CREATE TABLE IF NOT EXISTS passkeys (
   id            INTEGER PRIMARY KEY,
@@ -103,19 +114,32 @@ CREATE TABLE IF NOT EXISTS passkeys (
 `;
 
 /** Kolonner lagt til etter første versjon av plattformdatabasen. */
+const ORG_COLUMNS = {
+  data_key: 'TEXT', // organisasjonens datanøkkel, pakket inn med hovednøkkelen
+  closed_at: 'TEXT',
+};
+
 const ACCOUNT_COLUMNS = {
   failed_logins: 'INTEGER NOT NULL DEFAULT 0',
   locked_until: 'INTEGER',
 };
 
-function openPlatform(dataDir) {
+/**
+ * @param {string} dataDir
+ * @param {{ masterKey?: Buffer, log?: Console }} [opts]  masterKey: 32 byte. Utelatt: MASTER_KEY / MASTER_KEY_FILE / ny nøkkelfil.
+ */
+function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
   dataDir = path.resolve(dataDir);
+  backupDir = path.resolve(backupDir || process.env.BACKUP_DIR || path.join(dataDir, 'backups'));
+  const master = masterKey || vault.loadMasterKey({ dataDir, log }).key;
   fs.mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(path.join(dataDir, 'platform.db'));
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
   const have = new Set(db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name));
   for (const [col, def] of Object.entries(ACCOUNT_COLUMNS)) if (!have.has(col)) db.exec(`ALTER TABLE accounts ADD COLUMN ${col} ${def}`);
+  const haveOrg = new Set(db.prepare('PRAGMA table_info(orgs)').all().map((c) => c.name));
+  for (const [col, def] of Object.entries(ORG_COLUMNS)) if (!haveOrg.has(col)) db.exec(`ALTER TABLE orgs ADD COLUMN ${col} ${def}`);
   // Innloggingsloggen holdes i 12 måneder
   db.exec("DELETE FROM login_events WHERE at < datetime('now', '-12 months')");
   const orgDbs = new Map();
@@ -142,6 +166,31 @@ function openPlatform(dataDir) {
       const dir = orgPath(org(id), 'uploads');
       fs.mkdirSync(dir, { recursive: true });
       return dir;
+    },
+    /** Mappen med organisasjonens database og vedlegg. */
+    orgDir: (id) => orgPath(org(id)),
+    /** Organisasjonens datanøkkel (lages første gang). */
+    dataKey(id) {
+      const o = org(id);
+      if (!o) throw new Error(`Organisasjon ${id} finnes ikke`);
+      if (o.data_key) return vault.unwrapKey(master, o.data_key);
+      const key = crypto.randomBytes(32);
+      db.prepare('UPDATE orgs SET data_key = ? WHERE id = ?').run(vault.wrapKey(master, key), id);
+      return key;
+    },
+    /** Krypterte filer for en organisasjon: write/read/multerStorage … */
+    files(id) {
+      return vault.orgFiles(p.uploadDir(id), p.dataKey(id));
+    },
+    masterKey: master,
+    backupDir,
+    audit(accountId, action, detail = null) {
+      db.prepare('INSERT INTO platform_log (account_id, action, detail) VALUES (?, ?, ?)').run(accountId, action, detail);
+    },
+    /** Lukker databasen til en organisasjon (før gjenoppretting eller sletting). */
+    closeOrgDb(id) {
+      const d = orgDbs.get(id);
+      if (d) { d.close(); orgDbs.delete(id); }
     },
     /** Oppretter en ny organisasjon med egen database og mappe. Returnerer id. */
     createOrg({ name, orgType = 'skytterlag' }) {
@@ -212,6 +261,16 @@ function openPlatform(dataDir) {
   };
 
   migrateLegacy(p);
+  // Vedlegg som ligger ukryptert (fra før kryptering kom) krypteres nå
+  for (const o of p.orgs({ all: true })) {
+    try {
+      const n = p.files(o.id).encryptExisting();
+      if (n) log.log(`Krypterte ${n} eldre vedlegg for ${o.name}.`);
+    } catch (e) {
+      log.error(`Kunne ikke kryptere vedleggene for ${o.name}: ${e.message}`);
+      throw e;
+    }
+  }
   return p;
 }
 

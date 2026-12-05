@@ -46,6 +46,24 @@ const remind = async () => {
 setTimeout(remind, 60 * 1000).unref();
 setInterval(remind, 60 * 60 * 1000).unref();
 
+// Kryptert sikkerhetskopi av hver organisasjon hver natt (etter kl. 02 norsk tid), 30 dager + 12 måneder
+const serverBackup = require('./server-backup');
+let lastNightly = null;
+const nightly = async () => {
+  const hour = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Oslo', hour: '2-digit', hour12: false }));
+  const today = serverBackup.osloDate();
+  const fs = require('node:fs');
+  const marker = path.join(platform.backupDir, 'siste-kjoring.txt');
+  if (!lastNightly && fs.existsSync(marker)) lastNightly = serverBackup.osloDate(new Date(fs.readFileSync(marker, 'utf8').split('\n')[0]));
+  if (hour < 2 || lastNightly === today) return;
+  lastNightly = today;
+  fs.mkdirSync(platform.backupDir, { recursive: true, mode: 0o700 });
+  const done = await serverBackup.runNightly(platform, platform.backupDir);
+  console.log(`Nattlig sikkerhetskopi: ${done.length} organisasjoner → ${platform.backupDir}`);
+};
+setTimeout(() => nightly().catch((e) => console.error('Nattlig sikkerhetskopi feilet:', e.message)), 2 * 60 * 1000).unref();
+setInterval(() => nightly().catch((e) => console.error('Nattlig sikkerhetskopi feilet:', e.message)), 60 * 60 * 1000).unref();
+
 const port = Number(process.env.PORT || 3000);
 app.listen(port, () => {
   console.log(`Styreappen ${appVersion.label} kjører på http://localhost:${port}`);

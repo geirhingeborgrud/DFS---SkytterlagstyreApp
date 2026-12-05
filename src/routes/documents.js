@@ -24,10 +24,8 @@ function upload(req, res, next) {
   const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
-      storage: multer.diskStorage({
-        destination: dir,
-        filename: (r, file, cb) => cb(null, crypto.randomBytes(16).toString('hex')),
-      }),
+      // Filen krypteres mens den lastes opp
+      storage: req.ctx.files.multerStorage(() => crypto.randomBytes(16).toString('hex')),
       limits: { fileSize: MAX_FILE, files: 1 },
       defParamCharset: 'utf8',
     }));
@@ -136,7 +134,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.get('/:id/last-ned', (req, res) => {
-  const { db, uploadDir } = req.ctx;
+  const { db, files } = req.ctx;
   const doc = loadDoc(req, res, 'read');
   if (!doc) return;
   const versionNo = int(req.query.versjon);
@@ -149,13 +147,15 @@ router.get('/:id/last-ned', (req, res) => {
   res.set('Content-Security-Policy', v.mime === 'application/pdf' && inline
     ? "default-src 'none'; object-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'"
     : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
-  const file = path.join(uploadDir, v.stored_name);
-  const headers = { 'Content-Type': v.mime || 'application/octet-stream' };
-  if (inline) {
-    headers['Content-Disposition'] = `inline; filename*=UTF-8''${encodeURIComponent(v.original_name)}`;
-    return res.sendFile(file, { headers });
-  }
-  res.download(file, v.original_name, { headers });
+  if (!files.exists(v.stored_name)) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Filen mangler på serveren.' });
+  const disposition = inline ? 'inline' : 'attachment';
+  const ascii = String(v.original_name || 'fil').replace(/[^\x20-\x7e]|["\\]/g, '_');
+  res.set({
+    'Content-Type': v.mime || 'application/octet-stream',
+    'Content-Disposition': `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(v.original_name || 'fil')}`,
+    'Cache-Control': 'private, no-store',
+  });
+  res.send(files.read(v.stored_name));
 });
 
 // ---- Rediger ----------------------------------------------------------------

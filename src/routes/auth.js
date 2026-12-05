@@ -46,13 +46,13 @@ function findAccount(platform, login) {
 // ---- Første gangs oppsett -------------------------------------------------
 
 router.get('/oppsett', (req, res) => {
-  if (req.ctx.platform.db.prepare('SELECT 1 FROM orgs LIMIT 1').get()) return res.redirect('/');
+  if (req.ctx.platform.db.prepare('SELECT 1 FROM accounts LIMIT 1').get()) return res.redirect('/');
   res.render('setup', { title: 'Oppsett', values: {} });
 });
 
 router.post('/oppsett', (req, res) => {
   const { platform } = req.ctx;
-  if (platform.db.prepare('SELECT 1 FROM orgs LIMIT 1').get()) return res.redirect('/');
+  if (platform.db.prepare('SELECT 1 FROM accounts LIMIT 1').get()) return res.redirect('/');
   const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email), shooter_id: shooter.cleanShooterId(req.body.shooter_id) || null };
   const pwErr = auth.validatePassword(req.body.password, { email: values.email, name: values.name, clubName: values.club });
   let error = null;

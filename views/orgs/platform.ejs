@@ -19,16 +19,45 @@
           <form class="inline-form org-row" method="post" action="/plattform/organisasjoner/<%= o.id %>"><%- include('../partials/csrf') %>
             <input name="name" type="text" value="<%= o.name %>" aria-label="Navn">
             <select name="org_type" aria-label="Type"><% Object.entries(ORG_TYPES).forEach(([k, v]) => { %><option value="<%= k %>"<%= o.org_type === k ? ' selected' : '' %>><%= v %></option><% }) %></select>
-            <span class="small"><%= o.users %> brukere</span>
+            <span class="small"><%= o.users %> <%= o.users === 1 ? 'bruker' : 'brukere' %></span>
             <select name="status" aria-label="Status"><option value="aktiv"<%= o.status === 'aktiv' ? ' selected' : '' %>>Aktiv</option><option value="avsluttet"<%= o.status === 'avsluttet' ? ' selected' : '' %>>Avsluttet</option></select>
             <button class="secondary">Lagre</button>
           </form>
+          <details class="org-tools">
+            <summary>Sikkerhetskopi og data <span class="small muted">· <%= o.backups.length ? 'siste kopi ' + o.backups[0].date : 'ingen kopi ennå' %></span></summary>
+            <div class="org-tools-body">
+              <form method="post" action="/plattform/organisasjoner/<%= o.id %>/kopi" class="inline-form"><%- include('../partials/csrf') %><button class="secondary">Ta sikkerhetskopi nå</button></form>
+              <form method="post" action="/plattform/organisasjoner/<%= o.id %>/eksport" class="inline-form"><%- include('../partials/csrf') %><button class="secondary">Full eksport (zip)</button></form>
+              <% if (o.backups.length) { %>
+              <form method="post" action="/plattform/organisasjoner/<%= o.id %>/gjenopprett" data-confirm="Gjenopprette <%= o.name %>? Alt som er endret etter kopien, går tapt. En kopi av dagens tilstand tas først.">
+                <%- include('../partials/csrf') %>
+                <h3>Gjenopprett</h3>
+                <label for="file-<%= o.id %>">Kopi</label>
+                <select id="file-<%= o.id %>" name="file"><% o.backups.forEach(b => { %><option value="<%= b.file %>"><%= b.file.replace('.styrebackup', '') %> (<%= fileSize(b.size) %>)</option><% }) %></select>
+                <label for="confirm-r-<%= o.id %>">Skriv navnet på organisasjonen for å bekrefte</label>
+                <input id="confirm-r-<%= o.id %>" name="confirm" type="text" autocomplete="off" required>
+                <button class="secondary">Gjenopprett</button>
+              </form>
+              <% } %>
+              <% if (o.status === 'avsluttet') { %>
+              <form method="post" action="/plattform/organisasjoner/<%= o.id %>/slett" data-confirm="Slette <%= o.name %> for godt, med alle dokumenter og sikkerhetskopier? Dette kan ikke angres.">
+                <%- include('../partials/csrf') %>
+                <h3>Slett for godt</h3>
+                <p class="small">Gjør en full eksport og gi den til organisasjonen først. Slettingen fjerner database, dokumenter, alle sikkerhetskopier, medlemskap og kontoer som ikke er med i andre organisasjoner.</p>
+                <label for="confirm-d-<%= o.id %>">Skriv navnet på organisasjonen for å bekrefte</label>
+                <input id="confirm-d-<%= o.id %>" name="confirm" type="text" autocomplete="off" required>
+                <button class="danger">Slett <%= o.name %></button>
+              </form>
+              <% } %>
+            </div>
+          </details>
         </td>
       </tr>
     <% }) %>
     </tbody>
   </table></div>
 </div>
+<p class="small muted">Serveren tar kryptert sikkerhetskopi av hver aktiv organisasjon hver natt. Kopiene beholdes i 30 dager, og den første i hver måned i 12 måneder.</p>
 <form class="card" method="post" action="/plattform/organisasjoner"><%- include('../partials/csrf') %>
   <h2>Ny organisasjon</h2>
   <label for="name">Navn</label><input id="name" name="name" type="text" required value="<%= values.name || '' %>">
@@ -39,6 +68,12 @@
   <p class="small muted">Har personen konto fra før (samme e-post), får hen tilgang med den. Ellers sendes en lenke for å velge passord.</p>
   <div class="form-actions"><button>Opprett organisasjon</button></div>
 </form>
+<% if (locals.log && log.length) { %>
+<div class="card">
+  <h2>Plattformlogg</h2>
+  <ul class="list"><% log.forEach(l => { %><li><span><strong><%= l.action %></strong> <%= l.detail || '' %><br><span class="small muted"><%= l.account_name || '' %></span></span><span class="small muted"><%= fmtDateTime(l.at) %></span></li><% }) %></ul>
+</div>
+<% } %>
 <p class="small"><a href="/organisasjon">Velg organisasjon</a></p>
 </div>
 <% if (currentUser) { %><%- include('../partials/footer') %><% } else { %><%- include('../partials/auth-bottom') %><% } %>

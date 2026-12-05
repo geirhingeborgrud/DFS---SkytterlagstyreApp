@@ -1395,7 +1395,8 @@ test('migrering: eldre installasjon med ett lag blir organisasjon nr. 1, og pass
   old.prepare("INSERT INTO sessions (sid, data, expires) VALUES ('s1', ?, ?)").run(JSON.stringify({ userId: 1 }), Date.now() + 3600000);
   old.close();
 
-  const p = openPlatform(dir);
+  const masterKey = require('node:crypto').randomBytes(32);
+  const p = openPlatform(dir, { masterKey });
   const org = p.org(1);
   assert.equal(org.name, 'Gamle Skytterlag');
   assert.equal(org.dir, '.');
@@ -1410,7 +1411,7 @@ test('migrering: eldre installasjon med ett lag blir organisasjon nr. 1, og pass
   assert.equal(JSON.parse(p.db.prepare("SELECT data FROM sessions WHERE sid = 's1'").get().data).orgId, 1);
   p.close();
   // Å åpne på nytt endrer ingenting
-  const again = openPlatform(dir);
+  const again = openPlatform(dir, { masterKey });
   assert.equal(again.orgs().length, 1);
   assert.ok(auth.verifyPassword('gammelt-passord', again.account(1).password_hash));
   again.close();

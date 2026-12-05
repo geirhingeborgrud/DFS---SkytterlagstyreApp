@@ -76,7 +76,7 @@ function folderPaths(db) {
 /**
  * @returns {{ entries: Array<{name, path?, data?, size}>, docPathById: Map<number,string> }}
  */
-function buildReadable(db, uploadDir, { clubName, version, beretningBlocks, years = [] }) {
+function buildReadable(db, files, { clubName, version, beretningBlocks, years = [] }) {
   const entries = [];
   const add = (name, data) => entries.push({ name: `${ROOT}/${name}`, data, size: data.length });
   const unique = uniquePaths();
@@ -87,13 +87,13 @@ function buildReadable(db, uploadDir, { clubName, version, beretningBlocks, year
   const docs = db.prepare(`SELECT d.id, d.title, d.folder_id, v.stored_name, v.original_name, v.size
                            FROM documents d JOIN document_versions v ON v.id = d.current_version_id ORDER BY d.id`).all();
   for (const d of docs) {
-    const file = path.join(uploadDir, d.stored_name);
-    if (!fs.existsSync(file)) continue;
+    if (!files.exists(d.stored_name)) continue;
+    const file = files.path(d.stored_name);
     const ext = path.extname(d.original_name || '') || '';
     const base = safeName(d.title || path.basename(d.original_name || '', ext));
     const rel = unique(`Dokumenter/${folderOf(d.folder_id)}/${base}${ext.toLowerCase() === path.extname(base).toLowerCase() ? '' : ext}`);
     docPathById.set(d.id, rel);
-    entries.push({ name: `${ROOT}/${rel}`, path: file, size: fs.statSync(file).size });
+    entries.push({ name: `${ROOT}/${rel}`, path: file, read: () => files.readAsync(d.stored_name), size: fs.statSync(file).size });
   }
   const docLink = (from, id, text) => (docPathById.has(id) ? link(from, docPathById.get(id), text) : text);
 

@@ -169,9 +169,9 @@ function beretningBlocks(db, year, clubName) {
 }
 
 /** Lagrer RTF som nytt dokument, eller ny versjon av eksisterende utkast med samme tittel. */
-function saveDraft(db, uploadDir, user, folderId, title, rtf) {
+function saveDraft(db, files, user, folderId, title, rtf) {
   const stored = crypto.randomBytes(16).toString('hex');
-  fs.writeFileSync(path.join(uploadDir, stored), rtf);
+  files.write(stored, rtf);
   const fileName = `${title}.rtf`;
   return tx(db, () => {
     let doc = db.prepare('SELECT * FROM documents WHERE folder_id = ? AND title = ?').get(folderId, title);
@@ -190,14 +190,14 @@ function saveDraft(db, uploadDir, user, folderId, title, rtf) {
 }
 
 router.post('/:year/utkast', requireRole('styre'), (req, res) => {
-  const { db, uploadDir } = req.ctx;
+  const { db, files } = req.ctx;
   const year = int(req.params.year);
   if (!year || year < 2000 || year > 2100) return res.redirect('/arsdokumenter');
   const f = folders(db, year);
   const isRapport = req.body.type === 'rapport';
   const title = isRapport ? `Årsberetning ${yearName(db, year)} – utkast` : `Årsmelding ${yearName(db, year)} – utkast`;
   const blocks = isRapport ? beretningBlocks(db, year, res.locals.clubName) : meldingBlocks(db, year, res.locals.clubName);
-  const id = saveDraft(db, uploadDir, req.user, isRapport ? f.rapport : f.melding, title, toRtf(blocks));
+  const id = saveDraft(db, files, req.user, isRapport ? f.rapport : f.melding, title, toRtf(blocks));
   logActivity(db, req.user.id, isRapport ? 'arsberetning-utkast' : 'arsmelding-utkast', String(year));
   req.flash('ok', `${title} er laget (RTF – åpnes i Word). Last ned, rediger og last opp ny versjon på dokumentet.`);
   res.redirect(`/dokumenter/${id}`);

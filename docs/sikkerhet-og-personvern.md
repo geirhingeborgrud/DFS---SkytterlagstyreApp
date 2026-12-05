@@ -19,7 +19,7 @@ Noen tiltak finnes allerede, mens andre kommer med versjon 2.0 (fase 0). Det er 
 | Passkey (Face ID, fingeravtrykk eller PIN) som kan brukes i stedet for passord. Den virker bare på appens egen adresse og kan ikke lures inn på falske nettsider | Finnes |
 | To-trinns pålogging (kode fra app eller passkey) påkrevd for alle som kan gjøre endringer. Bare lesebrukere kan klare seg med passord | Finnes |
 | Kontoen sperres i én time etter 10 feil forsøk på rad, uansett hvor forsøkene kommer fra, og eieren får e-post. «Glemt passord» eller administrator låser opp | Finnes |
-| Bekreftelse på nytt (passord og kode, eller passkey) før endring av brukere og roller, sikkerhetskopi, eksport av medlemmer, passkeys og plattformadministrasjon. Gjelder i 15 minutter. Signering og sletting av organisasjon får det samme når de kommer | Finnes |
+| Bekreftelse på nytt (passord og kode, eller passkey) før endring av brukere og roller, sikkerhetskopi, eksport, gjenoppretting, sletting av organisasjon, passkeys og annen plattformadministrasjon. Gjelder i 15 minutter. Signering får det samme når det kommer | Finnes |
 | En innlogging varer høyst 30 dager, også ved aktivitet | Finnes |
 | Innloggingslogg med alle forsøk, enhet og IP-adresse. Administrator ser loggen for sin organisasjon under Administrasjon, og hver bruker ser sine egne under Min profil. Loggen slettes etter 12 måneder | Finnes |
 | Passord på minst 12 tegn. Vanlige passord, tallrekker og passord som ligner navn, e-post eller organisasjon avvises | Finnes |
@@ -39,20 +39,20 @@ Noen tiltak finnes allerede, mens andre kommer med versjon 2.0 (fase 0). Det er 
 | Alle opplysninger lagres på serveren der appen kjører, ikke hos andre tjenester | Finnes |
 | Server i et norsk datasenter | Kommer i 2.0 (valg av leverandør) |
 | Hver organisasjon får egen database og egen dokumentmappe, adskilt fra de andre | Finnes |
-| Dokumenter krypteres med en egen nøkkel per organisasjon (AES-256) | Kommer i 2.0 |
-| Nøklene låses med en hovednøkkel som ligger utenfor datadisken | Kommer i 2.0 |
+| Dokumenter og andre vedlegg krypteres med en egen nøkkel per organisasjon (AES-256-GCM). De krypteres mens de lastes opp, og ligger aldri ukryptert på disken | Finnes |
+| Organisasjonens nøkkel er låst med en hovednøkkel som ligger utenfor datadisken. Uten hovednøkkelen kan verken dokumenter eller sikkerhetskopier leses | Finnes |
 | Kryptert serverdisk | Kommer i 2.0 (driftsoppsett) |
 
 ## 2. Sikkerhetskopi
 
 **I dag:** Skytterlagadmin tar sikkerhetskopi under **Administrasjon → Sikkerhetskopi**. Kopien er en zip-fil med databasen og, om ønsket, alle vedlegg. Den kan også inneholde en lesbar kopi (regneark og dokumenter i mapper), som kan åpnes uten appen. Innloggingsøkter tas aldri med i kopien. Appen viser når kopien sist ble tatt og av hvem.
 
-**Fra versjon 2.0:**
+**På serveren (fra versjon 2.0):**
 
 - Appen tar en kryptert sikkerhetskopi av hver organisasjon hver natt.
-- Kopier fra de siste 30 nettene og én kopi per måned i 12 måneder blir tatt vare på.
-- Kopiene flyttes til et annet sted i Norge. Det settes opp av den som drifter serveren.
-- Én organisasjon kan gjenopprettes uten at de andre berøres.
+- Kopier fra de siste 30 nettene og den første kopien i hver måned i 12 måneder blir tatt vare på. Eldre kopier slettes automatisk.
+- Kopiene er kryptert og kan bare leses med hovednøkkelen. Den som drifter serveren, speiler dem til et annet sted i Norge.
+- Én organisasjon kan gjenopprettes uten at de andre berøres. Før gjenoppretting tas en kopi av tilstanden slik den var.
 - Admin i hver organisasjon kan fortsatt laste ned en fullstendig, lesbar kopi selv.
 
 **Anbefaling til hvert lag:** Last ned en lesbar kopi etter årsmøtet og ved bytte av styre, og oppbevar den der laget oppbevarer andre viktige dokumenter.
@@ -71,7 +71,7 @@ Når appen tilbys til andre organisasjoner, må dette være på plass:
 | **Databehandleravtale** med hver organisasjon | Hva som behandles, formålet, sikkerhetstiltak, taushetsplikt, bruk av underleverandører (for eksempel serverleverandør), varsling ved brudd innen 72 timer, og hva som skjer når avtalen opphører |
 | **Personvernerklæring** | Forklarer brukere og medlemmer hvilke opplysninger som lagres, hvorfor, hvor lenge, hvem som har tilgang, og hvordan de kan be om innsyn, retting og sletting |
 | **Risikovurdering** | Vurdering av hva som kan gå galt (uvedkommende tilgang, tap av data, feil utsending), hvor alvorlig det er, og hvilke tiltak som reduserer risikoen. Oppdateres ved større endringer. |
-| **Rutine for sletting når et lag slutter** | Organisasjonen får en fullstendig eksport. Deretter slettes database, dokumenter og nøkler. Sikkerhetskopier slettes når lagringstiden er ute. Slettingen bekreftes skriftlig. |
+| **Rutine for sletting når et lag slutter** | Organisasjonen avsluttes, slik at ingen kan logge inn. Den får en fullstendig eksport (database, dokumenter og lesbar kopi). Deretter slettes database, dokumenter, nøkkel, alle sikkerhetskopier, medlemskap og kontoer som ikke er med i andre organisasjoner. Slettingen føres i plattformloggen og bekreftes skriftlig. Funksjonene finnes under Plattform. |
 
 ### Hvilke opplysninger appen lagrer
 

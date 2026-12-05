@@ -8,7 +8,7 @@ const { createApp } = require('../src/app');
 /** Starter appen på tilfeldig port med tom database og simulert e-post. */
 async function startApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-test-'));
-  const platform = openPlatform(dir);
+  const platform = openPlatform(dir, { masterKey: require('node:crypto').randomBytes(32) });
   const sent = [];
   const mailer = {
     configured: true,

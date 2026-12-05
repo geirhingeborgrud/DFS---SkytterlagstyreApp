@@ -33,11 +33,13 @@ function snapshotDatabase(db) {
   return { file, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-function listUploads(uploadDir) {
+/** Vedlegg i kopien. Med files (kryptert lager) dekrypteres de, slik at laget kan lese sin egen kopi uten nøkkel. */
+function listUploads(files) {
+  const uploadDir = files.dir;
   if (!fs.existsSync(uploadDir)) return [];
   return fs.readdirSync(uploadDir, { withFileTypes: true })
     .filter((e) => e.isFile())
-    .map((e) => ({ name: `uploads/${e.name}`, path: path.join(uploadDir, e.name), size: fs.statSync(path.join(uploadDir, e.name)).size }));
+    .map((e) => ({ name: `uploads/${e.name}`, path: path.join(uploadDir, e.name), read: () => files.readAsync(e.name), size: fs.statSync(path.join(uploadDir, e.name)).size }));
 }
 
 function dosDateTime(d) {
@@ -58,7 +60,7 @@ async function writeZip(out, entries, now = new Date()) {
   });
 
   for (const entry of entries) {
-    const raw = entry.data || await fs.promises.readFile(entry.path);
+    const raw = entry.data || (entry.read ? await entry.read() : await fs.promises.readFile(entry.path));
     const crc = zlib.crc32(raw);
     const deflated = await deflateRaw(raw, { level: 6 });
     const useDeflate = deflated.length < raw.length;
@@ -159,8 +161,8 @@ ${lesbar}`;
  * Sender sikkerhetskopien som nedlasting.
  * @returns {Promise<{ files: number, bytes: number }>}
  */
-async function sendBackup(res, { db, uploadDir, clubName, version, withUploads, readable, readableOnly }) {
-  const uploads = withUploads && !readableOnly ? listUploads(uploadDir) : [];
+async function sendBackup(res, { db, files, clubName, version, withUploads, readable, readableOnly }) {
+  const uploads = withUploads && !readableOnly ? listUploads(files) : [];
   const lesbar = readable || readableOnly ? readable() : null;
   const snap = snapshotDatabase(db);
   try {
@@ -200,4 +202,4 @@ async function sendBackup(res, { db, uploadDir, clubName, version, withUploads, 
   }
 }
 
-module.exports = { sendBackup, writeZip, snapshotDatabase };
+module.exports = { sendBackup, writeZip, snapshotDatabase, listUploads };

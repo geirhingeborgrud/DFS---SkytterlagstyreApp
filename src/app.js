@@ -86,7 +86,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
     }
     const org = orgId ? platform.org(orgId) : null;
     const db = org ? platform.orgDb(org.id) : null;
-    req.ctx = { platform, mailer, baseUrl, secureCookies, org, db, uploadDir: org ? platform.uploadDir(org.id) : null };
+    req.ctx = { platform, mailer, baseUrl, secureCookies, org, db, uploadDir: org ? platform.uploadDir(org.id) : null, files: org ? platform.files(org.id) : null };
 
     if (req.account && db) {
       const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen FROM users WHERE id = ?').get(req.account.id);
@@ -105,7 +105,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
         req.user = u;
       } else {
         delete req.session.orgId;
-        req.ctx = { ...req.ctx, org: null, db: null, uploadDir: null };
+        req.ctx = { ...req.ctx, org: null, db: null, uploadDir: null, files: null };
       }
     }
     const cdb = req.ctx.db;
@@ -137,11 +137,11 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
 
   // Organisasjonens logo (offentlig, vises på innloggingssiden)
   app.get('/logo', (req, res) => {
-    const { db, uploadDir } = req.ctx;
+    const { db, files } = req.ctx;
     const file = db && getSetting(db, 'logo_file');
-    if (!file) return res.status(404).end();
+    if (!file || !files.exists(file)) return res.status(404).end();
     res.set('Cache-Control', 'public, max-age=300');
-    res.sendFile(path.join(uploadDir, file), { headers: { 'Content-Type': getSetting(db, 'logo_mime', 'image/png') } });
+    res.type(getSetting(db, 'logo_mime', 'image/png')).send(files.read(file));
   });
 
   // Sikkerhet, sikkerhetskopi og personvern (åpen side, også før innlogging)
@@ -155,7 +155,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
 
   // Første gangs oppsett: ingen organisasjoner => send til /oppsett
   app.use((req, res, next) => {
-    if (!platform.db.prepare('SELECT 1 FROM orgs LIMIT 1').get() && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
+    if (!platform.db.prepare('SELECT 1 FROM accounts LIMIT 1').get() && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
     next();
   });
 

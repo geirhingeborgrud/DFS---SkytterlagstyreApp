@@ -8,7 +8,9 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
-Versjon 2.0 (fase 0) er under arbeid. Del A (flere organisasjoner) og del B (innlogging) er ferdige:
+## [2.0.0] – 2026-12-05
+
+Fase 0: StyreAppen for mange organisasjoner, med sikker innlogging og lagring.
 
 ### Lagt til
 - **Flere organisasjoner i samme app.** Hver organisasjon har egen database og egen mappe for vedlegg (`data/orgs/<id>/`). Data fra én organisasjon vises aldri i en annen.
@@ -26,7 +28,15 @@ Versjon 2.0 (fase 0) er under arbeid. Del A (flere organisasjoner) og del B (inn
   - **Innloggingslogg.** Administrator ser alle forsøk for organisasjonens brukere (Administrasjon → Innloggingslogg). Hver bruker ser sine siste innlogginger under Min profil. Loggen slettes etter 12 måneder.
   - **Strengere passord:** minst 12 tegn. Vanlige passord, tallrekker og passord som ligner navn, e-post eller organisasjon avvises.
 
+- **Kryptering av dokumenter (fase 0, del C).** Alle vedlegg krypteres med en egen nøkkel per organisasjon (AES-256-GCM), mens de lastes opp. Nøklene er låst med en hovednøkkel som skal ligge utenfor datadisken (`MASTER_KEY` / `MASTER_KEY_FILE`). Eldre vedlegg krypteres automatisk ved første oppstart.
+- **Nattlig kryptert sikkerhetskopi** av hver aktiv organisasjon på serveren (`BACKUP_DIR`). Kopiene fra de siste 30 dagene og den første i hver måned i 12 måneder beholdes. `npm run backup` tar kopi med en gang.
+- **Gjenoppretting per organisasjon** under Plattform. De andre organisasjonene røres ikke, og tilstanden før tas vare på som egen kopi.
+- **Når en organisasjon slutter:** avslutt, ta full eksport (database, dokumenter og lesbar kopi), og slett for godt. Slettingen fjerner database, dokumenter, nøkkel, sikkerhetskopier, medlemskap og kontoer som ikke er med i andre organisasjoner.
+- **Plattformlogg** for oppretting, avslutning, sikkerhetskopi, gjenoppretting, eksport og sletting.
+
 ### Endret
+- Sikkerhetskopien som administrator laster ned, inneholder vedleggene ukryptert, slik at laget kan bruke den uten nøkkel.
+- Oppsettsiden (`/oppsett`) er bare åpen når installasjonen ikke har noen kontoer.
 - Nullstilling av tofaktor (mistet mobil) fjerner også kontoens passkeys.
 - Passord, tofaktor, invitasjoner, enheter og økter ligger nå i plattformdatabasen (`data/platform.db`), ikke i lagets database.
 - **Begrensning for administrator.** Administrator i én organisasjon kan ikke endre navn eller e-post, eller nullstille tofaktor, for en person som også er med i andre styrer.
@@ -39,6 +49,8 @@ Versjon 2.0 (fase 0) er under arbeid. Del A (flere organisasjoner) og del B (inn
 - Tillitsvalgte og valgkomité uten tofaktor blir bedt om å sette det opp (kode eller passkey) ved neste innlogging. Gi styret beskjed på forhånd.
 - Eksisterende passord under 12 tegn virker fortsatt. Kravet gjelder neste gang passordet byttes.
 - Passkeys krever HTTPS og at `BASE_URL` er satt til den offentlige adressen.
+- **Hovednøkkel:** sett `MASTER_KEY` eller `MASTER_KEY_FILE` (utenfor datadisken) før første oppstart. Ellers lages `styreapp-master.key` i mappen over datamappen. Ta en kopi av nøkkelen et trygt sted. Uten den kan verken dokumenter eller sikkerhetskopier leses.
+- Speil `BACKUP_DIR` til et annet sted i Norge.
 
 ## [1.15.0] – 2026-12-05
 

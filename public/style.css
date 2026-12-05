@@ -328,3 +328,7 @@ details.card > summary { cursor: pointer; }
 .error-text { color: var(--red); }
 .login-log td { vertical-align: top; }
 .login-log .bad { color: var(--red); font-weight: 600; }
+.org-tools { margin-top: .5rem; }
+.org-tools summary { cursor: pointer; }
+.org-tools-body { padding: .5rem 0; display: grid; gap: .75rem; }
+.org-tools-body h3 { margin: .5rem 0 .25rem; font-size: 1rem; }

@@ -12,6 +12,10 @@ const { logActivity } = require('../db');
 const auth = require('../auth');
 const { str, int } = require('../helpers');
 const { issueInvite, baseUrl } = require('./auth');
+const serverBackup = require('../server-backup');
+const { sendBackup } = require('../backup');
+const { buildReadable } = require('../readable-export');
+const appVersion = require('../version');
 
 const router = express.Router();
 
@@ -55,13 +59,19 @@ router.post('/organisasjon/:id', requireAccount, (req, res) => {
 
 // ---- Plattformadministrator ------------------------------------------------------
 
-router.get('/plattform', requireAccount, requirePlatformAdmin, (req, res) => {
-  const { platform } = req.ctx;
-  const orgs = platform.orgs({ all: true }).map((o) => ({
+function platformOrgs(platform) {
+  return platform.orgs({ all: true }).map((o) => ({
     ...o,
     users: platform.db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE org_id = ?').get(o.id).n,
+    backups: serverBackup.listBackups(platform.backupDir, o.id),
   }));
-  res.render('orgs/platform', { title: 'Plattform', orgs, values: {}, inviteLink: req.session.platformInvite || null });
+}
+
+router.get('/plattform', requireAccount, requirePlatformAdmin, (req, res) => {
+  const { platform } = req.ctx;
+  const log = platform.db.prepare(`SELECT l.*, a.name AS account_name FROM platform_log l LEFT JOIN accounts a ON a.id = l.account_id
+                                   ORDER BY l.id DESC LIMIT 30`).all();
+  res.render('orgs/platform', { title: 'Plattform', orgs: platformOrgs(platform), log, values: {}, inviteLink: req.session.platformInvite || null });
   delete req.session.platformInvite;
 });
 
@@ -74,13 +84,13 @@ router.post('/plattform/organisasjoner', requireAccount, requirePlatformAdmin, r
     else if (!platform.ORG_TYPES[values.org_type]) error = 'Velg type organisasjon.';
     else if (!values.admin_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.admin_email || '')) error = 'Oppgi navn og gyldig e-post for organisasjonens første administrator.';
     if (error) {
-      const orgs = platform.orgs({ all: true }).map((o) => ({ ...o, users: platform.db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE org_id = ?').get(o.id).n }));
-      return res.status(400).render('orgs/platform', { title: 'Plattform', orgs, values, error, inviteLink: null });
+      return res.status(400).render('orgs/platform', { title: 'Plattform', orgs: platformOrgs(platform), log: [], values, error, inviteLink: null });
     }
     const orgId = platform.createOrg({ name: values.name, orgType: values.org_type });
     const { accountId } = platform.addMember(orgId, { name: values.admin_name, email: values.admin_email, role: 'admin' });
     const acc = platform.account(accountId);
     const odb = platform.orgDb(orgId);
+    platform.audit(req.account.id, 'organisasjon-opprettet', `${values.name} (${values.org_type})`);
     logActivity(odb, null, 'oppsett', `Organisasjonen ${values.name} er opprettet av plattformadministrator ${req.account.name}`);
     let link;
     let text;
@@ -106,10 +116,89 @@ router.post('/plattform/organisasjoner/:id', requireAccount, requirePlatformAdmi
   const status = req.body.status === 'avsluttet' ? 'avsluttet' : 'aktiv';
   const name = str(req.body.name) || o.name;
   const orgType = platform.ORG_TYPES[req.body.org_type] ? req.body.org_type : o.org_type;
-  platform.db.prepare('UPDATE orgs SET name = ?, org_type = ?, status = ? WHERE id = ?').run(name, orgType, status, o.id);
+  platform.db.prepare("UPDATE orgs SET name = ?, org_type = ?, status = ?, closed_at = CASE WHEN ? = 'avsluttet' THEN COALESCE(closed_at, datetime('now')) ELSE NULL END WHERE id = ?")
+    .run(name, orgType, status, status, o.id);
+  if (status !== o.status) platform.audit(req.account.id, status === 'avsluttet' ? 'organisasjon-avsluttet' : 'organisasjon-gjenåpnet', name);
   const odb = platform.orgDb(o.id);
   odb.prepare("INSERT INTO settings (key, value) VALUES ('club_name', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(name);
   req.flash('ok', status === 'avsluttet' ? `${name} er avsluttet. Ingen kan logge inn der lenger.` : `${name} er lagret.`);
+  res.redirect('/plattform');
+});
+
+// ---- Sikkerhetskopi, gjenoppretting, eksport og sletting ------------------------------
+
+function loadOrg(req, res) {
+  const o = req.ctx.platform.org(int(req.params.id));
+  if (!o) { res.redirect('/plattform'); return null; }
+  return o;
+}
+
+/** Krever at navnet på organisasjonen er skrevet inn, som bekreftelse på at det er riktig organisasjon. */
+function confirmedName(req, o) {
+  return String(req.body.confirm || '').trim().toLowerCase() === o.name.trim().toLowerCase();
+}
+
+router.post('/plattform/organisasjoner/:id/kopi', requireAccount, requirePlatformAdmin, requireRecentAuth, async (req, res, next) => {
+  try {
+    const o = loadOrg(req, res); if (!o) return;
+    const { platform } = req.ctx;
+    const file = await serverBackup.backupOrg(platform, o.id, platform.backupDir);
+    platform.audit(req.account.id, 'sikkerhetskopi', `${o.name}: ${require('node:path').basename(file)}`);
+    req.flash('ok', `Ny sikkerhetskopi av ${o.name} er tatt.`);
+    res.redirect('/plattform');
+  } catch (e) { next(e); }
+});
+
+router.post('/plattform/organisasjoner/:id/gjenopprett', requireAccount, requirePlatformAdmin, requireRecentAuth, async (req, res, next) => {
+  try {
+    const o = loadOrg(req, res); if (!o) return;
+    const { platform } = req.ctx;
+    if (!confirmedName(req, o)) { req.flash('error', `Skriv navnet «${o.name}» for å bekrefte gjenopprettingen.`); return res.redirect('/plattform'); }
+    const r = await serverBackup.restoreOrg(platform, o.id, platform.backupDir, String(req.body.file || ''));
+    platform.audit(req.account.id, 'gjenopprettet', `${o.name} fra ${req.body.file} (kopi før: ${r.safety})`);
+    logActivity(platform.orgDb(o.id), null, 'gjenopprettet', `Fra sikkerhetskopi ${req.body.file} av plattformadministrator ${req.account.name}`);
+    req.flash('ok', `${o.name} er gjenopprettet fra ${req.body.file} (${r.uploads} vedlegg). Tilstanden før er lagret som ${r.safety}.`);
+    res.redirect('/plattform');
+  } catch (e) {
+    req.flash('error', `Gjenopprettingen mislyktes: ${e.message}`);
+    res.redirect('/plattform');
+  }
+});
+
+// Full eksport til organisasjonen (f.eks. når den slutter): database, vedlegg og lesbar kopi, ukryptert
+router.post('/plattform/organisasjoner/:id/eksport', requireAccount, requirePlatformAdmin, requireRecentAuth, async (req, res, next) => {
+  const o = loadOrg(req, res); if (!o) return;
+  const { platform } = req.ctx;
+  const db = platform.orgDb(o.id);
+  const files = platform.files(o.id);
+  const { beretningBlocks } = require('./yearly');
+  const { currentFiscalYear } = require('../fiscal');
+  const years = [...new Set([currentFiscalYear(db), ...db.prepare('SELECT DISTINCT year FROM report_sections').all().map((r) => r.year)])].sort((a, b) => b - a);
+  try {
+    platform.audit(req.account.id, 'eksport', o.name);
+    logActivity(db, null, 'eksport', `Full eksport tatt av plattformadministrator ${req.account.name}`);
+    await sendBackup(res, {
+      db, files, clubName: o.name, version: appVersion.label, withUploads: true,
+      readable: () => buildReadable(db, files, { clubName: o.name, version: appVersion.label, beretningBlocks, years }),
+    });
+  } catch (err) {
+    if (res.headersSent) { res.destroy(err); return; }
+    next(err);
+  }
+});
+
+router.post('/plattform/organisasjoner/:id/slett', requireAccount, requirePlatformAdmin, requireRecentAuth, (req, res) => {
+  const o = loadOrg(req, res); if (!o) return;
+  const { platform } = req.ctx;
+  if (o.status !== 'avsluttet') { req.flash('error', 'Avslutt organisasjonen først, og gi den en full eksport, før den slettes.'); return res.redirect('/plattform'); }
+  if (!confirmedName(req, o)) { req.flash('error', `Skriv navnet «${o.name}» for å bekrefte slettingen.`); return res.redirect('/plattform'); }
+  try {
+    const r = serverBackup.deleteOrg(platform, o.id, platform.backupDir);
+    platform.audit(req.account.id, 'organisasjon-slettet', `${r.name}: ${r.members} medlemskap, ${r.accounts} kontoer slettet, sikkerhetskopier slettet`);
+    req.flash('ok', `${r.name} er slettet med alle data og sikkerhetskopier. ${r.accounts} kontoer som ikke var med i andre organisasjoner, er også slettet.`);
+  } catch (e) {
+    req.flash('error', `Slettingen mislyktes: ${e.message}`);
+  }
   res.redirect('/plattform');
 });
 

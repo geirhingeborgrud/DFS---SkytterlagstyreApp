@@ -34,7 +34,8 @@ function pdfUpload(req, res, next) {
   const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
-      storage: multer.diskStorage({ destination: dir, filename: (r, f, cb) => cb(null, crypto.randomBytes(16).toString('hex')) }),
+      // Filen krypteres mens den lastes opp
+      storage: req.ctx.files.multerStorage(() => crypto.randomBytes(16).toString('hex')),
       limits: { fileSize: 200 * 1024 * 1024, files: 1 },
       defParamCharset: 'utf8',
     }));
@@ -114,7 +115,7 @@ router.post('/skytterboka/:id/pdf', requireRole('styre'), pdfUpload, async (req,
   try {
     if (!b) { cleanup(); return res.redirect('/skytternorge/skytterboka'); }
     if (!req.file) { req.flash('error', 'Velg en PDF-fil.'); return res.redirect(`/skytternorge/skytterboka?bok=${b.id}`); }
-    const buf = await fs.promises.readFile(req.file.path);
+    const buf = await req.ctx.files.readAsync(req.file.filename);
     if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
       cleanup(); req.flash('error', 'Filen er ikke en PDF.'); return res.redirect(`/skytternorge/skytterboka?bok=${b.id}`);
     }

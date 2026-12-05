@@ -1,6 +1,6 @@
 {
   "name": "skytterlag-styreapp",
-  "version": "1.15.0",
+  "version": "2.0.0",
   "description": "Styreverktøy for skytterlag i Det frivillige Skyttervesen (DFS): årshjul, styremøter, dokumentarkiv med tilgangsnivåer og e-post til styret.",
   "main": "src/server.js",
   "private": true,
@@ -12,7 +12,8 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
-    "reset-2fa": "node --disable-warning=ExperimentalWarning scripts/reset-2fa.js"
+    "reset-2fa": "node --disable-warning=ExperimentalWarning scripts/reset-2fa.js",
+    "backup": "node --disable-warning=ExperimentalWarning scripts/backup-now.js"
   },
   "dependencies": {
     "ejs": "^7.0.2",

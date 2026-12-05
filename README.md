@@ -51,13 +51,20 @@ Eieren velger standardtilgang for hele styret (ingen / les / rediger) og kan gi 
 
 Brukerne finner en forklaring av sikkerhet, sikkerhetskopi og personvern i appen under *Sikkerhet og personvern* (`/sikkerhet`), også før innlogging. Teksten ligger i [docs/sikkerhet-og-personvern.md](docs/sikkerhet-og-personvern.md).
 
-- **Tofaktorinnlogging** med kode fra en app på mobilen (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden o.l.).
-  - Påkrevd for Skytterlagadmin og valgfri for andre. Slås på under *Min profil → Tofaktorinnlogging*.
+- **Flere organisasjoner** i samme installasjon, med egen database og egen dokumentmappe per organisasjon. Én konto kan være med i flere styrer. Plattformadministrator oppretter, avslutter og sletter organisasjoner under *Plattform*.
+- **Kryptering:** vedlegg krypteres med en egen nøkkel per organisasjon (AES-256-GCM). Nøklene er låst med hovednøkkelen (`MASTER_KEY` eller `MASTER_KEY_FILE`), som skal ligge utenfor datadisken. Er ingen satt, lages `styreapp-master.key` i mappen over datamappen. **Ta vare på hovednøkkelen et trygt sted utenfor serveren.** Uten den kan verken dokumenter eller sikkerhetskopier leses.
+- **Nattlig kryptert sikkerhetskopi** av hver organisasjon i `BACKUP_DIR` (standard `data/backups`): 30 dager + første kopi i hver måned i 12 måneder. Speil mappen til et annet sted i Norge (f.eks. med rclone). Gjenoppretting per organisasjon under *Plattform*.
+- **Passkeys** (fingeravtrykk, ansikt eller PIN) for innlogging uten passord. Krever HTTPS og riktig `BASE_URL`.
+- **Tofaktorinnlogging** med kode fra en app på mobilen (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden o.l.) eller passkey.
+  - Påkrevd for alle som kan gjøre endringer (administrator, tillitsvalgte, valgkomité). Lesebrukere kan klare seg med passord.
   - Brukeren får 10 reservekoder som kan brukes én gang hver.
   - Har noen mistet mobilen, kan en annen Skytterlagadmin nullstille tofaktor under *Styret og tilganger*.
   - Har den eneste Skytterlagadmin mistet både mobil og reservekoder, kjøres `npm run reset-2fa -- epost@eksempel.no` på serveren.
 - **E-postvarsler** til brukeren ved innlogging fra en ny enhet, ved endret passord, e-postadresse eller tilgangsnivå, når tofaktor slås på, av eller nullstilles, og når en reservekode brukes.
-- **Automatisk utlogging** etter 8 timer uten aktivitet. Det kan endres med `SESSION_IDLE_HOURS`.
+- **Automatisk utlogging** etter 8 timer uten aktivitet (`SESSION_IDLE_HOURS`), og ny innlogging senest etter 30 dager (`SESSION_MAX_DAYS`).
+- **Kontosperre** i en time etter 10 feil forsøk på rad, med e-post til eieren. **Innloggingslogg** under *Administrasjon*.
+- **Bekreft at det er deg** før følsomme handlinger (brukere og roller, sikkerhetskopi, eksport, plattform).
+- **Passord** må ha minst 12 tegn, og vanlige passord avvises.
 - Når passordet endres, logges brukeren ut på alle andre enheter.
 - **HSTS:** over HTTPS får nettleseren beskjed om aldri å bruke vanlig HTTP mot appen (i 1 år).
 - Passord lagres med scrypt. Appen har også sperre mot passordgjetting, CSRF-vern på alle skjema, streng Content-Security-Policy og tilgangskontroll på serveren for hver side og hvert dokument.

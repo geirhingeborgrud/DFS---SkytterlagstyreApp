@@ -67,16 +67,16 @@ router.post('/innstillinger', (req, res) => {
 
 // Sikkerhetskopi: database (og vedlegg) som zip. POST + CSRF, slik at nedlasting ikke kan utløses av en lenke.
 router.post('/sikkerhetskopi', requireRecentAuth, async (req, res, next) => {
-  const { db, uploadDir } = req.ctx;
+  const { db, files } = req.ctx;
   const withUploads = req.body.vedlegg === '1';
   const readableOnly = req.body.type === 'lesbar';
   const wantReadable = readableOnly || req.body.lesbar === '1';
   const clubName = res.locals.clubName;
   // Årsberetninger: årene som har avsnitt fra valgkomité/ungdomsleder/revisor, pluss inneværende regnskapsår
   const years = [...new Set([currentFiscalYear(db), ...db.prepare('SELECT DISTINCT year FROM report_sections').all().map((r) => r.year)])].sort((a, b) => b - a);
-  const readable = wantReadable ? () => buildReadable(db, uploadDir, { clubName, version: appVersion.label, beretningBlocks, years }) : null;
+  const readable = wantReadable ? () => buildReadable(db, files, { clubName, version: appVersion.label, beretningBlocks, years }) : null;
   try {
-    const r = await sendBackup(res, { db, uploadDir, clubName, version: appVersion.label, withUploads, readable, readableOnly });
+    const r = await sendBackup(res, { db, files, clubName, version: appVersion.label, withUploads, readable, readableOnly });
     const what = readableOnly ? 'lesbar kopi' : `${withUploads ? 'database og vedlegg' : 'bare database'}${wantReadable ? ' + lesbar kopi' : ''}`;
     setSetting(db, 'last_backup', JSON.stringify({ at: new Date().toISOString(), by: req.user.name, withUploads, what, bytes: r.bytes }));
     logActivity(db, req.user.id, 'sikkerhetskopi', what);
@@ -91,7 +91,7 @@ const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
-  const { db, uploadDir } = req.ctx;
+  const { db } = req.ctx;
   const old = getSetting(db, 'logo_file');
   if (req.body.remove === '1') {
     setSetting(db, 'logo_file', null);
@@ -100,11 +100,11 @@ router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
       req.flash('error', 'Velg et bilde i formatet PNG, JPG, WebP eller GIF.'); return res.redirect('/admin');
     }
     const name = `logo-${crypto.randomBytes(8).toString('hex')}`;
-    fs.writeFileSync(path.join(uploadDir, name), req.file.buffer);
+    req.ctx.files.write(name, req.file.buffer);
     setSetting(db, 'logo_file', name);
     setSetting(db, 'logo_mime', req.file.mimetype);
   }
-  if (old) fs.rm(path.join(uploadDir, old), { force: true }, () => {});
+  if (old) req.ctx.files.remove(old);
   logActivity(db, req.user.id, 'logo-endret', null);
   req.flash('ok', req.body.remove === '1' ? 'Logoen er fjernet.' : 'Logoen er lagret.');
   res.redirect('/admin');
