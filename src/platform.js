@@ -34,7 +34,7 @@ const PARENT_ORGS = {
   skytterlag: 'Det frivillige Skyttervesen (DFS)',
   volleyballklubb: 'Norges Volleyballforbund (NVBF)',
   speidergruppe: 'Norges speiderforbund',
-  nrof: 'Norges reserveoffisersforbund (NROF)',
+  nrof: 'Norges Reservistforbund (NROF)',
 };
 
 const SCHEMA = `
