@@ -8,9 +8,19 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+### Endret
+
+- DFS Skytter-ID kan bare brukes til innlogging i skytterlag. Andre foreninger logger inn med e-post, og innloggingssiden viser riktig ledetekst.
+
 ### Lagt til
 
 - Ny StyreAppen-logo (Kvernsteinen) med undertekst «– et Kvernbitt Kraft-produkt –» på innloggingssidene, og som fane-ikon når laget ikke har egen logo.
+- Mal for styremøter: faste saker legges inn automatisk når et møte opprettes (godkjenning av innkalling og protokoll, oppfølging, perioderegnskap, orienteringer, eventuelt). Malen kan endres under Styremøter › Møtemal.
+- Sakstyper (fast sak, orienterings-, diskusjons- og vedtakssak, eventuelt). Nye saker legges alltid foran «Eventuelt», og saksnumrene følger sakslisten.
+- Automatisk innhold i sakslisten: lenke til forrige protokoll, åpne oppgaver og vedtak som ikke er fulgt opp.
+- Ansvarlig og frist per vedtak, og vedtak kan markeres som fulgt opp.
+- Deltakere fra styret (med verv) og fra utvalg (med utvalg og rolle), pluss gjester med valgfri rolle og e-post. Oppmøte (innkalt, til stede, forfall), møteleder og referent.
+- Protokollen viser til stede, forfall, andre til stede, møteleder og referent, og har signaturlinjer.
 - Kort intro (under 2 sekunder) på innloggingssiden. Vises én gang per nettleserøkt, kan hoppes over, og vises ikke når brukeren har slått på redusert bevegelse.
 
 ## [2.0.0] – 2026-12-05

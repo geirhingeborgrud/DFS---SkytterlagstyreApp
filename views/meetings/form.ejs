@@ -16,7 +16,10 @@
   <label for="status">Status</label>
   <select id="status" name="status"><% Object.entries(MEETING_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= meeting.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
   <% } %>
-  <label for="notes">Notater / tilstede / forfall</label>
+  <% if (!meeting.id && locals.hasTemplate) { %>
+  <label class="check"><input type="checkbox" name="use_template" value="1" <%= meeting.use_template === '1' ? 'checked' : '' %>> Bruk malen for styremøter (faste saker legges inn automatisk) – <a href="<%= base %>/mal">se eller endre malen</a></label>
+  <% } %>
+  <label for="notes">Notater</label>
   <textarea id="notes" name="notes"><%= meeting.notes || '' %></textarea>
   <div class="form-actions"><button>Lagre</button><a class="btn secondary" href="<%= meeting.id ? base + '/' + meeting.id : base %>">Avbryt</a></div>
 </form>

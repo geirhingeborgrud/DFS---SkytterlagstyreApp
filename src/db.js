@@ -157,6 +157,16 @@ CREATE TABLE IF NOT EXISTS meeting_attendees (
   PRIMARY KEY (meeting_id, member_id)
 );
 
+-- Andre som deltar på møtet uten å være medlem (revisor, gjester, innledere …)
+CREATE TABLE IF NOT EXISTS meeting_guests (
+  id         INTEGER PRIMARY KEY,
+  meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  role       TEXT,
+  email      TEXT,
+  status     TEXT NOT NULL DEFAULT 'til_stede' CHECK (status IN ('innkalt','til_stede','forfall'))
+);
+
 CREATE TABLE IF NOT EXISTS meeting_documents (
   meeting_id  INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
   document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -671,6 +681,14 @@ function migrate(db) {
   if (!db.prepare('PRAGMA table_info(annual_items)').all().some((c) => c.name === 'ring')) {
     db.exec('ALTER TABLE annual_items ADD COLUMN ring TEXT');
   }
+  // v2.1.0: møtemal – sakstype, automatisk innhold, ansvarlig og frist per sak, oppmøte og møteledelse
+  const addCols = (table, defs) => {
+    const have = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    for (const [name, def] of defs) if (!have.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
+  };
+  addCols('meeting_items', [['kind', "TEXT NOT NULL DEFAULT 'vedtak'"], ['auto', 'TEXT'], ['responsible', 'TEXT'], ['due_date', 'TEXT'], ['followed_up_at', 'TEXT']]);
+  addCols('meeting_attendees', [['status', "TEXT NOT NULL DEFAULT 'innkalt'"], ['role', 'TEXT']]);
+  addCols('meetings', [['chair', 'TEXT'], ['secretary', 'TEXT']]);
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
     db.exec('ALTER TABLE tasks ADD COLUMN category_id INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL');
@@ -755,7 +773,20 @@ function seed(db) {
 }
 
 /** Kjør fn inne i en transaksjon. */
+/** Kjører fn i en transaksjon. Nøstede kall bruker savepoint, så de kan kombineres. */
 function tx(db, fn) {
+  if (db.isTransaction) {
+    db.exec('SAVEPOINT tx_inner');
+    try {
+      const r = fn();
+      db.exec('RELEASE tx_inner');
+      return r;
+    } catch (e) {
+      db.exec('ROLLBACK TO tx_inner');
+      db.exec('RELEASE tx_inner');
+      throw e;
+    }
+  }
   db.exec('BEGIN');
   try {
     const r = fn();

@@ -36,11 +36,21 @@ function usable(platform, acc) {
 function findAccount(platform, login) {
   const sid = shooter.cleanShooterId(login);
   if (!shooter.validShooterId(sid)) return platform.accountByEmail(login);
-  for (const o of platform.orgs()) {
+  // DFS Skytter-ID kan bare brukes av skytterlag – andre foreninger logger inn med e-post
+  for (const o of platform.orgs().filter((x) => x.org_type === 'skytterlag')) {
     const u = platform.orgDb(o.id).prepare('SELECT u.id FROM users u JOIN members m ON m.id = u.member_id WHERE m.shooter_id = ? AND u.active = 1').get(sid);
     if (u) return platform.account(u.id);
   }
   return null;
+}
+
+/** Ledetekst på innloggingen: Skytter-ID nevnes bare når et skytterlag kan logge inn her. */
+function loginLabel(req) {
+  const orgs = req.ctx.org ? [req.ctx.org] : req.ctx.platform.orgs();
+  const shooters = orgs.filter((o) => o.org_type === 'skytterlag').length;
+  if (!shooters) return { label: 'E-post', hint: null };
+  if (shooters === orgs.length) return { label: 'E-post eller DFS Skytter-ID', hint: null };
+  return { label: 'E-post', hint: 'Medlemmer i skytterlag kan også bruke DFS Skytter-ID.' };
 }
 
 // ---- Første gangs oppsett -------------------------------------------------
@@ -82,7 +92,7 @@ router.post('/oppsett', (req, res) => {
 
 router.get('/logg-inn', (req, res) => {
   if (req.account) return res.redirect('/');
-  res.render('login', { title: 'Logg inn', email: '', intro: true });
+  res.render('login', { title: 'Logg inn', email: '', intro: true, ...loginLabel(req) });
 });
 
 router.post('/logg-inn', (req, res) => {
@@ -90,7 +100,7 @@ router.post('/logg-inn', (req, res) => {
   const email = str(req.body.email) || '';
   const key = `${req.ip}|${email.toLowerCase()}`;
   if (auth.tooManyAttempts(key)) {
-    return res.status(429).render('login', { title: 'Logg inn', email, error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' });
+    return res.status(429).render('login', { title: 'Logg inn', email, ...loginLabel(req), error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' });
   }
   const acc = findAccount(platform, email);
   const loginError = 'Feil e-post eller passord. Etter mange feil forsøk sperres kontoen i en time, og eieren får beskjed på e-post.';
@@ -100,7 +110,7 @@ router.post('/logg-inn', (req, res) => {
       if (security.isLocked(acc)) platform.logLogin({ accountId: acc.id, result: 'sperret', method: 'passord', ip: req.ip, userAgent: req.get('user-agent') });
       else security.registerAccountFailure(req, acc, 'feil-passord');
     }
-    return res.status(401).render('login', { title: 'Logg inn', email, error: loginError });
+    return res.status(401).render('login', { title: 'Logg inn', email, ...loginLabel(req), error: loginError });
   }
   auth.clearFailures(key);
   const returnTo = req.session.returnTo;

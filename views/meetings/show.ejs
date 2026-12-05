@@ -12,6 +12,7 @@
       <a class="btn secondary" href="/epost/ny?mote=<%= meeting.id %>">Send innkalling</a>
       <a class="btn secondary" href="/epost/ny?mote=<%= meeting.id %>&type=protokoll">Send protokoll</a>
       <a class="btn secondary" href="<%= base %>/<%= meeting.id %>/rediger">Rediger</a>
+      <% if (hasTemplate) { %><a class="btn secondary" href="<%= base %>/mal">Møtemal</a><% } %>
     <% } %>
   </div>
 </div>
@@ -21,34 +22,47 @@
   <div>
     <div class="card" id="saker">
       <h2>Saksliste</h2>
-      <% if (!items.length) { %><p class="empty">Ingen saker ennå.</p><% } %>
+      <% if (!items.length) { %><p class="empty">Ingen saker ennå.<% if (canWrite && hasTemplate) { %> Malen for styremøter kan brukes når du oppretter et nytt møte.<% } %></p><% } %>
       <% items.forEach(it => { %>
         <div class="card case" id="sak-<%= it.id %>">
           <% if (canWrite) { %>
           <details>
-            <summary><strong>Sak <%= caseNo(it) %> <%= it.title %></strong> <% if (it.decision) { %><span class="badge ok">Vedtak</span><% } %></summary>
+            <summary><strong>Sak <%= caseNo(it) %> <%= it.title %></strong> <span class="badge"><%= KINDS[it.kind] || 'Sak' %></span> <% if (it.decision) { %><span class="badge ok">Vedtak</span><% } %></summary>
             <form method="post" action="<%= base %>/<%= meeting.id %>/saker/<%= it.id %>">
               <%- include('../partials/csrf') %>
-              <label>Tittel</label><input name="title" type="text" value="<%= it.title %>">
-              <label>Saksfremstilling</label><textarea name="description"><%= it.description || '' %></textarea>
-              <label>Vedtak</label><textarea name="decision"><%= it.decision || '' %></textarea>
+              <div class="row">
+                <div><label for="t-<%= it.id %>">Tittel</label><input id="t-<%= it.id %>" name="title" type="text" value="<%= it.title %>"></div>
+                <div><label for="k-<%= it.id %>">Type</label><select id="k-<%= it.id %>" name="kind"><% Object.entries(KINDS).forEach(([k, v]) => { %><option value="<%= k %>" <%= it.kind === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+              </div>
+              <label for="d-<%= it.id %>">Saksfremstilling</label><textarea id="d-<%= it.id %>" name="description"><%= it.description || '' %></textarea>
+              <label for="v-<%= it.id %>">Vedtak</label><textarea id="v-<%= it.id %>" name="decision"><%= it.decision || '' %></textarea>
+              <div class="row">
+                <div><label for="r-<%= it.id %>">Ansvarlig for oppfølging (valgfritt)</label><input id="r-<%= it.id %>" name="responsible" type="text" value="<%= it.responsible || '' %>" list="people-list"></div>
+                <div><label for="f-<%= it.id %>">Frist (valgfritt)</label><input id="f-<%= it.id %>" name="due_date" type="date" value="<%= it.due_date || '' %>"></div>
+              </div>
               <div class="form-actions"><button class="small">Lagre sak</button></div>
             </form>
             <form method="post" action="<%= base %>/<%= meeting.id %>/saker/<%= it.id %>/slett" data-confirm="Slette saken?"><%- include('../partials/csrf') %><button class="link danger small">Slett sak</button></form>
           </details>
-          <% } else { %><strong>Sak <%= caseNo(it) %> <%= it.title %></strong><% } %>
+          <% } else { %><strong>Sak <%= caseNo(it) %> <%= it.title %></strong> <span class="badge"><%= KINDS[it.kind] || 'Sak' %></span><% } %>
           <% if (it.description) { %><p class="pre small"><%= it.description %></p><% } %>
-          <% if (it.decision) { %><div class="decision"><strong>Vedtak:</strong> <%= it.decision %></div><% } %>
+          <%- include('auto', { it }) %>
+          <% if (it.decision) { %><div class="decision"><strong>Vedtak:</strong> <%= it.decision %><% if (it.responsible) { %><br><span class="small">Ansvarlig: <%= it.responsible %><%= it.due_date ? ' · frist ' + fmtDate(it.due_date) : '' %></span><% } %></div><% } %>
         </div>
       <% }) %>
       <% if (canWrite) { %>
       <form method="post" action="<%= base %>/<%= meeting.id %>/saker">
         <%- include('../partials/csrf') %>
         <h3>Ny sak</h3>
-        <input name="title" type="text" placeholder="Sakstittel" required>
-        <label>Saksfremstilling (valgfritt)</label><textarea name="description"></textarea>
+        <div class="row">
+          <div><label for="new-title">Sakstittel</label><input id="new-title" name="title" type="text" required></div>
+          <div><label for="new-kind">Type</label><select id="new-kind" name="kind"><% Object.entries(KINDS).filter(([k]) => k !== 'eventuelt').forEach(([k, v]) => { %><option value="<%= k %>" <%= k === 'vedtak' ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+        </div>
+        <label for="new-desc">Saksfremstilling (valgfritt)</label><textarea id="new-desc" name="description"></textarea>
         <div class="form-actions"><button>Legg til sak</button></div>
+        <% if (items.some(i => i.kind === 'eventuelt')) { %><p class="small muted">Saken legges inn foran «Eventuelt».</p><% } %>
       </form>
+      <datalist id="people-list"><% people.members.forEach(p => { %><option value="<%= p.name %>"></option><% }) %><% people.guests.forEach(g => { %><option value="<%= g.name %>"></option><% }) %></datalist>
       <% } %>
     </div>
 
@@ -71,23 +85,68 @@
   <div>
     <div class="card" id="deltakere">
       <h2>Deltakere og Google Meet</h2>
-      <% if (!attendees.length) { %><p class="empty">Ingen deltakere lagt inn.</p><% } %>
+      <% const all = [...people.members.map(p => ({ ...p, key: 'a' + p.id })), ...people.guests.map(g => ({ ...g, key: 'g' + g.id, attendance: g.status }))]; %>
+      <% if (!all.length) { %><p class="empty">Ingen deltakere lagt inn.</p><% } %>
+      <% if (all.length) { %>
+      <form method="post" action="<%= base %>/<%= meeting.id %>/oppmote" id="oppmote-form"><%- include('../partials/csrf') %></form>
       <ul class="list">
-      <% attendees.forEach(a => { %>
-        <li><span><%= a.name %><br><span class="small muted"><%= a.email || 'mangler e-post' %></span></span>
-          <% if (canWrite) { %><form method="post" action="<%= base %>/<%= meeting.id %>/deltakere/<%= a.id %>/fjern"><%- include('../partials/csrf') %><button class="link small danger">Fjern</button></form><% } %></li>
+      <% all.forEach(p => { %>
+        <li><span><%= p.name %><% if (p.guest) { %> <span class="badge">gjest</span><% } %><br><span class="small muted"><%= p.role || '' %><%= p.role ? ' · ' : '' %><%= p.email || 'mangler e-post' %></span></span>
+          <span class="attend">
+          <% if (canWrite) { %>
+            <label class="sr-only" for="att-<%= p.key %>">Oppmøte for <%= p.name %></label>
+            <select id="att-<%= p.key %>" name="<%= p.key %>" form="oppmote-form"><% Object.entries(ATTENDANCE).forEach(([k, v]) => { %><option value="<%= k %>" <%= p.attendance === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+            <form method="post" action="<%= base %>/<%= meeting.id %>/<%= p.guest ? 'gjester' : 'deltakere' %>/<%= p.id %>/fjern"><%- include('../partials/csrf') %><button class="link small danger">Fjern</button></form>
+          <% } else { %><span class="badge"><%= ATTENDANCE[p.attendance] %></span><% } %>
+          </span></li>
       <% }) %>
       </ul>
-      <% if (canWrite && members.length) { %>
-      <form method="post" action="<%= base %>/<%= meeting.id %>/deltakere">
-        <%- include('../partials/csrf') %>
-        <details><summary class="small">Legg til medlemmer i møtet</summary>
+      <% if (canWrite) { %>
+      <div class="row">
+        <div><label for="chair">Møteleder</label><input id="chair" name="chair" type="text" form="oppmote-form" value="<%= meeting.chair || '' %>" list="people-list"></div>
+        <div><label for="secretary">Referent</label><input id="secretary" name="secretary" type="text" form="oppmote-form" value="<%= meeting.secretary || '' %>" list="people-list"></div>
+      </div>
+      <div class="form-actions"><button class="small" form="oppmote-form">Lagre oppmøte og møteledelse</button></div>
+      <% } else if (meeting.chair || meeting.secretary) { %>
+      <p class="small">Møteleder: <%= meeting.chair || '–' %> · Referent: <%= meeting.secretary || '–' %></p>
+      <% } %>
+      <% } %>
+      <% if (canWrite) { %>
+      <details class="add-people"><summary class="small">Legg til deltakere</summary>
+        <div class="actions">
+          <form method="post" action="<%= base %>/<%= meeting.id %>/deltakere/styret"><%- include('../partials/csrf') %><button class="small secondary">Hele styret</button></form>
+        </div>
+        <% if (committees.length) { %>
+        <form method="post" action="<%= base %>/<%= meeting.id %>/deltakere/utvalg" class="row">
+          <%- include('../partials/csrf') %>
+          <div><label for="committee_id">Fra utvalg</label><select id="committee_id" name="committee_id"><% committees.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></div>
+          <div class="form-actions"><button class="small secondary">Legg til utvalget</button></div>
+        </form>
+        <% } %>
+        <% if (members.length) { %>
+        <form method="post" action="<%= base %>/<%= meeting.id %>/deltakere">
+          <%- include('../partials/csrf') %>
+          <p class="small"><strong>Enkeltmedlemmer</strong></p>
           <div class="check-list">
           <% members.forEach(m => { %><label><input type="checkbox" name="member_ids" value="<%= m.id %>"> <%= m.first_name %> <%= m.last_name %> <% if (m.has_role) { %><span class="badge">verv</span><% } %><% if (!m.email) { %><span class="small muted">(ingen e-post)</span><% } %></label><% }) %>
           </div>
           <div class="form-actions"><button class="small">Legg til</button></div>
-        </details>
-      </form>
+        </form>
+        <% } %>
+        <form method="post" action="<%= base %>/<%= meeting.id %>/gjester">
+          <%- include('../partials/csrf') %>
+          <p class="small"><strong>Andre (gjest, revisor, innleder …)</strong></p>
+          <div class="row">
+            <div><label for="g-name">Navn</label><input id="g-name" name="name" type="text" required></div>
+            <div><label for="g-role">Rolle (valgfritt)</label><input id="g-role" name="role" type="text" placeholder="f.eks. Revisor"></div>
+          </div>
+          <div class="row">
+            <div><label for="g-email">E-post (valgfritt)</label><input id="g-email" name="email" type="email"></div>
+            <div><label for="g-status">Oppmøte</label><select id="g-status" name="status"><% Object.entries(ATTENDANCE).forEach(([k, v]) => { %><option value="<%= k %>" <%= k === 'innkalt' ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
+          </div>
+          <div class="form-actions"><button class="small">Legg til</button></div>
+        </form>
+      </details>
       <% } %>
       <hr>
       <% if (meeting.meet_url) { %><p><a href="<%= meeting.meet_url %>" target="_blank" rel="noopener"><%= meeting.meet_url %></a></p><% } %>

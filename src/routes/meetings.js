@@ -3,9 +3,10 @@ const express = require('express');
 const { tx, logActivity, ensureSubfolder } = require('../db');
 const { requireLogin, requireRole } = require('../auth');
 const { hasLevel, visibleDocuments } = require('../permissions');
-const { str, int, today, asArray, BOARD_CORE, caseNo } = require('../helpers');
+const { str, int, today, asArray, caseNo } = require('../helpers');
 const { googleCalendarUrl, meetingIcs, attendeeList } = require('../calendar');
 const { baseUrl } = require('./auth');
+const tpl = require('../meeting-template');
 
 const STATUSES = ['planlagt', 'gjennomfort', 'avlyst'];
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z0-9-]+(\?.*)?$/i;
@@ -45,7 +46,9 @@ module.exports = function meetingsRouter(type) {
     const tasks = db.prepare(`SELECT t.*, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
                               WHERE t.meeting_id = ? ORDER BY t.due_date`).all(m.id);
     const attendees = attendeeList(db, m.id);
-    return { items, docs, hiddenDocs, tasks, attendees };
+    const people = tpl.participants(db, m.id);
+    const auto = tpl.autoContent(db, m);
+    return { items, docs, hiddenDocs, tasks, attendees, people, auto };
   }
 
   function calendarDetails(req, m, items) {
@@ -71,18 +74,49 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.get('/ny', requireRole('styre'), (req, res) => {
-    res.render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: { title: cfg.defaultTitle, status: 'planlagt' }, base, cfg });
+    res.render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: { title: cfg.defaultTitle, status: 'planlagt', use_template: '1' }, base, cfg, hasTemplate: type === 'styremote' });
   });
+
+  // ---- Møtemal (styremøter) ---------------------------------------------------
+
+  if (type === 'styremote') {
+    router.get('/mal', requireRole('styre'), (req, res) => {
+      res.render('meetings/template', { title: 'Mal for styremøter', rows: tpl.getTemplate(req.ctx.db, type), KINDS: tpl.ITEM_KINDS, AUTO: tpl.AUTO, base, cfg });
+    });
+
+    router.post('/mal', requireRole('styre'), (req, res) => {
+      const { db } = req.ctx;
+      const titles = asArray(req.body.title);
+      const kinds = asArray(req.body.kind);
+      const autos = asArray(req.body.auto);
+      const descs = asArray(req.body.description);
+      const sorts = asArray(req.body.sort);
+      const rows = titles.map((title, i) => ({ title, kind: kinds[i], auto: autos[i], description: descs[i], sort: Number(sorts[i]) || i + 1 }))
+        .sort((a, b) => a.sort - b.sort);
+      const clean = tpl.cleanTemplate(rows);
+      if (!clean.length) { req.flash('error', 'Malen må ha minst én sak.'); return res.redirect(`${base}/mal`); }
+      tpl.saveTemplate(db, type, clean);
+      logActivity(db, req.user.id, 'motemal-endret', `${clean.length} saker`);
+      req.flash('ok', 'Malen er lagret. Den brukes for nye styremøter.');
+      res.redirect(`${base}/mal`);
+    });
+
+    router.post('/mal/standard', requireRole('styre'), (req, res) => {
+      tpl.resetTemplate(req.ctx.db, type);
+      req.flash('ok', 'Malen er satt tilbake til standard.');
+      res.redirect(`${base}/mal`);
+    });
+  }
 
   router.post('/ny', requireRole('styre'), (req, res) => {
     const { db } = req.ctx;
     const startsAt = str(req.body.starts_at);
     if (!startsAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(startsAt)) {
-      return res.status(400).render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: req.body, base, cfg, error: 'Oppgi dato og klokkeslett.' });
+      return res.status(400).render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: req.body, base, cfg, hasTemplate: type === 'styremote', error: 'Oppgi dato og klokkeslett.' });
     }
     const meetUrl = str(req.body.meet_url);
     if (meetUrl && !MEET_RE.test(meetUrl)) {
-      return res.status(400).render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: req.body, base, cfg, error: 'Google Meet-lenken må starte med https://meet.google.com/' });
+      return res.status(400).render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: req.body, base, cfg, hasTemplate: type === 'styremote', error: 'Google Meet-lenken må starte med https://meet.google.com/' });
     }
     const id = tx(db, () => {
       const m = { title: str(req.body.title) || cfg.defaultTitle, starts_at: startsAt };
@@ -90,11 +124,10 @@ module.exports = function meetingsRouter(type) {
       const r = db.prepare('INSERT INTO meetings (type, title, starts_at, ends_at, location, meet_url, notes, folder_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(type, m.title, startsAt, str(req.body.ends_at), str(req.body.location), meetUrl, str(req.body.notes), folderId, req.user.id);
       const mid = Number(r.lastInsertRowid);
-      // Styremøter: inviter alle med styreverv som standard
+      // Styremøter: inviter alle med styreverv som standard, og legg inn malens saker
       if (type === 'styremote') {
-        const board = db.prepare(`SELECT DISTINCT m.id FROM members m JOIN member_roles r ON r.member_id = m.id
-                                  WHERE m.active = 1 AND r.role IN (${BOARD_CORE.map(() => '?').join(',')})`).all(...BOARD_CORE);
-        for (const b of board) db.prepare('INSERT INTO meeting_attendees (meeting_id, member_id) VALUES (?, ?)').run(mid, b.id);
+        tpl.addBoard(db, mid);
+        if (req.body.use_template === '1') tpl.applyTemplate(db, { id: mid, type, starts_at: startsAt });
       }
       return mid;
     });
@@ -125,7 +158,9 @@ module.exports = function meetingsRouter(type) {
       guests: data.attendees.filter((a) => a.email).map((a) => a.email),
     });
     const folder = m.folder_id ? db.prepare('SELECT * FROM folders WHERE id = ?').get(m.folder_id) : null;
-    res.render('meetings/show', { title: m.title, meeting: m, ...data, availableDocs, users, members, gcal, folder, base, cfg });
+    const committees = res.locals.canWrite ? db.prepare('SELECT id, name FROM committees ORDER BY sort, name').all() : [];
+    res.render('meetings/show', { title: m.title, meeting: m, ...data, availableDocs, users, members, committees, gcal, folder, base, cfg,
+      KINDS: tpl.ITEM_KINDS, ATTENDANCE: tpl.ATTENDANCE, hasTemplate: type === 'styremote' });
   });
 
   router.get('/:id/kalender.ics', (req, res) => {
@@ -152,7 +187,7 @@ module.exports = function meetingsRouter(type) {
     const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
-    res.render('meetings/minutes', { title: `Protokoll – ${m.title}`, meeting: m, ...meetingData(db, req.user, m), base, cfg, print: true });
+    res.render('meetings/minutes', { title: `Protokoll – ${m.title}`, meeting: m, ...meetingData(db, req.user, m), base, cfg, print: true, KINDS: tpl.ITEM_KINDS });
   });
 
   router.get('/:id/rediger', requireRole('styre'), (req, res) => {
@@ -214,6 +249,61 @@ module.exports = function meetingsRouter(type) {
     res.redirect(`${base}/${m.id}#deltakere`);
   });
 
+  router.post('/:id/deltakere/styret', requireRole('styre'), (req, res) => {
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    const n = tpl.addBoard(req.ctx.db, m.id);
+    req.flash('ok', n ? `${n} fra styret er lagt til.` : 'Hele styret er allerede med.');
+    res.redirect(`${base}/${m.id}#deltakere`);
+  });
+
+  router.post('/:id/deltakere/utvalg', requireRole('styre'), (req, res) => {
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    const n = tpl.addCommittee(req.ctx.db, m.id, int(req.body.committee_id));
+    req.flash('ok', n ? `${n} fra utvalget er lagt til.` : 'Ingen nye deltakere fra utvalget.');
+    res.redirect(`${base}/${m.id}#deltakere`);
+  });
+
+  /** Oppmøte for alle deltakere og gjester i ett skjema: felt «a<medlem-id>» og «g<gjest-id>». */
+  router.post('/:id/oppmote', requireRole('styre'), (req, res) => {
+    const { db } = req.ctx;
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    tx(db, () => {
+      for (const [key, value] of Object.entries(req.body)) {
+        if (!tpl.ATTENDANCE[value]) continue;
+        const mm = /^a(\d+)$/.exec(key);
+        const gm = /^g(\d+)$/.exec(key);
+        if (mm) db.prepare('UPDATE meeting_attendees SET status = ? WHERE meeting_id = ? AND member_id = ?').run(value, m.id, Number(mm[1]));
+        if (gm) db.prepare('UPDATE meeting_guests SET status = ? WHERE meeting_id = ? AND id = ?').run(value, m.id, Number(gm[1]));
+      }
+      db.prepare('UPDATE meetings SET chair = ?, secretary = ? WHERE id = ?').run(str(req.body.chair), str(req.body.secretary), m.id);
+    });
+    req.flash('ok', 'Oppmøte og møteledelse er lagret.');
+    res.redirect(`${base}/${m.id}#deltakere`);
+  });
+
+  router.post('/:id/gjester', requireRole('styre'), (req, res) => {
+    const { db } = req.ctx;
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    const name = str(req.body.name);
+    if (name) {
+      const status = tpl.ATTENDANCE[req.body.status] ? req.body.status : 'til_stede';
+      db.prepare('INSERT INTO meeting_guests (meeting_id, name, role, email, status) VALUES (?, ?, ?, ?, ?)')
+        .run(m.id, name, str(req.body.role), str(req.body.email), status);
+    }
+    res.redirect(`${base}/${m.id}#deltakere`);
+  });
+
+  router.post('/:id/gjester/:guestId/fjern', requireRole('styre'), (req, res) => {
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    req.ctx.db.prepare('DELETE FROM meeting_guests WHERE id = ? AND meeting_id = ?').run(int(req.params.guestId), m.id);
+    res.redirect(`${base}/${m.id}#deltakere`);
+  });
+
   router.post('/:id/deltakere/:memberId/fjern', requireRole('styre'), (req, res) => {
     const { db } = req.ctx;
     const m = loadMeeting(req, res);
@@ -230,15 +320,8 @@ module.exports = function meetingsRouter(type) {
     if (!m) return;
     const title = str(req.body.title);
     if (!title) { req.flash('error', 'Saken må ha en tittel.'); return res.redirect(`${base}/${m.id}`); }
-    const year = Number(m.starts_at.slice(0, 4));
-    tx(db, () => {
-      // Styresaker og årsmøtesaker nummereres hver for seg
-      const number = db.prepare(`SELECT COALESCE(MAX(i.number), 0) + 1 AS n FROM meeting_items i JOIN meetings mm ON mm.id = i.meeting_id
-                                 WHERE i.year = ? AND mm.type = ?`).get(year, type).n;
-      const sort = db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM meeting_items WHERE meeting_id = ?').get(m.id).n;
-      db.prepare('INSERT INTO meeting_items (meeting_id, number, year, title, description, sort) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(m.id, number, year, title, str(req.body.description), sort);
-    });
+    // Nye saker legges foran «Eventuelt»
+    tpl.addItem(db, m, { title, description: str(req.body.description), kind: tpl.ITEM_KINDS[req.body.kind] ? req.body.kind : 'vedtak' });
     res.redirect(`${base}/${m.id}#saker`);
   });
 
@@ -248,10 +331,24 @@ module.exports = function meetingsRouter(type) {
     if (!m) return;
     const item = db.prepare('SELECT * FROM meeting_items WHERE id = ? AND meeting_id = ?').get(int(req.params.itemId), m.id);
     if (!item) return res.redirect(`${base}/${m.id}`);
-    db.prepare('UPDATE meeting_items SET title = ?, description = ?, decision = ? WHERE id = ?')
-      .run(str(req.body.title) || item.title, str(req.body.description), str(req.body.decision), item.id);
+    const kind = tpl.ITEM_KINDS[req.body.kind] ? req.body.kind : item.kind;
+    db.prepare('UPDATE meeting_items SET title = ?, description = ?, decision = ?, kind = ?, responsible = ?, due_date = ? WHERE id = ?')
+      .run(str(req.body.title) || item.title, str(req.body.description), str(req.body.decision), kind, str(req.body.responsible), str(req.body.due_date), item.id);
     req.flash('ok', `Sak ${caseNo(item)} er lagret.`);
     res.redirect(`${base}/${m.id}#sak-${item.id}`);
+  });
+
+  /** Markerer et vedtak fra et tidligere møte som fulgt opp (fra oppfølgingssaken i dette møtet). */
+  router.post('/:id/vedtak/:itemId/fulgt-opp', requireRole('styre'), (req, res) => {
+    const { db } = req.ctx;
+    const m = loadMeeting(req, res);
+    if (!m) return;
+    const item = db.prepare(`SELECT i.* FROM meeting_items i JOIN meetings mm ON mm.id = i.meeting_id WHERE i.id = ? AND mm.type = ?`).get(int(req.params.itemId), type);
+    if (item) {
+      db.prepare("UPDATE meeting_items SET followed_up_at = datetime('now') WHERE id = ?").run(item.id);
+      req.flash('ok', `Vedtak i sak ${caseNo(item)} er markert som fulgt opp.`);
+    }
+    res.redirect(`${base}/${m.id}#saker`);
   });
 
   router.post('/:id/saker/:itemId/slett', requireRole('styre'), (req, res) => {

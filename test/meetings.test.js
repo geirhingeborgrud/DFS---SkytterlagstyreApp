@@ -1,0 +1,131 @@
+'use strict';
+/**
+ * Fase 1: dynamisk mal for styremøter (saksliste → protokoll), deltakere fra styret og utvalg,
+ * gjester, oppmøte og møteledelse, oppfølging av vedtak. Og: DFS Skytter-ID bare for skytterlag.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, Client } = require('./helpers');
+const totp = require('../src/totp');
+
+let app;
+let A;
+const PW = 'blå-traktor-sover-høyt';
+const ids = {};
+
+before(async () => {
+  app = await startApp();
+  A = new Client(app.base);
+  await A.get('/oppsett');
+  await A.submit('/oppsett', { club: 'Testlaget', name: 'Ada Admin', email: 'ada@example.com', shooter_id: '1234567', password: PW, password2: PW });
+  const page = await A.get('/profil/tofaktor');
+  const secret = /data-secret="([A-Z2-7]+)"/.exec(page.text)[1];
+  await A.post('/profil/tofaktor', { action: 'aktiver', code: totp.generate(secret) });
+  const db = app.db;
+  const member = (first, last, email) => Number(db.prepare('INSERT INTO members (first_name, last_name, email) VALUES (?, ?, ?)').run(first, last, email).lastInsertRowid);
+  ids.leder = member('Lise', 'Leder', 'lise@example.com');
+  ids.kasserer = member('Kai', 'Kasserer', 'kai@example.com');
+  ids.stevne = member('Stine', 'Stevne', 'stine@example.com');
+  db.prepare("INSERT INTO member_roles (member_id, role) VALUES (?, 'styreleder'), (?, 'kasserer')").run(ids.leder, ids.kasserer);
+  ids.utvalg = Number(db.prepare("INSERT INTO committees (name) VALUES ('Stevneutvalget')").run().lastInsertRowid);
+  db.prepare("INSERT INTO committee_members (committee_id, member_id, role) VALUES (?, ?, 'Leder')").run(ids.utvalg, ids.stevne);
+});
+after(() => app.close());
+
+test('nytt styremøte med mal: faste saker, styret invitert med verv, nye saker foran Eventuelt', async () => {
+  await A.get('/moter/ny');
+  const r = await A.post('/moter/ny', { title: 'Styremøte', starts_at: '2027-01-14T18:00', use_template: '1' });
+  assert.equal(r.status, 302);
+  const id = ids.m1 = Number(r.location.split('/').pop());
+  const items = () => app.db.prepare('SELECT number, title, kind, auto FROM meeting_items WHERE meeting_id = ? ORDER BY sort').all(id);
+  const first = items();
+  assert.equal(first.length, 6);
+  assert.equal(first[0].title, 'Godkjenning av innkalling og saksliste');
+  assert.equal(first.at(-1).kind, 'eventuelt');
+  assert.deepEqual(first.map((i) => i.number), [1, 2, 3, 4, 5, 6]);
+
+  const att = app.db.prepare('SELECT member_id, role, status FROM meeting_attendees WHERE meeting_id = ? ORDER BY member_id').all(id);
+  assert.deepEqual(att.map((a) => [a.member_id, a.role, a.status]), [[ids.leder, 'Styreleder', 'innkalt'], [ids.kasserer, 'Kasserer', 'innkalt']]);
+
+  await A.get(`/moter/${id}`);
+  await A.post(`/moter/${id}/saker`, { title: 'Innkjøp av skiver', kind: 'vedtak' });
+  const after = items();
+  assert.equal(after.at(-1).title, 'Eventuelt', 'Eventuelt skal fortsatt være sist');
+  assert.equal(after.at(-2).title, 'Innkjøp av skiver');
+  assert.deepEqual(after.map((i) => i.number), [1, 2, 3, 4, 5, 6, 7], 'saksnumrene følger rekkefølgen');
+
+  const page = await A.get(`/moter/${id}`);
+  assert.match(page.text, /Sak 6\/27 Innkjøp av skiver/);
+  assert.match(page.text, /Sak 7\/27 Eventuelt/);
+  assert.match(page.text, /Ingen tidligere gjennomførte styremøter er registrert/);
+});
+
+test('uten mal blir møtet tomt, og malen kan endres og settes tilbake', async () => {
+  await A.get('/moter/ny');
+  const r = await A.post('/moter/ny', { title: 'Ekstraordinært styremøte', starts_at: '2027-01-20T18:00' });
+  const id = Number(r.location.split('/').pop());
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM meeting_items WHERE meeting_id = ?').get(id).n, 0);
+
+  const page = await A.get('/moter/mal');
+  assert.match(page.text, /Godkjenning av protokoll fra forrige styremøte/);
+  await A.post('/moter/mal', {
+    sort: ['2', '1', '3'], title: ['Saksliste', 'Åpning', ''], kind: ['fast', 'orientering', 'vedtak'],
+    auto: ['', '', ''], description: ['', 'Leder ønsker velkommen.', ''],
+  });
+  const saved = JSON.parse(app.db.prepare("SELECT value FROM settings WHERE key = 'meeting_template_styremote'").get().value);
+  assert.deepEqual(saved.map((s) => s.title), ['Åpning', 'Saksliste']);
+  await A.post('/moter/mal/standard', {});
+  assert.match((await A.get('/moter/mal')).text, /Oppfølging av vedtak og oppgaver/);
+});
+
+test('deltakere fra utvalg og gjester, oppmøte, møteledelse og protokoll', async () => {
+  const id = ids.m1;
+  await A.get(`/moter/${id}`);
+  await A.post(`/moter/${id}/deltakere/utvalg`, { committee_id: ids.utvalg });
+  const stine = app.db.prepare('SELECT role FROM meeting_attendees WHERE meeting_id = ? AND member_id = ?').get(id, ids.stevne);
+  assert.equal(stine.role, 'Stevneutvalget (leder)');
+  await A.post(`/moter/${id}/gjester`, { name: 'Rolf Revisor', role: 'Revisor', status: 'til_stede' });
+  const guest = app.db.prepare('SELECT id FROM meeting_guests WHERE meeting_id = ?').get(id);
+  await A.post(`/moter/${id}/oppmote`, {
+    [`a${ids.leder}`]: 'til_stede', [`a${ids.kasserer}`]: 'forfall', [`a${ids.stevne}`]: 'til_stede', [`g${guest.id}`]: 'til_stede',
+    chair: 'Lise Leder', secretary: 'Stine Stevne',
+  });
+  const item = app.db.prepare("SELECT id FROM meeting_items WHERE meeting_id = ? AND title = 'Innkjøp av skiver'").get(id);
+  await A.post(`/moter/${id}/saker/${item.id}`, { title: 'Innkjøp av skiver', kind: 'vedtak', decision: 'Det kjøpes 500 skiver.', responsible: 'Kai Kasserer', due_date: '2027-02-01' });
+  const p = await A.get(`/moter/${id}/protokoll`);
+  assert.match(p.text, /<th>Til stede<\/th><td>Lise Leder \(Styreleder\), Stine Stevne \(Stevneutvalget \(leder\)\)<\/td>/);
+  assert.match(p.text, /<th>Forfall<\/th><td>Kai Kasserer \(Kasserer\)<\/td>/);
+  assert.match(p.text, /<th>Andre til stede<\/th><td>Rolf Revisor \(Revisor\)<\/td>/);
+  assert.match(p.text, /<th>Møteleder<\/th><td>Lise Leder<\/td>/);
+  assert.match(p.text, /Ansvarlig: Kai Kasserer · frist 01\.02\.2027/);
+  await A.post(`/moter/${id}`.replace(/$/, '/rediger'), { title: 'Styremøte', starts_at: '2027-01-14T18:00', status: 'gjennomfort' });
+});
+
+test('neste møte henter forrige protokoll og vedtak som ikke er fulgt opp', async () => {
+  await A.get('/moter/ny');
+  const r = await A.post('/moter/ny', { title: 'Styremøte', starts_at: '2027-02-11T18:00', use_template: '1' });
+  const id = Number(r.location.split('/').pop());
+  let page = await A.get(`/moter/${id}`);
+  assert.match(page.text, new RegExp(`href="/moter/${ids.m1}/protokoll">Styremøte 14\\.01\\.2027`));
+  assert.match(page.text, /Sak 6\/27 Innkjøp av skiver – Kai Kasserer, frist 01\.02\.2027/);
+  const old = app.db.prepare("SELECT id FROM meeting_items WHERE title = 'Innkjøp av skiver'").get();
+  await A.post(`/moter/${id}/vedtak/${old.id}/fulgt-opp`, {});
+  page = await A.get(`/moter/${id}`);
+  assert.doesNotMatch(page.text, /Innkjøp av skiver – Kai Kasserer/);
+  // Saksnumrene fortsetter gjennom året
+  assert.match(page.text, /Sak 8\/27 Godkjenning av innkalling og saksliste/);
+});
+
+test('innlogging: DFS Skytter-ID bare for skytterlag, e-post for alle', async () => {
+  const anon = new Client(app.base);
+  assert.match((await anon.get('/logg-inn')).text, /E-post eller DFS Skytter-ID/);
+  assert.equal((await anon.post('/logg-inn', { email: '1234567', password: PW })).location, '/logg-inn/kode');
+
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'forening'").run();
+  const anon2 = new Client(app.base);
+  const page = await anon2.get('/logg-inn');
+  assert.match(page.text, /<label for="email">E-post<\/label>/);
+  assert.equal((await anon2.post('/logg-inn', { email: '1234567', password: PW })).status, 401, 'Skytter-ID gjelder ikke for foreninger');
+  assert.equal((await anon2.post('/logg-inn', { email: 'ada@example.com', password: PW })).location, '/logg-inn/kode');
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
+});
