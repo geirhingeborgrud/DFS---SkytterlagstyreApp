@@ -90,17 +90,33 @@ router.post('/oppsett', (req, res) => {
 
 // ---- Innlogging -----------------------------------------------------------
 
+/**
+ * Innlogging i to steg: først e-post (eller Skytter-ID), så passord.
+ * Steg 1 slår ikke opp kontoen, så siden avslører ikke om e-posten finnes.
+ * Lagets navn og logo vises først når passordet er godtatt.
+ * Skjema med både e-post og passord (f.eks. fra passordbehandler) godtas også direkte.
+ */
+const loginPage = (req, extra = {}) => ({
+  title: 'Logg inn', email: req.session.loginEmail || '', step: req.session.loginEmail ? 'passord' : 'epost', ...loginLabel(req), ...extra,
+});
+
 router.get('/logg-inn', (req, res) => {
   if (req.account) return res.redirect('/');
-  res.render('login', { title: 'Logg inn', email: '', intro: true, ...loginLabel(req) });
+  if (req.query.bytt !== undefined) { delete req.session.loginEmail; return res.redirect('/logg-inn'); }
+  res.render('login', loginPage(req, { intro: !req.session.loginEmail }));
 });
 
 router.post('/logg-inn', (req, res) => {
   const { platform } = req.ctx;
-  const email = str(req.body.email) || '';
+  const email = str(req.body.email) || req.session.loginEmail || '';
+  if (req.body.password === undefined) {
+    if (!email) return res.status(400).render('login', loginPage(req, { error: 'Skriv inn e-postadressen din.' }));
+    req.session.loginEmail = email.slice(0, 200);
+    return res.redirect('/logg-inn');
+  }
   const key = `${req.ip}|${email.toLowerCase()}`;
   if (auth.tooManyAttempts(key)) {
-    return res.status(429).render('login', { title: 'Logg inn', email, ...loginLabel(req), error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' });
+    return res.status(429).render('login', loginPage(req, { email, step: 'passord', error: 'For mange forsøk. Vent 15 minutter og prøv igjen.' }));
   }
   const acc = findAccount(platform, email);
   const loginError = 'Feil e-post eller passord. Etter mange feil forsøk sperres kontoen i en time, og eieren får beskjed på e-post.';
@@ -110,7 +126,7 @@ router.post('/logg-inn', (req, res) => {
       if (security.isLocked(acc)) platform.logLogin({ accountId: acc.id, result: 'sperret', method: 'passord', ip: req.ip, userAgent: req.get('user-agent') });
       else security.registerAccountFailure(req, acc, 'feil-passord');
     }
-    return res.status(401).render('login', { title: 'Logg inn', email, ...loginLabel(req), error: loginError });
+    return res.status(401).render('login', loginPage(req, { email, step: 'passord', error: loginError }));
   }
   auth.clearFailures(key);
   const returnTo = req.session.returnTo;

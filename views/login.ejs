@@ -1,13 +1,23 @@
 <%- include('partials/auth-top') %>
+<% if (step === 'epost') { %>
 <form method="post" action="/logg-inn">
   <%- include('partials/csrf') %>
   <label for="email"><%= locals.label || 'E-post' %></label>
   <input id="email" name="email" type="text" required value="<%= email %>" autocomplete="username" autofocus>
   <% if (locals.hint) { %><p class="small muted"><%= hint %></p><% } %>
-  <label for="password">Passord</label>
-  <input id="password" name="password" type="password" required autocomplete="current-password">
-  <button type="submit">Logg inn</button>
+  <button type="submit">Neste</button>
 </form>
 <%- include('partials/passkey-button', { mode: 'innlogging', label: 'Logg inn med passkey', secondary: true }) %>
+<p class="small center"><a href="/sikkerhet">Sikkerhet og personvern</a></p>
+<% } else { %>
+<form method="post" action="/logg-inn">
+  <%- include('partials/csrf') %>
+  <p class="login-who">Logger inn som <strong><%= email %></strong> · <a href="/logg-inn?bytt">Bytt</a></p>
+  <input class="sr-only" name="email" type="text" value="<%= email %>" autocomplete="username" tabindex="-1" aria-hidden="true">
+  <label for="password">Passord</label>
+  <input id="password" name="password" type="password" required autocomplete="current-password" autofocus>
+  <button type="submit">Logg inn</button>
+</form>
 <p class="small center"><a href="/glemt-passord">Glemt passord?</a> · <a href="/sikkerhet">Sikkerhet og personvern</a></p>
+<% } %>
 <%- include('partials/auth-bottom') %>

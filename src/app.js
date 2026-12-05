@@ -80,6 +80,10 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
         const o = orgId && platform.org(orgId);
         if (!o || o.status !== 'aktiv' || !platform.isMember(acc.id, orgId)) { orgId = null; delete req.session.orgId; }
       }
+    } else if (req.session.pending2fa) {
+      // Passordet er godtatt: vis organisasjonen (standardvalget) på neste steg
+      const acc = platform.account(req.session.pending2fa.userId);
+      if (acc) orgId = security.displayOrg(platform, acc);
     } else {
       const orgs = platform.orgs();
       if (orgs.length === 1) orgId = orgs[0].id;
@@ -114,6 +118,8 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       currentUser: req.user,
       currentAccount: req.account,
       currentOrg: req.ctx.org,
+      // Lagets navn og logo vises på innloggingssidene først når vi vet hvem brukeren er
+      orgRevealed: !!(req.account || req.session.pending2fa),
       myOrgs,
       ORG_TYPES: platform.ORG_TYPES,
       canWrite: auth.canWrite(req.user),

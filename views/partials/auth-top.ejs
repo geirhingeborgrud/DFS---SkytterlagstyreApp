@@ -8,7 +8,9 @@
   </div>
   <% if (locals.intro) { %><button type="button" class="intro-skip" data-intro-skip>Hopp over</button><% } %>
   <div class="auth-card">
+    <% if (orgRevealed && currentOrg) { %>
     <% if (hasLogo) { %><img class="logo" src="/logo?v=<%= logoVersion %>" alt="<%= clubName %>"><% } %>
-    <% if (clubName !== 'StyreAppen') { %><h1><%= clubName %></h1><% } %>
+    <h1><%= clubName %></h1>
+    <% } %>
     <p class="sub">Styreportal<%= title ? ' · ' + title : '' %></p>
     <%- include('flash') %>

@@ -385,3 +385,4 @@ form.inline { display: inline; }
 .doc-head-own { display: flex; align-items: center; gap: .9rem; }
 .doc-head img { max-height: 72px; max-width: 160px; object-fit: contain; }
 .doc-head-parent { margin-left: auto; }
+.login-who { margin: 0 0 .75rem; text-align: center; overflow-wrap: anywhere; }

@@ -86,13 +86,14 @@ async function invite(memberId, role) {
   return c;
 }
 
-test('uinnlogget blir sendt til innlogging, og innloggingssiden viser lagets navn', async () => {
+test('uinnlogget blir sendt til innlogging, og innloggingssiden viser ikke laget før passordet er godtatt', async () => {
   const c = new Client(app.base);
   const r = await c.get('/dokumenter');
   assert.equal(r.status, 302);
   assert.equal(r.location, '/logg-inn');
   const login = await c.get('/logg-inn');
-  assert.match(login.text, /Østre Bærum Skytterlag/);
+  assert.doesNotMatch(login.text, /Østre Bærum/);
+  assert.match(login.text, /<title>Logg inn – StyreAppen<\/title>/);
   const bad = await c.post('/logg-inn', { email: 'ada@example.com', password: 'feil' });
   assert.equal(bad.status, 401);
 });
@@ -374,9 +375,21 @@ test('logo lastes opp og vises på innloggingssiden', async () => {
   await A.get('/admin');
   const r = await A.submit('/admin/logo', { logo: { blob: new Blob([png], { type: 'image/png' }), name: 'logo.png' } }, { multipart: true });
   assert.match(r.text, /Logoen er lagret/);
+  // Lagets logo og navn vises ikke før vi vet hvem som logger inn …
   const anon = new Client(app.base);
   const login = await anon.get('/logg-inn');
-  assert.match(login.text, /<img class="logo" src="\/logo/);
+  assert.doesNotMatch(login.text, /<img class="logo"/);
+  assert.doesNotMatch(login.text, /Østre Bærum Skytterlag<\/h1>/);
+  // … steg 1 (e-post) avslører heller ikke laget …
+  await anon.post('/logg-inn', { email: 'ada@example.com' });
+  const step2 = await anon.get('/logg-inn');
+  assert.match(step2.text, /Logger inn som <strong>ada@example.com<\/strong>/);
+  assert.doesNotMatch(step2.text, /<img class="logo"/);
+  // … men når passordet er godtatt, vises laget på kodesteget
+  assert.equal((await anon.post('/logg-inn', { password: 'hemmelig-passord' })).location, '/logg-inn/kode');
+  const codeStep = await anon.get('/logg-inn/kode');
+  assert.match(codeStep.text, /<img class="logo" src="\/logo/);
+  assert.match(codeStep.text, /<h1>Østre Bærum Skytterlag<\/h1>/);
   const img = await fetch(`${app.base}/logo`);
   assert.equal(img.headers.get('content-type'), 'image/png');
 });
@@ -1348,11 +1361,12 @@ test('flere organisasjoner: plattformadmin oppretter lag, felles konto velger or
   app.platform.db.prepare('UPDATE accounts SET totp_last_step = NULL WHERE id = ?').run(adaId);
   await c.get('/logg-inn/kode');
   const two = await c.post('/logg-inn/kode', { code: totp.generate(adaSecret) });
-  assert.equal(two.location, '/organisasjon');
+  // Standardvalget er organisasjonen Ada sist var inne i; hun kan bytte selv
+  assert.equal(two.location, '/');
+  assert.match((await c.get('/')).text, /Østre Bærum Skytterlag/);
   const pick = await c.get('/organisasjon');
   assert.match(pick.text, /Testforeningen/);
   assert.match(pick.text, /Østre Bærum Skytterlag/);
-  assert.equal((await c.get('/')).location, '/organisasjon');
   await c.post(`/organisasjon/${org2.id}`, {});
   const home = await c.get('/');
   assert.equal(home.status, 200);

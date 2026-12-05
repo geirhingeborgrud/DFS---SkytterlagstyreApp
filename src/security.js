@@ -90,7 +90,17 @@ function pickOrg(platform, account, wanted = null) {
   const orgs = platform.accountOrgs(account.id);
   const ids = orgs.map((o) => o.id);
   if (wanted && ids.includes(wanted)) return wanted;
-  return orgs.length === 1 ? orgs[0].id : null;
+  if (orgs.length === 1) return orgs[0].id;
+  // Flere organisasjoner: den brukeren sist var inne i er standardvalget
+  return account.last_org_id && ids.includes(account.last_org_id) ? account.last_org_id : null;
+}
+
+/** Organisasjonen som vises (navn og logo) når passordet er godtatt. Standardvalget, ellers den første. */
+function displayOrg(platform, account) {
+  const id = pickOrg(platform, account);
+  if (id) return id;
+  const orgs = platform.accountOrgs(account.id);
+  return orgs.length ? orgs[0].id : null;
 }
 
 /**
@@ -223,7 +233,7 @@ function registerAccountFailure(req, acc, result) {
 }
 
 module.exports = {
-  pickOrg, completeLogin, notifyUser, endSessions, idleTimeout, describeAgent, deviceId,
+  pickOrg, displayOrg, completeLogin, notifyUser, endSessions, idleTimeout, describeAgent, deviceId,
   recentlyAuthenticated, requireRecentAuth, isLocked, registerAccountFailure,
   IDLE_HOURS, IDLE_MS, MAX_SESSION_DAYS, REAUTH_MINUTES, LOCK_AFTER, LOCK_MINUTES,
 };
