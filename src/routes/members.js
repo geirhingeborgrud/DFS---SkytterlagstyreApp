@@ -31,7 +31,7 @@ function setRoles(db, memberId, roles) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const q = str(req.query.q);
   const showInactive = req.query.alle === '1';
   let sql = `SELECT m.*, GROUP_CONCAT(r.role) AS roles FROM members m LEFT JOIN member_roles r ON r.member_id = m.id WHERE 1=1`;
@@ -51,7 +51,7 @@ router.get('/ny', requireRole('styre'), (req, res) => {
 });
 
 router.post('/ny', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const m = fromBody(req.body);
   if (!m.first_name || !m.last_name) {
     return res.status(400).render('members/form', { title: 'Nytt medlem', member: m, roles: asArray(req.body.roles), error: 'Fornavn og etternavn må fylles ut.' });
@@ -70,18 +70,18 @@ router.post('/ny', (req, res) => {
 });
 
 router.get('/import', requireRole('styre'), (req, res) => {
-  res.render('members/import', { title: 'Importer medlemmer', mittdfsUrl: getSetting(req.app.locals.ctx.db, 'mittdfs_members_url', DEFAULT_MITTDFS_MEMBERS_URL) });
+  res.render('members/import', { title: 'Importer medlemmer', mittdfsUrl: getSetting(req.ctx.db, 'mittdfs_members_url', DEFAULT_MITTDFS_MEMBERS_URL) });
 });
 
 router.post('/import/lenke', (req, res) => {
   const u = String(req.body.url || '').trim();
-  if (/^https:\/\/(www\.)?mittdfs\.no\//i.test(u)) setSetting(req.app.locals.ctx.db, 'mittdfs_members_url', u);
+  if (/^https:\/\/(www\.)?mittdfs\.no\//i.test(u)) setSetting(req.ctx.db, 'mittdfs_members_url', u);
   else req.flash('error', 'Lenken må være til mittdfs.no.');
   res.redirect('/medlemmer/import');
 });
 
 router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const pasted = String(req.body.text || '').trim();
   if (!req.file && !pasted) { req.flash('error', 'Last opp en fil eller lim inn medlemslisten.'); return res.redirect('/medlemmer/import'); }
   const { members, unknownHeaders } = membersFromAny(req.file && req.file.size ? req.file.buffer : Buffer.from(pasted, 'utf8'));
@@ -131,7 +131,7 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
 });
 
 router.get('/eksport.csv', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const rows = db.prepare('SELECT * FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   const esc = (v) => (v == null ? '' : /[";\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const head = ['Skytter-ID', 'Fornavn', 'Etternavn', 'Fødselsdato', 'E-post', 'Mobil', 'Adresse', 'Postnr', 'Poststed', 'Klasse'];
@@ -142,7 +142,7 @@ router.get('/eksport.csv', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const member = db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.params.id));
   if (!member) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Medlemmet finnes ikke.' });
   const roles = db.prepare('SELECT role FROM member_roles WHERE member_id = ?').all(member.id).map((r) => r.role);
@@ -163,7 +163,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const existing = db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.params.id));
   if (!existing) return res.redirect('/medlemmer');
   const m = fromBody(req.body);

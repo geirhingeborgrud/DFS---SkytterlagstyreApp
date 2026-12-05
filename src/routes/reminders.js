@@ -19,7 +19,7 @@ function categoryId(db, v) {
 }
 
 router.post('/:id/sjekket', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const r = db.prepare('SELECT * FROM reminders WHERE id = ? AND active = 1').get(int(req.params.id));
   if (!r) return res.redirect('/');
   const note = str(req.body.note);
@@ -36,7 +36,7 @@ router.post('/:id/sjekket', requireRole('styre'), (req, res) => {
 // ---- Skytterlagadmin -----------------------------------------------------------------
 
 router.post('/', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const text = str(req.body.text);
   if (!text) { req.flash('error', 'Skriv teksten i påminnelsen.'); return res.redirect('/admin#paminnelser'); }
   const sort = int(req.body.sort) ?? db.prepare('SELECT COALESCE(MAX(sort), 0) + 10 AS n FROM reminders').get().n;
@@ -48,7 +48,7 @@ router.post('/', requireRole('admin'), (req, res) => {
 });
 
 router.post('/:id', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const r = db.prepare('SELECT * FROM reminders WHERE id = ?').get(int(req.params.id));
   if (!r) return res.redirect('/admin#paminnelser');
   db.prepare('UPDATE reminders SET text = ?, details = ?, sort = ?, category_id = ?, active = ? WHERE id = ?')
@@ -59,7 +59,7 @@ router.post('/:id', requireRole('admin'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const r = db.prepare('SELECT * FROM reminders WHERE id = ?').get(int(req.params.id));
   if (r) {
     db.prepare('DELETE FROM reminders WHERE id = ?').run(r.id);

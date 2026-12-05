@@ -19,7 +19,7 @@ function fromBody(body) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const now = today();
   const year = int(req.query.ar) || Number(now.slice(0, 4));
   const month = int(req.query.mnd) || Number(now.slice(5, 7));
@@ -32,7 +32,7 @@ router.get('/', (req, res) => {
 
 /** Oppretter én trening, eller en ukentlig serie (repeat = antall uker). */
 router.post('/', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = fromBody(req.body);
   if (!t.title || !t.date) { req.flash('error', 'Oppgi tittel og dato.'); return res.redirect('/treninger'); }
   const weeks = Math.min(Math.max(int(req.body.repeat) || 1, 1), 52);
@@ -49,14 +49,14 @@ router.post('/', requireRole('styre'), (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const t = req.app.locals.ctx.db.prepare('SELECT * FROM trainings WHERE id = ?').get(int(req.params.id));
+  const t = req.ctx.db.prepare('SELECT * FROM trainings WHERE id = ?').get(int(req.params.id));
   if (!t) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Treningen finnes ikke.' });
-  const seriesCount = t.series ? req.app.locals.ctx.db.prepare('SELECT COUNT(*) AS n FROM trainings WHERE series = ? AND date >= ?').get(t.series, t.date).n : 0;
+  const seriesCount = t.series ? req.ctx.db.prepare('SELECT COUNT(*) AS n FROM trainings WHERE series = ? AND date >= ?').get(t.series, t.date).n : 0;
   res.render('trainings/show', { title: t.title, training: t, seriesCount, DISCIPLINES });
 });
 
 router.post('/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = db.prepare('SELECT * FROM trainings WHERE id = ?').get(int(req.params.id));
   if (!t) return res.redirect('/treninger');
   const u = fromBody(req.body);
@@ -68,7 +68,7 @@ router.post('/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = db.prepare('SELECT * FROM trainings WHERE id = ?').get(int(req.params.id));
   if (!t) return res.redirect('/treninger');
   if (req.body.series === '1' && t.series) db.prepare('DELETE FROM trainings WHERE series = ? AND date >= ?').run(t.series, t.date);

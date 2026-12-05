@@ -8,6 +8,25 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ## [Ikke utgitt]
 
+Versjon 2.0 (fase 0) er under arbeid. Første del er ferdig:
+
+### Lagt til
+- **Flere organisasjoner i samme app.** Hver organisasjon har egen database og egen mappe for vedlegg (`data/orgs/<id>/`). Data fra én organisasjon vises aldri i en annen.
+  - **Felles konto.** Én e-post og ett passord (med tofaktor) gjelder i alle styrer personen er med i. Rollen settes per organisasjon.
+  - **Velg organisasjon.** Er du med i flere styrer, velger du organisasjon etter innlogging. Du kan bytte under «Bytt organisasjon» i menyen.
+  - **Plattformadministrator** (`/plattform`) oppretter organisasjoner med type (skytterlag, idrettslag, forening, borettslag, AS) og første administrator, og kan avslutte en organisasjon. Siden krever tofaktor og viser ikke innholdet i organisasjonene.
+  - Skytter-ID spørres bare om i skytterlag.
+
+### Endret
+- Passord, tofaktor, invitasjoner, enheter og økter ligger nå i plattformdatabasen (`data/platform.db`), ikke i lagets database.
+- **Begrensning for administrator.** Administrator i én organisasjon kan ikke endre navn eller e-post, eller nullstille tofaktor, for en person som også er med i andre styrer.
+- `npm run reset-2fa` bruker plattformdatabasen.
+
+### Oppgradering
+- En eksisterende installasjon blir automatisk organisasjon nr. 1 ved første oppstart. Filene blir liggende der de er, og innloggede brukere forblir innlogget.
+- Den første aktive administratoren blir plattformadministrator.
+- Ta sikkerhetskopi før oppgradering.
+
 ## [1.15.0] – 2026-12-05
 
 ### Lagt til

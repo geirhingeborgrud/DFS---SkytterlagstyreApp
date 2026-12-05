@@ -22,7 +22,7 @@ function itemFromBody(body) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const items = db.prepare('SELECT * FROM annual_items ORDER BY month, day IS NULL, day, id').all();
   const fy = int(req.query.ar) || fiscalYearOf(db, today());
   const wheel = annual.wheelSvg(db, fy);
@@ -42,7 +42,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const it = itemFromBody(req.body);
   if (!it.month || !it.title) { req.flash('error', 'Oppgi måned og tittel.'); return res.redirect('/arshjul'); }
   db.prepare('INSERT INTO annual_items (month, day, title, description, responsible, ring) VALUES (?, ?, ?, ?, ?, ?)')
@@ -52,7 +52,7 @@ router.post('/', requireRole('styre'), (req, res) => {
 
 /** Lager oppgaver for et år fra årshjulet (hopper over aktiviteter som allerede er generert). */
 router.post('/generer', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const year = int(req.body.year);
   if (!year || year < 2000 || year > 2100) { req.flash('error', 'Ugyldig år.'); return res.redirect('/arshjul'); }
   const items = db.prepare('SELECT * FROM annual_items').all();
@@ -79,7 +79,7 @@ router.post('/generer', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const it = itemFromBody(req.body);
   if (!it.month || !it.title) { req.flash('error', 'Oppgi måned og tittel.'); return res.redirect('/arshjul'); }
   db.prepare('UPDATE annual_items SET month = ?, day = ?, title = ?, description = ?, responsible = ?, ring = ? WHERE id = ?')
@@ -89,7 +89,7 @@ router.post('/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('styre'), (req, res) => {
-  req.app.locals.ctx.db.prepare('DELETE FROM annual_items WHERE id = ?').run(int(req.params.id));
+  req.ctx.db.prepare('DELETE FROM annual_items WHERE id = ?').run(int(req.params.id));
   res.redirect('/arshjul');
 });
 

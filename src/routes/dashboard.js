@@ -10,7 +10,7 @@ const yearWheel = require('../annual');
 const router = express.Router();
 
 router.get('/', requireLogin, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const now = today();
   const month = Number(now.slice(5, 7));
   const year = Number(now.slice(0, 4));

@@ -82,6 +82,11 @@ function requireBoardRole(...roles) {
 
 function canWrite(user) { return !!user && ROLE_RANK[user.role] >= ROLE_RANK.styre; }
 
+/** Må brukeren ha tofaktorinnlogging? Gjelder Skytterlagadmin og plattformadministrator. */
+function twoFactorRequired(user) {
+  return !!user && (user.role === 'admin' || !!user.platformAdmin);
+}
+
 // ---- CSRF -----------------------------------------------------------------
 
 function csrfToken(req) {
@@ -101,6 +106,6 @@ function verifyCsrf(req, res, next) {
 module.exports = {
   hashPassword, verifyPassword, validatePassword, newToken,
   tooManyAttempts, registerFailure, clearFailures,
-  requireLogin, requireRole, canWrite, ROLE_RANK, hasBoardRole, requireBoardRole,
+  requireLogin, requireRole, canWrite, twoFactorRequired, ROLE_RANK, hasBoardRole, requireBoardRole,
   csrfToken, verifyCsrf,
 };

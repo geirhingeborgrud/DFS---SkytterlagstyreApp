@@ -24,7 +24,7 @@ const FIELDS = ['part_type', 'manufacturer', 'model', 'caliber', 'serial_number'
 
 const uploaders = new Map();
 function cardUpload(req, res, next) {
-  const dir = req.app.locals.ctx.uploadDir;
+  const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
       storage: multer.diskStorage({ destination: dir, filename: (r, f, cb) => cb(null, crypto.randomBytes(16).toString('hex')) }),
@@ -59,7 +59,7 @@ function weaponLabel(w) {
 // ---- Våpenliste -------------------------------------------------------------
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const showAll = req.query.alle === '1';
   const where = showAll ? '' : "WHERE w.status != 'avhendet'";
   const all = db.prepare(`SELECT w.*, (SELECT m.first_name || ' ' || m.last_name FROM loans l JOIN members m ON m.id = l.member_id
@@ -79,7 +79,7 @@ router.get('/ny', canEditWeapons, (req, res) => {
 });
 
 router.post('/ny', canEditWeapons, cardUpload, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const kind = KINDS[req.body.kind] ? req.body.kind : 'rifle';
   const w = { kind };
   for (const f of FIELDS) w[f] = str(req.body[f]);
@@ -107,7 +107,7 @@ function ammoStock(db) {
 }
 
 router.get('/ammo', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const year = int(req.query.ar) || fiscalYearOf(db, today());
   const period = fiscalPeriod(db, year);
   const years = [];
@@ -128,7 +128,7 @@ router.get('/ammo', (req, res) => {
 });
 
 router.post('/ammo/typer', canEditAmmo, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   if (name) {
     db.prepare('INSERT INTO ammo_types (name, caliber, unit, price, min_stock) VALUES (?, ?, ?, ?, ?)')
@@ -138,7 +138,7 @@ router.post('/ammo/typer', canEditAmmo, (req, res) => {
 });
 
 router.post('/ammo/typer/:id', canEditAmmo, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   db.prepare('UPDATE ammo_types SET name = COALESCE(?, name), caliber = ?, unit = COALESCE(?, unit), price = ?, min_stock = ?, active = ? WHERE id = ?')
     .run(str(req.body.name), str(req.body.caliber), str(req.body.unit), parseFloat(String(req.body.price || '').replace(',', '.')) || null,
       int(req.body.min_stock), req.body.active === '0' ? 0 : 1, int(req.params.id));
@@ -146,7 +146,7 @@ router.post('/ammo/typer/:id', canEditAmmo, (req, res) => {
 });
 
 router.post('/ammo', canEditAmmo, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const kind = ['kjop', 'salg', 'justering'].includes(req.body.kind) ? req.body.kind : null;
   const type = db.prepare('SELECT * FROM ammo_types WHERE id = ?').get(int(req.body.ammo_type_id));
   let qty = int(req.body.quantity);
@@ -175,12 +175,12 @@ router.post('/ammo', canEditAmmo, (req, res) => {
 });
 
 router.post('/ammo/:id/betalt', canEditAmmo, (req, res) => {
-  req.app.locals.ctx.db.prepare('UPDATE ammo_transactions SET paid = 1 - paid WHERE id = ?').run(int(req.params.id));
+  req.ctx.db.prepare('UPDATE ammo_transactions SET paid = 1 - paid WHERE id = ?').run(int(req.params.id));
   res.redirect('/vapen/ammo');
 });
 
 router.post('/ammo/:id/slett', canEditAmmo, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   db.prepare('DELETE FROM ammo_transactions WHERE id = ?').run(int(req.params.id));
   logActivity(db, req.user.id, 'ammo-slettet', String(req.params.id));
   res.redirect('/vapen/ammo');
@@ -214,7 +214,7 @@ function loanValues(clubName, w, m, loan) {
 }
 
 router.get('/utlan', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const loans = db.prepare(`SELECT l.*, w.kind, w.part_type, w.manufacturer, w.model, w.caliber, w.serial_number, w.card_number,
                                    m.first_name, m.last_name, m.shooter_id
                             FROM loans l JOIN weapons w ON w.id = l.weapon_id JOIN members m ON m.id = l.member_id
@@ -223,12 +223,12 @@ router.get('/utlan', (req, res) => {
 });
 
 router.get('/utlan/mal', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   res.render('weapons/template', { title: 'Mal for utlånserklæring', template: getSetting(db, 'loan_template', DEFAULT_LOAN_TEMPLATE) });
 });
 
 router.post('/utlan/mal', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = req.body.reset === '1' ? DEFAULT_LOAN_TEMPLATE : String(req.body.template || '').replace(/\r\n/g, '\n');
   if (!t.trim()) { req.flash('error', 'Malen kan ikke være tom.'); return res.redirect('/vapen/utlan/mal'); }
   setSetting(db, 'loan_template', t);
@@ -238,14 +238,14 @@ router.post('/utlan/mal', canEditWeapons, (req, res) => {
 });
 
 router.get('/utlan/ny', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const weapons = db.prepare("SELECT * FROM weapons WHERE status = 'aktiv' ORDER BY kind, manufacturer, model").all();
   const members = db.prepare('SELECT id, first_name, last_name, shooter_id, email FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   res.render('weapons/loan-new', { title: 'Ny utlånserklæring', weapons, members, weaponLabel, weaponId: int(req.query.vapen), now: today() });
 });
 
 router.post('/utlan/ny', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const w = db.prepare('SELECT * FROM weapons WHERE id = ?').get(int(req.body.weapon_id));
   const m = db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.body.member_id));
   if (!w || !m) { req.flash('error', 'Velg våpen og skytter.'); return res.redirect('/vapen/utlan/ny'); }
@@ -269,19 +269,19 @@ function loadLoan(db, id) {
 }
 
 router.get('/utlan/:id', (req, res) => {
-  const loan = loadLoan(req.app.locals.ctx.db, int(req.params.id));
+  const loan = loadLoan(req.ctx.db, int(req.params.id));
   if (!loan) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Utlånet finnes ikke.' });
   res.render('weapons/loan', { title: 'Utlånserklæring', loan, weaponLabel, canEdit: hasBoardRole(req.user, 'vapenansvarlig') });
 });
 
 router.get('/utlan/:id/skriv-ut', (req, res) => {
-  const loan = loadLoan(req.app.locals.ctx.db, int(req.params.id));
+  const loan = loadLoan(req.ctx.db, int(req.params.id));
   if (!loan) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Utlånet finnes ikke.' });
   res.render('weapons/loan-print', { title: 'Utlånserklæring', loan, print: true });
 });
 
 router.post('/utlan/:id', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const loan = loadLoan(db, int(req.params.id));
   if (!loan) return res.redirect('/vapen/utlan');
   const text = String(req.body.text || '').replace(/\r\n/g, '\n');
@@ -291,7 +291,7 @@ router.post('/utlan/:id', canEditWeapons, (req, res) => {
 });
 
 router.post('/utlan/:id/retur', canEditWeapons, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const loan = loadLoan(db, int(req.params.id));
   if (!loan) return res.redirect('/vapen/utlan');
   tx(db, () => {
@@ -314,7 +314,7 @@ function loanHtml(loan, clubName) {
 /** Sender erklæringen til skytteren (kopi til avsender) og arkiverer den i mappen «Utlånserklæringer». */
 router.post('/utlan/:id/send', canEditWeapons, async (req, res, next) => {
   try {
-    const { db, mailer, uploadDir } = req.app.locals.ctx;
+    const { db, mailer, uploadDir } = req.ctx;
     const loan = loadLoan(db, int(req.params.id));
     if (!loan) return res.redirect('/vapen/utlan');
     const to = str(req.body.to) || loan.email;
@@ -364,7 +364,7 @@ router.post('/utlan/:id/send', canEditWeapons, async (req, res, next) => {
 // ---- Enkeltvåpen (må stå sist pga. /:id) ------------------------------------
 
 router.get('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const w = db.prepare('SELECT * FROM weapons WHERE id = ?').get(int(req.params.id));
   if (!w) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Våpenet finnes ikke.' });
   const card = w.card_document_id ? db.prepare('SELECT * FROM documents WHERE id = ?').get(w.card_document_id) : null;
@@ -375,7 +375,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/:id', canEditWeapons, cardUpload, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const w = db.prepare('SELECT * FROM weapons WHERE id = ?').get(int(req.params.id));
   if (!w) { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); return res.redirect('/vapen'); }
   const upd = {};

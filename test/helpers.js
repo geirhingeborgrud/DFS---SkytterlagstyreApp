@@ -2,25 +2,27 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { openDb } = require('../src/db');
+const { openPlatform } = require('../src/platform');
 const { createApp } = require('../src/app');
 
 /** Starter appen på tilfeldig port med tom database og simulert e-post. */
 async function startApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-test-'));
-  const db = openDb(path.join(dir, 'test.db'));
+  const platform = openPlatform(dir);
   const sent = [];
   const mailer = {
     configured: true,
     from: 'test@example.com',
     async send(msg) { sent.push(msg); return { status: 'sendt' }; },
   };
-  const app = createApp({ db, mailer, uploadDir: path.join(dir, 'uploads'), sessionSecret: 'test' });
+  const app = createApp({ platform, mailer, sessionSecret: 'test' });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
-    db, sent, base, dir,
-    close: () => new Promise((r) => server.close(() => { fs.rmSync(dir, { recursive: true, force: true }); r(); })),
+    platform, sent, base, dir,
+    /** Databasen til organisasjon nr. 1 (laget som settes opp i testene) */
+    get db() { return platform.orgDb(1); },
+    close: () => new Promise((r) => server.close(() => { platform.close(); fs.rmSync(dir, { recursive: true, force: true }); r(); })),
   };
 }
 

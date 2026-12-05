@@ -8,7 +8,7 @@ const router = express.Router();
 router.use(requireLogin);
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const now = today();
   let year = int(req.query.ar) || Number(now.slice(0, 4));
   let month = int(req.query.mnd) || Number(now.slice(5, 7));

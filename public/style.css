@@ -312,3 +312,10 @@ details.card > summary { cursor: pointer; }
 .doc-page table { width: 100%; border-collapse: collapse; margin: .6rem 0 1rem; }
 .doc-page th, .doc-page td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--border, #ddd); }
 .doc-page ul { padding-left: 1.2rem; }
+
+/* Velg organisasjon og plattform */
+.org-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.org-pick { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: .8rem 1rem; }
+.org-pick:hover, .org-pick.current { border-color: var(--accent, #2f5d46); }
+.org-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.org-row input[type=text] { flex: 1 1 14rem; }

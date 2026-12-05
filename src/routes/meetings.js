@@ -28,7 +28,7 @@ module.exports = function meetingsRouter(type) {
   }
 
   function loadMeeting(req, res) {
-    const m = req.app.locals.ctx.db.prepare('SELECT * FROM meetings WHERE id = ? AND type = ?').get(int(req.params.id), type);
+    const m = req.ctx.db.prepare('SELECT * FROM meetings WHERE id = ? AND type = ?').get(int(req.params.id), type);
     if (!m) res.status(404).render('error', { title: 'Ikke funnet', message: 'Møtet finnes ikke.' });
     return m;
   }
@@ -57,7 +57,7 @@ module.exports = function meetingsRouter(type) {
   }
 
   router.get('/', (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const now = today();
     const upcoming = db.prepare("SELECT * FROM meetings WHERE type = ? AND substr(starts_at,1,10) >= ? AND status != 'gjennomfort' ORDER BY starts_at").all(type, now);
     const past = db.prepare("SELECT * FROM meetings WHERE type = ? AND NOT (substr(starts_at,1,10) >= ? AND status != 'gjennomfort') ORDER BY starts_at DESC").all(type, now);
@@ -75,7 +75,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/ny', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const startsAt = str(req.body.starts_at);
     if (!startsAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(startsAt)) {
       return res.status(400).render('meetings/form', { title: `Nytt ${cfg.one.toLowerCase()}`, meeting: req.body, base, cfg, error: 'Oppgi dato og klokkeslett.' });
@@ -104,7 +104,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.get('/:id', (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const data = meetingData(db, req.user, m);
@@ -129,7 +129,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.get('/:id/kalender.ics', (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const { items, attendees } = meetingData(db, req.user, m);
@@ -149,7 +149,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.get('/:id/protokoll', (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     res.render('meetings/minutes', { title: `Protokoll – ${m.title}`, meeting: m, ...meetingData(db, req.user, m), base, cfg, print: true });
@@ -162,7 +162,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/rediger', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const startsAt = str(req.body.starts_at) || m.starts_at;
@@ -178,7 +178,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/meet', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const meetUrl = str(req.body.meet_url);
@@ -192,7 +192,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/slett', requireRole('admin'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     db.prepare('DELETE FROM meetings WHERE id = ?').run(m.id);
@@ -204,7 +204,7 @@ module.exports = function meetingsRouter(type) {
   // ---- Deltakere ------------------------------------------------------------
 
   router.post('/:id/deltakere', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const ins = db.prepare('INSERT OR IGNORE INTO meeting_attendees (meeting_id, member_id) VALUES (?, ?)');
@@ -215,7 +215,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/deltakere/:memberId/fjern', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     db.prepare('DELETE FROM meeting_attendees WHERE meeting_id = ? AND member_id = ?').run(m.id, int(req.params.memberId));
@@ -225,7 +225,7 @@ module.exports = function meetingsRouter(type) {
   // ---- Saker (saksnummer løper per år: 1/26, 2/26 …) -----------------------
 
   router.post('/:id/saker', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const title = str(req.body.title);
@@ -243,7 +243,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/saker/:itemId', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const item = db.prepare('SELECT * FROM meeting_items WHERE id = ? AND meeting_id = ?').get(int(req.params.itemId), m.id);
@@ -255,7 +255,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/saker/:itemId/slett', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     db.prepare('DELETE FROM meeting_items WHERE id = ? AND meeting_id = ?').run(int(req.params.itemId), m.id);
@@ -265,7 +265,7 @@ module.exports = function meetingsRouter(type) {
   // ---- Dokumenter og oppgaver ------------------------------------------------
 
   router.post('/:id/dokumenter', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(int(req.body.document_id));
@@ -276,7 +276,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/dokumenter/:docId/fjern', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     db.prepare('DELETE FROM meeting_documents WHERE meeting_id = ? AND document_id = ?').run(m.id, int(req.params.docId));
@@ -284,7 +284,7 @@ module.exports = function meetingsRouter(type) {
   });
 
   router.post('/:id/oppgaver', requireRole('styre'), (req, res) => {
-    const { db } = req.app.locals.ctx;
+    const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
     const title = str(req.body.title);

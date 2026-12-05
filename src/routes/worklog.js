@@ -18,7 +18,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Leser filtrene fra adressen. Uten valgt år vises regnskapsåret vi er i nå. */
 function readFilters(req) {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const q = req.query;
   const allYears = q.ar === 'alle';
   const year = allYears ? null : (int(q.ar) || fiscalYearOf(db, today()));
@@ -66,7 +66,7 @@ function yearOptions(db) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const f = readFilters(req);
   const entries = query(db, f);
   const byCategory = new Map();
@@ -94,7 +94,7 @@ router.get('/', (req, res) => {
 });
 
 router.get('/eksport.csv', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const f = readFilters(req);
   const rows = query(db, f).reverse();
   const body = csv(
@@ -110,7 +110,7 @@ router.get('/eksport.csv', (req, res) => {
 
 /** Leser og sjekker felt fra skjemaet. Returnerer { values } eller { error }. */
 function readEntry(req) {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const date = str(req.body.done_date);
   if (!date || !ISO.test(date)) return { error: 'Velg en gyldig dato.' };
   if (date > today()) return { error: 'Datoen kan ikke være frem i tid. Arbeidsloggen er for arbeid som er utført.' };
@@ -141,7 +141,7 @@ function back(req, extra = '') {
 }
 
 router.post('/', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const { values: v, error } = readEntry(req);
   if (error) { req.flash('error', error); return res.redirect(back(req)); }
   const r = db.prepare(`INSERT INTO work_log (done_date, category_id, performed_by, performed_name, content, reference, task_id, task_title, source, created_by)
@@ -155,7 +155,7 @@ router.post('/', requireRole('styre'), (req, res) => {
 // ---- Kategorier (Skytterlagadmin) -------------------------------------------------
 
 router.post('/kategorier', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   if (!name) { req.flash('error', 'Kategorien må ha et navn.'); return res.redirect('/arbeidslogg#kategorier'); }
   if (db.prepare('SELECT 1 FROM work_log_categories WHERE name = ? COLLATE NOCASE').get(name)) {
@@ -169,7 +169,7 @@ router.post('/kategorier', requireRole('admin'), (req, res) => {
 });
 
 router.post('/kategorier/:id', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = db.prepare('SELECT * FROM work_log_categories WHERE id = ?').get(int(req.params.id));
   if (!c) return res.redirect('/arbeidslogg#kategorier');
   const name = str(req.body.name) || c.name;
@@ -186,7 +186,7 @@ router.post('/kategorier/:id', requireRole('admin'), (req, res) => {
 // ---- Endre og slette logglinjer ---------------------------------------------------
 
 router.post('/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const e = db.prepare('SELECT * FROM work_log WHERE id = ?').get(int(req.params.id));
   if (!e) return res.redirect(back(req));
   if (!workLog.canEditEntry(req.user, e)) {
@@ -206,7 +206,7 @@ router.post('/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const e = db.prepare('SELECT * FROM work_log WHERE id = ?').get(int(req.params.id));
   if (e) {
     db.prepare('DELETE FROM work_log WHERE id = ?').run(e.id);

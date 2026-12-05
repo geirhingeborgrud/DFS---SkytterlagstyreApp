@@ -18,7 +18,7 @@ const router = express.Router();
 router.use(requireLogin, requireRole('admin'));
 
 router.get('/', (req, res) => {
-  const { db, mailer } = req.app.locals.ctx;
+  const { db, mailer } = req.ctx;
   const folders = db.prepare(`SELECT f.*, p.name AS parent_name, (SELECT COUNT(*) FROM documents d WHERE d.folder_id = f.id) AS docs
                               FROM folders f LEFT JOIN folders p ON p.id = f.parent_id
                               WHERE f.parent_id IS NULL OR p.parent_id IS NULL
@@ -32,9 +32,12 @@ router.get('/', (req, res) => {
 });
 
 router.post('/innstillinger', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const club = str(req.body.club);
-  if (club) setSetting(db, 'club_name', club);
+  if (club) {
+    setSetting(db, 'club_name', club);
+    req.ctx.platform.renameOrg(req.ctx.org.id, club);
+  }
   if (FISCAL_OPTIONS[req.body.fiscal_start]) setSetting(db, 'fiscal_start_month', String(Number(req.body.fiscal_start)));
   logActivity(db, req.user.id, 'innstillinger', club);
   req.flash('ok', 'Innstillingene er lagret.');
@@ -43,7 +46,7 @@ router.post('/innstillinger', (req, res) => {
 
 // Sikkerhetskopi: database (og vedlegg) som zip. POST + CSRF, slik at nedlasting ikke kan utløses av en lenke.
 router.post('/sikkerhetskopi', async (req, res, next) => {
-  const { db, uploadDir } = req.app.locals.ctx;
+  const { db, uploadDir } = req.ctx;
   const withUploads = req.body.vedlegg === '1';
   const readableOnly = req.body.type === 'lesbar';
   const wantReadable = readableOnly || req.body.lesbar === '1';
@@ -67,7 +70,7 @@ const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
-  const { db, uploadDir } = req.app.locals.ctx;
+  const { db, uploadDir } = req.ctx;
   const old = getSetting(db, 'logo_file');
   if (req.body.remove === '1') {
     setSetting(db, 'logo_file', null);
@@ -87,7 +90,7 @@ router.post('/logo', logoUpload.single('logo'), verifyCsrf, (req, res) => {
 });
 
 router.post('/mapper', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   const parentId = int(req.body.parent_id);
   if (name && !db.prepare('SELECT 1 FROM folders WHERE name = ? AND parent_id IS ?').get(name, parentId)) {
@@ -98,7 +101,7 @@ router.post('/mapper', (req, res) => {
 });
 
 router.post('/mapper/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   if (name) {
     try {
@@ -109,7 +112,7 @@ router.post('/mapper/:id', (req, res) => {
 });
 
 router.post('/mapper/:id/slett', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const f = db.prepare('SELECT * FROM folders WHERE id = ?').get(int(req.params.id));
   if (f && f.key) { req.flash('error', 'Systemmapper kan ikke slettes.'); return res.redirect('/admin#mapper'); }
   if (f && db.prepare('SELECT 1 FROM folders WHERE parent_id = ?').get(f.id)) { req.flash('error', 'Mappen har undermapper. Slett dem først.'); return res.redirect('/admin#mapper'); }

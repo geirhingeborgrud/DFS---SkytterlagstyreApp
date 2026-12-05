@@ -72,7 +72,7 @@ function yearName(db, year) { return fiscalPeriod(db, year).name; }
 function validYear(y) { return y && y >= 2000 && y <= 2100; }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const current = Number(today().slice(0, 4));
   const year = int(req.query.ar) || defaultYear(db);
   const f = res.locals.canWrite ? folders(db, year) : {
@@ -190,7 +190,7 @@ function saveDraft(db, uploadDir, user, folderId, title, rtf) {
 }
 
 router.post('/:year/utkast', requireRole('styre'), (req, res) => {
-  const { db, uploadDir } = req.app.locals.ctx;
+  const { db, uploadDir } = req.ctx;
   const year = int(req.params.year);
   if (!year || year < 2000 || year > 2100) return res.redirect('/arsdokumenter');
   const f = folders(db, year);
@@ -206,12 +206,12 @@ router.post('/:year/utkast', requireRole('styre'), (req, res) => {
 // ---- Årsberetningen og avsnittene fra valgkomité, ungdomsleder og revisor -----------
 
 router.get('/beretning/:section', (req, res) => {
-  const year = validYear(int(req.query.ar)) ? int(req.query.ar) : defaultYear(req.app.locals.ctx.db);
+  const year = validYear(int(req.query.ar)) ? int(req.query.ar) : defaultYear(req.ctx.db);
   res.redirect(`/arsdokumenter/${year}/beretning/${encodeURIComponent(req.params.section)}`);
 });
 
 router.get('/:year/beretning', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const year = int(req.params.year);
   if (!validYear(year)) return res.redirect('/arsdokumenter');
   res.render('yearly-report', { title: `Årsberetning ${yearName(db, year)}`, year, blocks: beretningBlocks(db, year, res.locals.clubName) });
@@ -228,7 +228,7 @@ function loadSection(req, res) {
 }
 
 router.get('/:year/beretning/:section', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const ctx = loadSection(req, res);
   if (!ctx) return;
   const sec = sections.getSection(db, ctx.year, ctx.key);
@@ -252,7 +252,7 @@ router.get('/:year/beretning/:section', (req, res) => {
 });
 
 router.post('/:year/beretning/:section', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const ctx = loadSection(req, res);
   if (!ctx) return;
   if (!ctx.canEdit) {

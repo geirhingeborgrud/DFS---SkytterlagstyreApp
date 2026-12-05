@@ -26,7 +26,7 @@ function canTick(req, role) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const holders = db.prepare(`SELECT r.role, m.first_name, m.last_name FROM member_roles r JOIN members m ON m.id = r.member_id WHERE m.active = 1`).all();
   const counts = db.prepare(`SELECT c.role, COUNT(i.id) AS total, SUM(i.done_at IS NOT NULL) AS done
                              FROM checklists c LEFT JOIN checklist_items i ON i.checklist_id = c.id GROUP BY c.role`).all();
@@ -42,7 +42,7 @@ router.get('/', (req, res) => {
 });
 
 router.get('/:role', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   const folderId = ensureSubfolder(db, 'stillingsinstrukser', BOARD_ROLES[role]);
@@ -57,7 +57,7 @@ router.get('/:role', (req, res) => {
 });
 
 router.post('/:role/sjekklister', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   const title = str(req.body.title);
@@ -77,7 +77,7 @@ function loadList(db, role, id) {
 }
 
 router.post('/:role/sjekklister/:id/punkt', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   const list = loadList(db, role, int(req.params.id));
@@ -90,7 +90,7 @@ router.post('/:role/sjekklister/:id/punkt', requireRole('styre'), (req, res) => 
 });
 
 router.post('/:role/punkt/:itemId/kryss', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   if (!canTick(req, role)) return res.status(403).render('error', { title: 'Ingen tilgang', message: 'Du kan ikke krysse av i denne sjekklisten.' });
@@ -103,7 +103,7 @@ router.post('/:role/punkt/:itemId/kryss', (req, res) => {
 });
 
 router.post('/:role/punkt/:itemId/slett', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   db.prepare(`DELETE FROM checklist_items WHERE id = ? AND checklist_id IN (SELECT id FROM checklists WHERE role = ?)`).run(int(req.params.itemId), role);
@@ -111,7 +111,7 @@ router.post('/:role/punkt/:itemId/slett', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:role/sjekklister/:id/nullstill', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   const list = loadList(db, role, int(req.params.id));
@@ -123,7 +123,7 @@ router.post('/:role/sjekklister/:id/nullstill', requireRole('styre'), (req, res)
 });
 
 router.post('/:role/sjekklister/:id/slett', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const role = loadRole(req, res);
   if (!role) return;
   db.prepare('DELETE FROM checklists WHERE id = ? AND role = ?').run(int(req.params.id), role);

@@ -55,6 +55,8 @@
       <div class="me">
         <span class="dot online"></span><a href="/profil"><%= currentUser.name %></a><br>
         <span class="small"><%= ROLE_LABELS[currentUser.role] %><% if (currentUser.boardRoles && currentUser.boardRoles.length) { %> · <%= currentUser.boardRoles.map(r => BOARD_ROLES[r]).join(', ') %><% } %></span><br>
+        <% if (myOrgs.length > 1) { %><a class="small" href="/organisasjon">Bytt organisasjon</a><br><% } %>
+        <% if (currentUser.platformAdmin) { %><a class="small" href="/plattform">Plattform</a><br><% } %>
         <form method="post" action="/logg-ut"><input type="hidden" name="_csrf" value="<%= csrfToken() %>"><button type="submit">Logg ut</button></form>
       </div>
       <div class="app-version" title="Versjon av styreappen"><%= appVersion.label %> · <a href="/sikkerhet">Sikkerhet og personvern</a></div>

@@ -27,11 +27,15 @@ function boardMembers(db) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const board = boardMembers(db);
-  const users = db.prepare(`SELECT u.id, u.name, u.email, u.phone, u.role, u.active, u.last_seen, u.member_id,
-                                   u.password_hash IS NOT NULL AS has_password, u.totp_enabled
-                            FROM users u ORDER BY u.active DESC, u.name`).all();
+  const { platform } = req.ctx;
+  const users = db.prepare(`SELECT u.id, u.name, u.email, u.phone, u.role, u.active, u.last_seen, u.member_id
+                            FROM users u ORDER BY u.active DESC, u.name`).all()
+    .map((u) => {
+      const a = platform.account(u.id) || {};
+      return { ...u, has_password: !!a.password_hash, totp_enabled: a.totp_enabled || 0, otherOrgs: platform.membershipCount(u.id) - 1 };
+    });
   const linkedIds = new Set(users.map((u) => u.member_id).filter(Boolean));
   const members = db.prepare('SELECT id, first_name, last_name, email FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   const unlinkedBoard = board.filter((m) => !linkedIds.has(m.id));
@@ -58,14 +62,14 @@ function ensureCommittee(db, name) {
 // ---- Utvalg -------------------------------------------------------------------
 
 router.post('/utvalg', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   if (name) ensureCommittee(db, name);
   res.redirect('/styret#utvalg');
 });
 
 router.post('/utvalg/:id', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = db.prepare('SELECT * FROM committees WHERE id = ?').get(int(req.params.id));
   if (!c) return res.redirect('/styret#utvalg');
   if (req.body.delete === '1') {
@@ -96,7 +100,7 @@ router.get('/importer-verv', requireRole('admin'), (req, res) => {
 
 /** Steg 1: tolk innlimt tekst eller fil og vis forhåndsvisning med forslag til medlem og verv. */
 router.post('/importer-verv', requireRole('admin'), textUpload.single('file'), verifyCsrf, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const text = req.file ? readUpload(req.file.buffer) : String(req.body.text || '');
   const parsed = parseVerv(text);
   if (!parsed.length) {
@@ -113,7 +117,7 @@ router.post('/importer-verv', requireRole('admin'), textUpload.single('file'), v
 
 /** Steg 2: lagre verv og utvalgsmedlemskap for radene som er valgt. */
 router.post('/importer-verv/lagre', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const rows = req.session.vervImport;
   if (!Array.isArray(rows)) { req.flash('error', 'Forhåndsvisningen er utløpt. Lim inn teksten på nytt.'); return res.redirect('/styret/importer-verv'); }
   const chosen = asArray(req.body.include).map(Number);
@@ -151,16 +155,22 @@ router.post('/importer-verv/lagre', requireRole('admin'), (req, res) => {
 });
 
 async function sendInvite(req, res, user) {
-  const { db, mailer } = req.app.locals.ctx;
-  const token = issueInvite(db, user.id);
-  const link = `${baseUrl(req)}/invitasjon/${token}`;
+  const { platform, mailer, org } = req.ctx;
+  const acc = platform.account(user.id);
+  let link;
+  let text;
+  if (acc && acc.password_hash) {
+    // Personen har allerede konto (f.eks. fra et annet styre): bare fortell at tilgangen er gitt
+    link = `${baseUrl(req)}/logg-inn`;
+    text = `Hei ${user.name}!\n\n${req.user.name} har gitt deg tilgang til StyreAppen for ${res.locals.clubName}.\n\nLogg inn som vanlig med kontoen du har fra før:\n${link}\n\nEr du med i flere styrer, velger du organisasjon etter innlogging.\n\nMed vennlig hilsen\n${res.locals.clubName}`;
+  } else {
+    const token = issueInvite(platform, user.id, org.id);
+    link = `${baseUrl(req)}/invitasjon/${token}`;
+    text = `Hei ${user.name}!\n\n${req.user.name} har gitt deg tilgang til StyreAppen for ${res.locals.clubName}.\n\nVelg passord her (lenken er gyldig i 7 dager):\n${link}\n\nMed vennlig hilsen\n${res.locals.clubName}`;
+  }
   let sent = false;
   try {
-    const r = await mailer.send({
-      to: user.email,
-      subject: `Invitasjon til styreappen for ${res.locals.clubName}`,
-      text: `Hei ${user.name}!\n\n${req.user.name} har gitt deg tilgang til styreappen for ${res.locals.clubName}.\n\nVelg passord her (lenken er gyldig i 7 dager):\n${link}\n\nMed vennlig hilsen\n${res.locals.clubName}`,
-    });
+    const r = await mailer.send({ to: user.email, subject: `Invitasjon til StyreAppen for ${res.locals.clubName}`, text });
     sent = r.status === 'sendt';
   } catch (e) {
     console.error('Invitasjon feilet:', e.message);
@@ -172,7 +182,7 @@ async function sendInvite(req, res, user) {
 /** Gi innloggingstilgang – enten fra et medlem i registeret eller med navn/e-post direkte. */
 router.post('/brukere', requireRole('admin'), async (req, res, next) => {
   try {
-    const { db } = req.app.locals.ctx;
+    const { db, platform, org } = req.ctx;
     const member = int(req.body.member_id) ? db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.body.member_id)) : null;
     const name = str(req.body.name) || (member && fullName(member));
     const email = str(req.body.email) || (member && member.email);
@@ -187,19 +197,18 @@ router.post('/brukere', requireRole('admin'), async (req, res, next) => {
     if (member && db.prepare('SELECT 1 FROM users WHERE member_id = ?').get(member.id)) {
       req.flash('error', 'Dette medlemmet har allerede en bruker.'); return res.redirect('/styret');
     }
-    const r = db.prepare('INSERT INTO users (name, email, role, phone, member_id) VALUES (?, ?, ?, ?, ?)')
-      .run(name, email, role, member ? member.phone : null, member ? member.id : null);
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
+    const { accountId } = platform.addMember(org.id, { name, email, role, phone: member ? member.phone : null, memberId: member ? member.id : null });
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(accountId);
     await sendInvite(req, res, user);
-    logActivity(db, req.user.id, 'bruker-opprettet', `${name} (${role})`);
-    req.flash('ok', `${name} har fått tilgang.`);
+    logActivity(db, req.user.id, 'bruker-opprettet', `${user.name} (${role})`);
+    req.flash('ok', `${user.name} har fått tilgang.`);
     res.redirect('/styret');
   } catch (e) { next(e); }
 });
 
 router.post('/brukere/:id/inviter', requireRole('admin'), async (req, res, next) => {
   try {
-    const user = req.app.locals.ctx.db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(int(req.params.id));
+    const user = req.ctx.db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(int(req.params.id));
     if (!user) return res.redirect('/styret');
     await sendInvite(req, res, user);
     res.redirect('/styret');
@@ -207,9 +216,10 @@ router.post('/brukere/:id/inviter', requireRole('admin'), async (req, res, next)
 });
 
 router.post('/brukere/:id', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db, platform, org } = req.ctx;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
   if (!user) return res.redirect('/styret');
+  const acc = platform.account(user.id);
   const role = ROLES.includes(req.body.role) ? req.body.role : user.role;
   const active = req.body.active === '1' ? 1 : 0;
   // Hindre at siste aktive administrator mister rettighetene
@@ -217,41 +227,57 @@ router.post('/brukere/:id', requireRole('admin'), (req, res) => {
     const admins = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1").get().n;
     if (admins <= 1) { req.flash('error', 'Laget må ha minst én aktiv administrator.'); return res.redirect('/styret'); }
   }
+  const name = str(req.body.name) || user.name;
   const email = str(req.body.email) || user.email;
-  if (db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(email, user.id)) {
+  const accountChange = name !== acc.name || email.toLowerCase() !== acc.email.toLowerCase();
+  // Navn og e-post hører til kontoen. Er personen også med i andre organisasjoner, kan bare personen selv endre dem.
+  if (accountChange && platform.membershipCount(user.id) > 1) {
+    req.flash('error', `${user.name} er også med i andre organisasjoner. Navn og e-post endres av personen selv under «Min profil».`);
+    return res.redirect('/styret');
+  }
+  if (email.toLowerCase() !== acc.email.toLowerCase() && platform.accountByEmail(email)) {
     req.flash('error', 'E-postadressen er i bruk av en annen bruker.'); return res.redirect('/styret');
   }
   const memberId = int(req.body.member_id);
   if (memberId && db.prepare('SELECT 1 FROM users WHERE member_id = ? AND id != ?').get(memberId, user.id)) {
     req.flash('error', 'Medlemmet er allerede koblet til en annen bruker.'); return res.redirect('/styret');
   }
-  db.prepare('UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, member_id = ? WHERE id = ?')
-    .run(str(req.body.name) || user.name, email, str(req.body.phone), role, active, memberId, user.id);
-  if (!active) security.endSessions(db, user.id);
+  if (accountChange) {
+    platform.db.prepare('UPDATE accounts SET name = ?, email = ? WHERE id = ?').run(name, email, user.id);
+    platform.syncUser(org.id, user.id);
+  }
+  db.prepare('UPDATE users SET phone = ?, role = ?, active = ?, member_id = ? WHERE id = ?')
+    .run(str(req.body.phone), role, active, memberId, user.id);
+  if (!active) security.endSessions(req, user.id, null, org.id);
   logActivity(db, req.user.id, 'bruker-endret', `${user.name}: ${role}${active ? '' : ', deaktivert'}`);
   // Varsle brukeren om endret tilgangsnivå (til gammel adresse hvis e-posten også ble endret)
   if (role !== user.role) {
     security.notifyUser(req, user, 'tilgangsnivået ditt er endret', [
-      `${req.user.name} har endret tilgangsnivået ditt i styreappen fra «${ROLE_LABELS[user.role]}» til «${ROLE_LABELS[role]}».`,
-      ...(role === 'admin' && !user.totp_enabled ? ['', 'Som Skytterlagadmin må du slå på tofaktorinnlogging neste gang du logger inn.'] : []),
+      `${req.user.name} har endret tilgangsnivået ditt i StyreAppen for ${res.locals.clubName} fra «${ROLE_LABELS[user.role]}» til «${ROLE_LABELS[role]}».`,
+      ...(role === 'admin' && !acc.totp_enabled ? ['', 'Som administrator må du slå på tofaktorinnlogging neste gang du logger inn.'] : []),
     ]);
   }
   if (email.toLowerCase() !== user.email.toLowerCase()) {
     security.notifyUser(req, user, 'e-postadressen din er endret', [`${req.user.name} har endret e-postadressen for innlogging fra ${user.email} til ${email}.`]);
   }
   if (user.active && !active) {
-    security.notifyUser(req, user, 'tilgangen din er stengt', [`${req.user.name} har deaktivert brukeren din i styreappen.`]);
+    security.notifyUser(req, user, 'tilgangen din er stengt', [`${req.user.name} har deaktivert brukeren din i StyreAppen for ${res.locals.clubName}.`]);
   }
   req.flash('ok', `${user.name} er oppdatert.`);
   res.redirect('/styret');
 });
 
 router.post('/brukere/:id/nullstill-tofaktor', requireRole('admin'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db, platform } = req.ctx;
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(int(req.params.id));
   if (!user || user.id === req.user.id) return res.redirect('/styret');
-  db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?').run(user.id);
-  security.endSessions(db, user.id);
+  // Tofaktor hører til kontoen. Er personen med i flere organisasjoner, må plattformadministrator nullstille.
+  if (platform.membershipCount(user.id) > 1 && !req.user.platformAdmin) {
+    req.flash('error', `${user.name} er også med i andre organisasjoner. Be plattformadministrator om å nullstille tofaktor.`);
+    return res.redirect('/styret');
+  }
+  platform.db.prepare('UPDATE accounts SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?').run(user.id);
+  security.endSessions(req, user.id);
   logActivity(db, req.user.id, 'tofaktor-nullstilt', user.name);
   security.notifyUser(req, user, 'tofaktorinnlogging er nullstilt', [
     `${req.user.name} har nullstilt tofaktorinnloggingen din (f.eks. fordi du har fått ny mobil).`,

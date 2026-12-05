@@ -21,7 +21,7 @@ router.use(requireLogin);
 const MAX_FILE = 25 * 1024 * 1024;
 const uploaders = new Map();
 function upload(req, res, next) {
-  const dir = req.app.locals.ctx.uploadDir;
+  const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
       storage: multer.diskStorage({
@@ -43,7 +43,7 @@ function upload(req, res, next) {
 }
 
 function loadDoc(req, res, required) {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = db.prepare(`SELECT d.*, f.name AS folder_name, u.name AS owner_name
                           FROM documents d LEFT JOIN folders f ON f.id = d.folder_id
                           LEFT JOIN users u ON u.id = d.owner_id WHERE d.id = ?`).get(int(req.params.id));
@@ -73,7 +73,7 @@ const ACCESS = ['none', 'read', 'edit'];
 // ---- Liste ----------------------------------------------------------------
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const folderId = int(req.query.mappe);
   const q = str(req.query.q);
   const tree = folderTree(db);
@@ -90,12 +90,12 @@ router.get('/', (req, res) => {
 // ---- Nytt dokument ----------------------------------------------------------
 
 router.get('/ny', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   res.render('documents/new', { title: 'Last opp dokument', folders: folderTree(db), folderId: int(req.query.mappe), retur: safeReturn(req.query.retur) });
 });
 
 router.post('/ny', requireRole('styre'), upload, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   if (!req.file) { req.flash('error', 'Velg en fil å laste opp.'); return res.redirect('/dokumenter/ny'); }
   const title = str(req.body.title) || path.parse(req.file.originalname).name;
   const access = ACCESS.includes(req.body.default_access) ? req.body.default_access : 'read';
@@ -116,7 +116,7 @@ router.post('/ny', requireRole('styre'), upload, (req, res) => {
 // ---- Vis --------------------------------------------------------------------
 
 router.get('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = loadDoc(req, res, 'read');
   if (!doc) return;
   const versions = db.prepare(`SELECT v.*, u.name AS uploader FROM document_versions v
@@ -136,7 +136,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.get('/:id/last-ned', (req, res) => {
-  const { db, uploadDir } = req.app.locals.ctx;
+  const { db, uploadDir } = req.ctx;
   const doc = loadDoc(req, res, 'read');
   if (!doc) return;
   const versionNo = int(req.query.versjon);
@@ -161,7 +161,7 @@ router.get('/:id/last-ned', (req, res) => {
 // ---- Rediger ----------------------------------------------------------------
 
 router.post('/:id/ny-versjon', upload, (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = loadDoc(req, res, 'edit');
   if (!doc) { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); return; }
   if (!req.file) { req.flash('error', 'Velg en fil.'); return res.redirect(`/dokumenter/${doc.id}`); }
@@ -172,7 +172,7 @@ router.post('/:id/ny-versjon', upload, (req, res) => {
 });
 
 router.post('/:id/rediger', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = loadDoc(req, res, 'edit');
   if (!doc) return;
   const title = str(req.body.title) || doc.title;
@@ -183,7 +183,7 @@ router.post('/:id/rediger', (req, res) => {
 });
 
 router.post('/:id/tilgang', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = loadDoc(req, res, 'owner');
   if (!doc) return;
   const access = ACCESS.includes(req.body.default_access) ? req.body.default_access : doc.default_access;
@@ -208,7 +208,7 @@ router.post('/:id/tilgang', (req, res) => {
 });
 
 router.post('/:id/eier', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const doc = loadDoc(req, res, 'owner');
   if (!doc) return;
   const newOwner = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(int(req.body.owner_id));
@@ -226,7 +226,7 @@ router.post('/:id/eier', (req, res) => {
 });
 
 router.post('/:id/slett', (req, res) => {
-  const { db, uploadDir } = req.app.locals.ctx;
+  const { db, uploadDir } = req.ctx;
   const doc = loadDoc(req, res, 'owner');
   if (!doc) return;
   const files = db.prepare('SELECT stored_name FROM document_versions WHERE document_id = ?').all(doc.id);

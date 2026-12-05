@@ -41,7 +41,7 @@ async function enableTwoFactor(client) {
 }
 
 function inviteToken(email) {
-  return app.db.prepare('SELECT invite_token FROM users WHERE email = ?').get(email).invite_token;
+  return app.platform.db.prepare('SELECT invite_token FROM accounts WHERE email = ?').get(email).invite_token;
 }
 
 async function loginAs(email, password = 'passord-som-er-langt') {
@@ -543,7 +543,7 @@ test('les inn styre og utvalg fra tekst kopiert fra MittDFS', async () => {
   assert.match(prev.text, /Funnet via Skytter-ID/);
   assert.match(prev.text, /Stevneutvalg/);
   // Ta med alle rader med medlem; behold forslagene
-  const rows = app.db.prepare("SELECT data FROM sessions").all().map((x) => JSON.parse(x.data)).find((d) => d.vervImport).vervImport;
+  const rows = app.platform.db.prepare("SELECT data FROM sessions").all().map((x) => JSON.parse(x.data)).find((d) => d.vervImport).vervImport;
   const include = rows.map((r, i) => (r.memberId && (r.boardRole || r.committee) ? i : null)).filter((x) => x !== null);
   const member = {};
   rows.forEach((r, i) => { member[i] = r.memberId || ''; });
@@ -846,7 +846,7 @@ test('sikkerhetskopi: Skytterlagadmin laster ned database og vedlegg som zip', a
   const files = unzip(full.buf);
   assert.match(files['LESMEG.txt'].toString(), /Slik legges kopien tilbake/);
   const uploads = Object.keys(files).filter((n) => n.startsWith('uploads/'));
-  assert.equal(uploads.length, fs.readdirSync(path.join(app.dir, 'uploads')).length);
+  assert.equal(uploads.length, fs.readdirSync(app.platform.uploadDir(1)).length);
   assert.ok(uploads.length > 0);
   // Databasen i kopien kan åpnes, har dataene, men ingen innloggingsøkter
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-restore-'));
@@ -854,7 +854,7 @@ test('sikkerhetskopi: Skytterlagadmin laster ned database og vedlegg som zip', a
   const copy = new DatabaseSync(path.join(dir, 'styreapp.db'));
   assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM members').get().n, app.db.prepare('SELECT COUNT(*) AS n FROM members').get().n);
   assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);
-  assert.ok(app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n > 0, 'appens egne økter skal ikke røres');
+  assert.ok(app.platform.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n > 0, 'appens egne økter skal ikke røres');
   copy.close();
   fs.rmSync(dir, { recursive: true, force: true });
   // Bare databasen
@@ -941,7 +941,7 @@ test('sikkerhet: tofaktor ved innlogging, reservekoder og krav for Skytterlagadm
   // Skytterlagadmin kan ikke slå av tofaktor
   await c.get('/profil/tofaktor');
   await c.post('/profil/tofaktor', { action: 'slaav', password: 'hemmelig-passord', code: totp.generate(adaSecret, Date.now() - 30000) });
-  assert.equal(app.db.prepare("SELECT totp_enabled FROM users WHERE email = 'ada@example.com'").get().totp_enabled, 1);
+  assert.equal(app.platform.db.prepare("SELECT totp_enabled FROM accounts WHERE email = 'ada@example.com'").get().totp_enabled, 1);
 
   // Kari (tillitsvalgt) slår på tofaktor frivillig, logger inn med reservekode, og slår det av igjen
   const kari = await loginAs('kari@example.com');
@@ -963,7 +963,7 @@ test('sikkerhet: tofaktor ved innlogging, reservekoder og krav for Skytterlagadm
   app.sent.length = 0;
   await A.get('/styret');
   await A.post(`/styret/brukere/${kariId}/nullstill-tofaktor`, {});
-  assert.equal(app.db.prepare('SELECT totp_enabled FROM users WHERE id = ?').get(kariId).totp_enabled, 0);
+  assert.equal(app.platform.db.prepare('SELECT totp_enabled FROM accounts WHERE id = ?').get(kariId).totp_enabled, 0);
   assert.equal((await k2.get('/')).location, '/logg-inn');
   assert.ok(app.sent.some((m) => m.to === 'kari@example.com' && /tofaktorinnlogging er nullstilt/.test(m.subject)));
   assert.ok(secret);
@@ -1006,10 +1006,10 @@ test('sikkerhet: e-postvarsler, utlogging ved inaktivitet og HSTS', async () => 
 
   // Automatisk utlogging etter 8 timer uten aktivitet
   const sid = decodeURIComponent(kari.jar.get('styreapp.sid')).slice(2).split('.')[0];
-  const row = app.db.prepare('SELECT data FROM sessions WHERE sid = ?').get(sid);
+  const row = app.platform.db.prepare('SELECT data FROM sessions WHERE sid = ?').get(sid);
   const data = JSON.parse(row.data);
   data.lastActivity = Date.now() - 9 * 3600 * 1000;
-  app.db.prepare('UPDATE sessions SET data = ? WHERE sid = ?').run(JSON.stringify(data), sid);
+  app.platform.db.prepare('UPDATE sessions SET data = ? WHERE sid = ?').run(JSON.stringify(data), sid);
   const timedOut = await kari.get('/dokumenter');
   assert.equal(timedOut.location, '/logg-inn');
   assert.match((await kari.get('/logg-inn')).text, /logget ut etter 8 timer uten aktivitet/);
@@ -1264,4 +1264,113 @@ test('hjelpefunksjoner: Google Kalender-lenke, ICS og RTF', () => {
   assert.match(ics, /DTEND;TZID=Europe\/Oslo:20261204T013000/);
   assert.match(ics, /SUMMARY:Møte\\; test/);
   assert.match(toRtf([{ p: 'Ærlig {test}' }]), /\\u198\?rlig \\\{test\\\}/);
+});
+
+test('flere organisasjoner: plattformadmin oppretter lag, felles konto velger organisasjon, og data holdes adskilt', async () => {
+  // Ada er plattformadministrator (første administrator ved oppsett) og har tofaktor
+  const plat = await A.get('/plattform');
+  assert.equal(plat.status, 200);
+  assert.match(plat.text, /Østre Bærum Skytterlag/);
+  const created = await A.post('/plattform/organisasjoner', { name: 'Testforeningen', org_type: 'forening', admin_name: 'Ola Leder', admin_email: 'ola@example.com' });
+  assert.equal(created.status, 302);
+  const org2 = app.platform.orgs().find((o) => o.name === 'Testforeningen');
+  assert.ok(org2);
+  assert.equal(org2.org_type, 'forening');
+  assert.ok(app.sent.some((m) => m.to === 'ola@example.com' && /Testforeningen er opprettet/.test(m.subject)));
+
+  // Ola velger passord via invitasjonen og havner rett i sin organisasjon (ikke spurt om Skytter-ID)
+  const tok = inviteToken('ola@example.com');
+  const ola = new Client(app.base);
+  const form = await ola.get(`/invitasjon/${tok}`);
+  assert.doesNotMatch(form.text, /Skytter-ID/);
+  await ola.post(`/invitasjon/${tok}`, { password: 'passord-som-er-langt', password2: 'passord-som-er-langt' });
+  assert.match((await ola.get('/profil/tofaktor')).text, /Testforeningen/);
+  // Administrator må ha tofaktor før noe annet
+  assert.equal((await ola.get('/plattform')).location, '/profil/tofaktor');
+  await enableTwoFactor(ola);
+
+  // Ola ser ikke Østre Bærums dokumenter, møter eller medlemmer
+  const odb2 = app.platform.orgDb(org2.id);
+  assert.equal(odb2.prepare('SELECT COUNT(*) AS n FROM members').get().n, 0);
+  assert.notEqual(app.platform.uploadDir(org2.id), app.platform.uploadDir(1));
+  assert.equal((await ola.get('/plattform')).status, 403);
+
+  // Ada legges til i Testforeningen med eksisterende konto, og må velge organisasjon ved neste innlogging
+  app.platform.addMember(org2.id, { name: 'Ada Admin', email: 'ada@example.com', role: 'les' });
+  const adaId = app.platform.accountByEmail('ada@example.com').id;
+  assert.equal(app.platform.accountOrgs(adaId).length, 2);
+  const c = new Client(app.base);
+  await c.get('/logg-inn');
+  await c.post('/logg-inn', { email: 'ada@example.com', password: 'hemmelig-passord' });
+  // Tidligere tester har brukt opp kodene i tidsvinduet; nullstill sist brukte steg
+  app.platform.db.prepare('UPDATE accounts SET totp_last_step = NULL WHERE id = ?').run(adaId);
+  await c.get('/logg-inn/kode');
+  const two = await c.post('/logg-inn/kode', { code: totp.generate(adaSecret) });
+  assert.equal(two.location, '/organisasjon');
+  const pick = await c.get('/organisasjon');
+  assert.match(pick.text, /Testforeningen/);
+  assert.match(pick.text, /Østre Bærum Skytterlag/);
+  assert.equal((await c.get('/')).location, '/organisasjon');
+  await c.post(`/organisasjon/${org2.id}`, {});
+  const home = await c.get('/');
+  assert.equal(home.status, 200);
+  assert.match(home.text, /Testforeningen/);
+  // Ada er bare lesebruker i Testforeningen og kan ikke administrere den
+  assert.equal((await c.get('/admin')).status, 403);
+  // Kan ikke bytte til en organisasjon hen ikke er medlem i
+  await c.post('/organisasjon/9999', {});
+  assert.match((await c.get('/')).text, /Testforeningen/);
+
+  // Ola (admin i Testforeningen) kan ikke endre e-posten til Ada, som også er i et annet styre
+  await ola.get('/styret');
+  const r = await ola.post(`/styret/brukere/${adaId}`, { name: 'Hacket', email: 'hacker@example.com', role: 'les', active: '1' });
+  assert.ok(r.status >= 300);
+  assert.equal(app.platform.account(adaId).email, 'ada@example.com');
+
+  // Avsluttet organisasjon: ingen kommer inn lenger
+  await A.post(`/plattform/organisasjoner/${org2.id}`, { name: 'Testforeningen', org_type: 'forening', status: 'avsluttet' });
+  const after = await ola.get('/');
+  assert.equal(after.status, 302);
+  // Navnet på laget følger med til plattformen når administrator endrer det
+  const name = app.platform.org(1).name;
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Østre Bærum Skytterlag' });
+  assert.equal(app.platform.org(1).name, name);
+});
+
+test('migrering: eldre installasjon med ett lag blir organisasjon nr. 1, og passord flyttes til plattformen', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { openDb } = require('../src/db');
+  const { openPlatform } = require('../src/platform');
+  const auth = require('../src/auth');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-legacy-'));
+  const old = openDb(path.join(dir, 'styreapp.db'));
+  old.prepare("INSERT INTO settings (key, value) VALUES ('club_name', 'Gamle Skytterlag')").run();
+  old.prepare("INSERT INTO users (name, email, role, password_hash) VALUES ('Leder', 'leder@example.com', 'admin', ?)").run(auth.hashPassword('gammelt-passord'));
+  old.prepare("INSERT INTO users (name, email, role, password_hash) VALUES ('Kasserer', 'kasse@example.com', 'styre', ?)").run(auth.hashPassword('annet-passord'));
+  old.prepare("INSERT INTO sessions (sid, data, expires) VALUES ('s1', ?, ?)").run(JSON.stringify({ userId: 1 }), Date.now() + 3600000);
+  old.close();
+
+  const p = openPlatform(dir);
+  const org = p.org(1);
+  assert.equal(org.name, 'Gamle Skytterlag');
+  assert.equal(org.dir, '.');
+  const leder = p.accountByEmail('leder@example.com');
+  assert.equal(leder.id, 1);
+  assert.equal(leder.platform_admin, 1);
+  assert.ok(auth.verifyPassword('gammelt-passord', leder.password_hash));
+  assert.equal(p.accountByEmail('kasse@example.com').platform_admin, 0);
+  assert.deepEqual(p.accountOrgs(2).map((o) => o.id), [1]);
+  // Hemmelighetene ligger ikke lenger i lagets database, og innloggede forblir innlogget i laget
+  assert.equal(p.orgDb(1).prepare('SELECT COUNT(*) AS n FROM users WHERE password_hash IS NOT NULL').get().n, 0);
+  assert.equal(JSON.parse(p.db.prepare("SELECT data FROM sessions WHERE sid = 's1'").get().data).orgId, 1);
+  p.close();
+  // Å åpne på nytt endrer ingenting
+  const again = openPlatform(dir);
+  assert.equal(again.orgs().length, 1);
+  assert.ok(auth.verifyPassword('gammelt-passord', again.account(1).password_hash));
+  again.close();
+  fs.rmSync(dir, { recursive: true, force: true });
 });

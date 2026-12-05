@@ -18,7 +18,7 @@ function safeBack(req, fallback) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const year = int(req.query.ar);
   const mine = req.query.mine === '1';
   const showDone = req.query.ferdige === '1';
@@ -33,11 +33,11 @@ router.get('/', (req, res) => {
   const tasks = db.prepare(sql).all(...params);
   const users = db.prepare('SELECT id, name FROM users WHERE active = 1 ORDER BY name').all();
   const years = db.prepare("SELECT DISTINCT y FROM (SELECT COALESCE(year, CAST(substr(due_date,1,4) AS INTEGER)) AS y FROM tasks) WHERE y IS NOT NULL ORDER BY y DESC").all().map((r) => r.y);
-  res.render('tasks', { title: 'Oppgaver', tasks, users, years, year, mine, showDone, now: today(), categories: workLog.categories(req.app.locals.ctx.db, { all: true }) });
+  res.render('tasks', { title: 'Oppgaver', tasks, users, years, year, mine, showDone, now: today(), categories: workLog.categories(req.ctx.db, { all: true }) });
 });
 
 router.post('/', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const title = str(req.body.title);
   if (!title) { req.flash('error', 'Oppgaven må ha en tittel.'); return res.redirect('/oppgaver'); }
   const due = str(req.body.due_date);
@@ -53,7 +53,7 @@ function categoryId(db, v) {
 
 /** Ny status: fører ferdige oppgaver i arbeidsloggen (og fjerner linjen hvis oppgaven åpnes igjen). */
 function setStatus(req, task, status) {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const msg = workLog.onTaskStatus(db, task, status, req.user);
   db.prepare('UPDATE tasks SET status = ? WHERE id = ?').run(status, task.id);
   if (msg) req.flash('ok', msg);
@@ -61,7 +61,7 @@ function setStatus(req, task, status) {
 
 /** Statusendring kan gjøres av styret, eller av den oppgaven er tildelt. */
 router.post('/:id/status', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(int(req.params.id));
   if (!t) return res.redirect('/oppgaver');
   if (!res.locals.canWrite && t.assignee_id !== req.user.id) {
@@ -72,7 +72,7 @@ router.post('/:id/status', (req, res) => {
 });
 
 router.post('/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(int(req.params.id));
   if (!t) return res.redirect('/oppgaver');
   const status = STATUSES.includes(req.body.status) ? req.body.status : t.status;
@@ -84,7 +84,7 @@ router.post('/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('styre'), (req, res) => {
-  req.app.locals.ctx.db.prepare('DELETE FROM tasks WHERE id = ?').run(int(req.params.id));
+  req.ctx.db.prepare('DELETE FROM tasks WHERE id = ?').run(int(req.params.id));
   res.redirect('/oppgaver');
 });
 

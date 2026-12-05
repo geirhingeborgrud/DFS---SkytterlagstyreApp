@@ -31,7 +31,7 @@ function safeUrl(u) {
 
 const uploaders = new Map();
 function pdfUpload(req, res, next) {
-  const dir = req.app.locals.ctx.uploadDir;
+  const dir = req.ctx.uploadDir;
   if (!uploaders.has(dir)) {
     uploaders.set(dir, multer({
       storage: multer.diskStorage({ destination: dir, filename: (r, f, cb) => cb(null, crypto.randomBytes(16).toString('hex')) }),
@@ -59,7 +59,7 @@ function books(db) {
 router.get('/', (req, res) => res.redirect('/skytternorge/skytterboka'));
 
 router.get('/skytterboka', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const all = books(db);
   const bookId = int(req.query.bok);
   const current = all.find((b) => b.id === bookId) || all[0] || null;
@@ -73,7 +73,7 @@ router.get('/skytterboka', (req, res) => {
 });
 
 router.post('/skytterboka', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const title = str(req.body.title);
   const issuu = safeUrl(req.body.issuu_url);
   if (!title) { req.flash('error', 'Gi boka et navn, f.eks. «Skytterboka 2028».'); return res.redirect('/skytternorge/skytterboka'); }
@@ -86,7 +86,7 @@ router.post('/skytterboka', requireRole('styre'), (req, res) => {
 });
 
 router.post('/skytterboka/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const b = db.prepare('SELECT * FROM reference_books WHERE id = ?').get(int(req.params.id));
   if (!b) return res.redirect('/skytternorge/skytterboka');
   if (req.body.delete === '1') {
@@ -108,7 +108,7 @@ router.post('/skytterboka/:id', requireRole('styre'), (req, res) => {
 
 /** Laster opp PDF, lagrer den i Dokumenter → Skytterboka og indekserer teksten side for side. */
 router.post('/skytterboka/:id/pdf', requireRole('styre'), pdfUpload, async (req, res, next) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const b = db.prepare('SELECT * FROM reference_books WHERE id = ?').get(int(req.params.id));
   const cleanup = () => req.file && fs.rm(req.file.path, { force: true }, () => {});
   try {
@@ -149,7 +149,7 @@ router.post('/skytterboka/:id/pdf', requireRole('styre'), pdfUpload, async (req,
 
 /** Hele teksten på én side (for å lese treffet i sammenheng). */
 router.get('/skytterboka/:id/side/:page', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const b = db.prepare('SELECT * FROM reference_books WHERE id = ?').get(int(req.params.id));
   const page = int(req.params.page);
   const p = b && db.prepare('SELECT * FROM reference_pages WHERE book_id = ? AND page = ?').get(b.id, page);
@@ -166,7 +166,7 @@ router.get('/skytterboka/:id/side/:page', (req, res) => {
 // ---- Skytebaneguiden -------------------------------------------------------
 
 router.get('/skytebaneguide', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   res.render('skytternorge/rangeguide', {
     title: 'Skytebaneguiden',
     guideUrl: getSetting(db, 'range_guide_url', DEFAULT_RANGE_GUIDE),
@@ -175,7 +175,7 @@ router.get('/skytebaneguide', (req, res) => {
 });
 
 router.post('/skytebaneguide', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const guide = safeUrl(req.body.guide_url) || DEFAULT_RANGE_GUIDE;
   setSetting(db, 'range_guide_url', guide);
   setSetting(db, 'own_range_url', safeUrl(req.body.own_range_url) || '');
@@ -194,7 +194,7 @@ const DISCIPLINE_SCOPE = {
 };
 
 function loadProgram(req, res) {
-  const p = req.app.locals.ctx.db.prepare(`SELECT r.*, u.name AS reviewed_by_name, e.name AS updated_by_name FROM range_programs r
+  const p = req.ctx.db.prepare(`SELECT r.*, u.name AS reviewed_by_name, e.name AS updated_by_name FROM range_programs r
                                           LEFT JOIN users u ON u.id = r.reviewed_by LEFT JOIN users e ON e.id = r.updated_by
                                           WHERE r.id = ?`).get(int(req.params.id));
   if (!p) res.status(404).render('error', { title: 'Ikke funnet', message: 'Programmet finnes ikke.' });
@@ -210,7 +210,7 @@ function programFolder(db, p) {
 }
 
 router.get('/standplassleder', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const programs = db.prepare(`SELECT r.*, (SELECT COUNT(*) FROM documents d WHERE d.folder_id = r.folder_id) AS docs
                                FROM range_programs r ORDER BY r.sort, r.name`).all();
   const groups = Object.entries(DISCIPLINES).map(([k, label]) => ({ key: k, label, programs: programs.filter((p) => p.discipline === k) }))
@@ -219,7 +219,7 @@ router.get('/standplassleder', (req, res) => {
 });
 
 router.post('/standplassleder', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const name = str(req.body.name);
   const discipline = DISCIPLINES[req.body.discipline] ? req.body.discipline : 'bane';
   if (!name) { req.flash('error', 'Gi programmet et navn.'); return res.redirect('/skytternorge/standplassleder'); }
@@ -231,7 +231,7 @@ router.post('/standplassleder', requireRole('styre'), (req, res) => {
 });
 
 router.get('/standplassleder/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const p = loadProgram(req, res);
   if (!p) return;
   const folderId = res.locals.canWrite ? programFolder(db, p) : p.folder_id;
@@ -253,7 +253,7 @@ router.get('/standplassleder/:id/skriv-ut', (req, res) => {
 });
 
 router.post('/standplassleder/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const p = loadProgram(req, res);
   if (!p) return;
   if (req.body.delete === '1') {
@@ -290,7 +290,7 @@ function courseFromBody(body) {
 }
 
 router.get('/kurs', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const now = today();
   const all = db.prepare(`SELECT c.*,
       (SELECT COUNT(*) FROM course_participants p WHERE p.course_id = c.id AND p.status != 'trukket') AS participants,
@@ -310,13 +310,13 @@ router.get('/kurs', (req, res) => {
 });
 
 router.post('/kurs/lenke', requireRole('styre'), (req, res) => {
-  setSetting(req.app.locals.ctx.db, 'dfs_course_url', safeUrl(req.body.dfs_course_url) || '');
+  setSetting(req.ctx.db, 'dfs_course_url', safeUrl(req.body.dfs_course_url) || '');
   req.flash('ok', 'Lenken er lagret.');
   res.redirect('/skytternorge/kurs');
 });
 
 router.post('/kurs', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = courseFromBody(req.body);
   if (!c.title || !c.date) { req.flash('error', 'Oppgi kursnavn og dato.'); return res.redirect('/skytternorge/kurs'); }
   const r = db.prepare(`INSERT INTO courses (${COURSE_FIELDS.join(', ')}) VALUES (${COURSE_FIELDS.map(() => '?').join(', ')})`).run(...COURSE_FIELDS.map((f) => c[f]));
@@ -325,7 +325,7 @@ router.post('/kurs', requireRole('styre'), (req, res) => {
 });
 
 router.get('/kurs/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = db.prepare('SELECT * FROM courses WHERE id = ?').get(int(req.params.id));
   if (!c) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Kurset finnes ikke.' });
   const participants = db.prepare(`SELECT p.*, m.first_name, m.last_name, m.shooter_id, m.email FROM course_participants p
@@ -338,7 +338,7 @@ router.get('/kurs/:id', (req, res) => {
 });
 
 router.post('/kurs/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const old = db.prepare('SELECT * FROM courses WHERE id = ?').get(int(req.params.id));
   if (!old) return res.redirect('/skytternorge/kurs');
   if (req.body.delete === '1') {
@@ -355,7 +355,7 @@ router.post('/kurs/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/kurs/:id/deltakere', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const id = int(req.params.id);
   for (const mid of asArray(req.body.member_ids).map(Number)) {
     db.prepare('INSERT OR IGNORE INTO course_participants (course_id, member_id) SELECT ?, id FROM members WHERE id = ?').run(id, mid);
@@ -364,7 +364,7 @@ router.post('/kurs/:id/deltakere', requireRole('styre'), (req, res) => {
 });
 
 router.post('/kurs/:id/deltakere/:memberId', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const id = int(req.params.id);
   if (req.body.remove === '1') {
     db.prepare('DELETE FROM course_participants WHERE course_id = ? AND member_id = ?').run(id, int(req.params.memberId));

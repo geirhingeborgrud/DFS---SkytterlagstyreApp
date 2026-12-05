@@ -16,17 +16,15 @@ const appVersion = require('./version');
 
 /**
  * @param {object} opts
- * @param {import('node:sqlite').DatabaseSync} opts.db
+ * @param {ReturnType<import('./platform').openPlatform>} opts.platform  Organisasjoner, kontoer og økter
  * @param {ReturnType<import('./mailer').createMailer>} opts.mailer
- * @param {string} opts.uploadDir
  * @param {string} [opts.sessionSecret]
  * @param {string} [opts.baseUrl]  Offentlig adresse, brukes i lenker i e-post
  * @param {boolean} [opts.secureCookies]
  */
-function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookies = false }) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = false }) {
   const app = express();
-  app.locals.ctx = { db, mailer, uploadDir, baseUrl, secureCookies };
+  app.locals.ctx = { platform, mailer, baseUrl, secureCookies };
 
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
@@ -52,7 +50,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   app.use(session({
-    store: new SqliteStore(db),
+    store: new SqliteStore(platform.db),
     secret: sessionSecret || crypto.randomBytes(32).toString('hex'),
     name: 'styreapp.sid',
     resave: false,
@@ -63,12 +61,37 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   // Automatisk utlogging etter en periode uten aktivitet (SESSION_IDLE_HOURS, standard 8 timer)
   app.use(security.idleTimeout);
 
-  // Last inn innlogget bruker og felles visningsvariabler
+  /*
+   * Organisasjon for denne forespørselen. req.ctx.db er organisasjonens egen database.
+   * Innlogget: organisasjonen brukeren har valgt (req.session.orgId).
+   * Ikke innlogget: den eneste organisasjonen hvis det bare finnes én (for navn og logo på innloggingssiden).
+   */
   app.use((req, res, next) => {
     req.user = null;
+    req.account = null;
+    let orgId = null;
     if (req.session.userId) {
-      const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen, totp_enabled FROM users WHERE id = ?').get(req.session.userId);
+      const acc = platform.account(req.session.userId);
+      if (!acc) { delete req.session.userId; delete req.session.orgId; }
+      else {
+        req.account = acc;
+        orgId = req.session.orgId || null;
+        const o = orgId && platform.org(orgId);
+        if (!o || o.status !== 'aktiv' || !platform.isMember(acc.id, orgId)) { orgId = null; delete req.session.orgId; }
+      }
+    } else {
+      const orgs = platform.orgs();
+      if (orgs.length === 1) orgId = orgs[0].id;
+    }
+    const org = orgId ? platform.org(orgId) : null;
+    const db = org ? platform.orgDb(org.id) : null;
+    req.ctx = { platform, mailer, baseUrl, secureCookies, org, db, uploadDir: org ? platform.uploadDir(org.id) : null };
+
+    if (req.account && db) {
+      const u = db.prepare('SELECT id, name, email, role, phone, active, member_id, last_seen FROM users WHERE id = ?').get(req.account.id);
       if (u && u.active) {
+        u.totp_enabled = req.account.totp_enabled;
+        u.platformAdmin = !!req.account.platform_admin;
         u.boardRoles = u.member_id
           ? db.prepare('SELECT role FROM member_roles WHERE member_id = ?').all(u.member_id).map((r) => r.role)
           : [];
@@ -78,15 +101,24 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
         }
         u.shooterId = u.member_id ? (db.prepare('SELECT shooter_id FROM members WHERE id = ?').get(u.member_id) || {}).shooter_id || null : null;
         req.user = u;
-      } else delete req.session.userId;
+      } else {
+        delete req.session.orgId;
+        req.ctx = { ...req.ctx, org: null, db: null, uploadDir: null };
+      }
     }
+    const cdb = req.ctx.db;
+    const myOrgs = req.account ? platform.accountOrgs(req.account.id) : [];
     Object.assign(res.locals, helpers, {
       currentUser: req.user,
+      currentAccount: req.account,
+      currentOrg: req.ctx.org,
+      myOrgs,
+      ORG_TYPES: platform.ORG_TYPES,
       canWrite: auth.canWrite(req.user),
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),
-      clubName: getSetting(db, 'club_name', 'Skytterlaget'),
-      hasLogo: !!getSetting(db, 'logo_file'),
-      logoVersion: getSetting(db, 'logo_file', '').slice(0, 8),
+      clubName: cdb ? getSetting(cdb, 'club_name', 'Skytterlaget') : 'StyreAppen',
+      hasLogo: !!(cdb && getSetting(cdb, 'logo_file')),
+      logoVersion: cdb ? getSetting(cdb, 'logo_file', '').slice(0, 8) : '',
       path: req.path,
       LEVEL_LABELS,
       reportSections: reportSections.editableSections(req.user),
@@ -101,9 +133,10 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     next();
   });
 
-  // Lagets logo (offentlig, vises på innloggingssiden)
+  // Organisasjonens logo (offentlig, vises på innloggingssiden)
   app.get('/logo', (req, res) => {
-    const file = getSetting(db, 'logo_file');
+    const { db, uploadDir } = req.ctx;
+    const file = db && getSetting(db, 'logo_file');
     if (!file) return res.status(404).end();
     res.set('Cache-Control', 'public, max-age=300');
     res.sendFile(path.join(uploadDir, file), { headers: { 'Content-Type': getSetting(db, 'logo_mime', 'image/png') } });
@@ -118,17 +151,26 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
     res.render('security', { title: 'Sikkerhet og personvern', body: securityHtml });
   });
 
-  // Første gangs oppsett: ingen brukere => send til /oppsett
+  // Første gangs oppsett: ingen organisasjoner => send til /oppsett
   app.use((req, res, next) => {
-    const hasUsers = db.prepare('SELECT 1 FROM users LIMIT 1').get();
-    if (!hasUsers && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
+    if (!platform.db.prepare('SELECT 1 FROM orgs LIMIT 1').get() && !req.path.startsWith('/oppsett')) return res.redirect('/oppsett');
+    next();
+  });
+
+  // Innlogget, men ingen organisasjon valgt: velg organisasjon først
+  const NO_ORG_OK = /^\/(organisasjon|plattform|logg-ut|sikkerhet|static\/|versjon)(\/|$)/;
+  app.use((req, res, next) => {
+    if (req.account && !req.user && !NO_ORG_OK.test(req.path)) {
+      if (req.method !== 'GET') return res.redirect('/organisasjon');
+      return res.redirect('/organisasjon');
+    }
     next();
   });
 
   // Skytterlagadmin må ha tofaktorinnlogging: send til oppsett før noe annet
-  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon|sikkerhet)/;
+  const TWO_FACTOR_EXEMPT = /^\/(profil\/tofaktor|logg-ut|static\/|logo|versjon|sikkerhet|organisasjon)/;
   app.use((req, res, next) => {
-    if (req.user && req.user.role === 'admin' && !req.user.totp_enabled && !TWO_FACTOR_EXEMPT.test(req.path)) {
+    if (req.user && auth.twoFactorRequired(req.user) && !req.user.totp_enabled && !TWO_FACTOR_EXEMPT.test(req.path)) {
       if (req.method !== 'GET') return res.status(403).render('error', { title: 'Tofaktor kreves', message: 'Skytterlagadmin må slå på tofaktorinnlogging før de kan gjøre endringer.' });
       return res.redirect('/profil/tofaktor');
     }
@@ -136,9 +178,9 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Be innloggede brukere uten DFS Skytter-ID om å registrere den (kan utsettes til neste innlogging)
-  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|sikkerhet|invitasjon\/)/;
+  const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|static\/|logo|versjon|sikkerhet|organisasjon|plattform|invitasjon\/)/;
   app.use((req, res, next) => {
-    if (req.user && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
+    if (req.user && req.ctx.org.org_type === 'skytterlag' && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
       req.session.afterShooterId = req.originalUrl;
       return res.redirect('/skytter-id');
     }
@@ -146,7 +188,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   // Valgkomiteen ser bare styret/utvalg, medlemmer og SkytterNorge (pluss egen profil)
-  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|sikkerhet|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
+  const VALG_ALLOWED = /^\/(styret\/?$|stillinger\/valgkomite(\/|$)|arsdokumenter\/(\d+\/)?beretning(\/|$)|medlemmer(\/|$)|skytternorge(\/|$)|dokumenter\/\d+(\/last-ned)?$|profil|skytter-id|logg-ut|static\/|logo|versjon|sikkerhet|organisasjon|invitasjon\/|glemt-passord|logg-inn|oppsett)/;
   app.use((req, res, next) => {
     if (!req.user || req.user.role !== 'valg') return next();
     if (req.path === '/') return res.redirect('/styret');
@@ -161,6 +203,7 @@ function createApp({ db, mailer, uploadDir, sessionSecret, baseUrl, secureCookie
   });
 
   app.use(require('./routes/auth'));
+  app.use(require('./routes/orgs'));
   app.use(require('./routes/dashboard'));
   app.use('/dokumenter', require('./routes/documents'));
   app.use('/kalender', require('./routes/calendar'));

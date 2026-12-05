@@ -11,13 +11,13 @@ if (fs.existsSync(envFile)) {
   }
 }
 
-const { openDb } = require('./db');
+const { openPlatform } = require('./platform');
 const { createMailer } = require('./mailer');
 const { createApp } = require('./app');
 const appVersion = require('./version');
 
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
-const db = openDb(path.join(dataDir, 'styreapp.db'));
+const platform = openPlatform(dataDir);
 const mailer = createMailer();
 
 if (!process.env.SESSION_SECRET) {
@@ -28,9 +28,8 @@ if (!mailer.configured) {
 }
 
 const app = createApp({
-  db,
+  platform,
   mailer,
-  uploadDir: path.join(dataDir, 'uploads'),
   sessionSecret: process.env.SESSION_SECRET,
   baseUrl: process.env.BASE_URL,
   secureCookies: String(process.env.SECURE_COOKIES || '').toLowerCase() === 'true',
@@ -38,8 +37,12 @@ const app = createApp({
 
 // Påminnelser for faste oppgaver i årshjulet (3 uker og 1 uke før frist): sjekkes hver time
 const annual = require('./annual');
-const remind = () => annual.runReminders({ db, mailer, baseUrl: process.env.BASE_URL })
-  .catch((e) => console.error('Påminnelser for årshjulet feilet:', e.message));
+const remind = async () => {
+  for (const o of platform.orgs()) {
+    await annual.runReminders({ db: platform.orgDb(o.id), mailer, baseUrl: process.env.BASE_URL })
+      .catch((e) => console.error(`Påminnelser for årshjulet feilet (${o.name}):`, e.message));
+  }
+};
 setTimeout(remind, 60 * 1000).unref();
 setInterval(remind, 60 * 60 * 1000).unref();
 
