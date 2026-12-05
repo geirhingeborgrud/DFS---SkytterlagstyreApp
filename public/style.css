@@ -177,7 +177,8 @@ tr:last-child td { border-bottom: 0; }
               linear-gradient(180deg, #fbfcfd 0%, #dde3e9 38%, #8b95a1 58%, #e6ebf0 82%, #b9c1ca 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand-sub { font-size: .8rem; letter-spacing: .06em; color: #8e9aa8; }
-.brand-tagline { font-size: .8rem; font-style: italic; letter-spacing: .04em; color: #8e9aa8; margin-top: -.3rem; }
+.sa-lockup { margin-top: auto; }
+.brand-tagline { margin: auto 0 0; padding-top: 1rem; font-size: .8rem; font-style: italic; letter-spacing: .04em; color: #8e9aa8; text-align: center; }
 .intro-skip { display: none; position: absolute; top: 16px; right: 16px; min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid #3a4a62; background: rgba(13,22,38,.6); color: #c7d0db; font: inherit; cursor: pointer; }
 @media (max-width: 480px) { .auth-page { gap: 1.25rem; padding-top: 32px; } .brand-mark { width: 84px; height: 84px; } .brand-word { font-size: 1.35rem; letter-spacing: .26em; padding-left: .26em; } }
 /* Intro: ferdig etter 1,9 s. Klassen sa-intro settes av /static/intro.js */
@@ -193,7 +194,8 @@ tr:last-child td { border-bottom: 0; }
 .sa-intro .has-intro .sa-lockup { animation: sa-lift .5s 1.3s cubic-bezier(.6,0,.2,1) both; }
 .sa-intro .has-intro .brand-mark { animation: sa-mark .6s .1s cubic-bezier(.2,.7,.2,1) both; }
 .sa-intro .has-intro .brand-word { animation: sa-word .65s .35s cubic-bezier(.2,.7,.2,1) both, sa-sheen .6s .9s ease-in-out both; }
-.sa-intro .has-intro .brand-sub, .sa-intro .has-intro .brand-tagline { animation: sa-fade .4s .8s ease-out both; }
+.sa-intro .has-intro .brand-sub { animation: sa-fade .4s .8s ease-out both; }
+.sa-intro .has-intro .brand-tagline { animation: sa-fade .45s 1.45s ease-out both; }
 .sa-intro .has-intro .auth-card { animation: sa-card .45s 1.45s ease-out both; }
 @media (max-width: 480px) { .auth-page { --sa-lift: 170px; } }
 @media (prefers-reduced-motion: reduce) { .sa-intro .has-intro *, .sa-intro .has-intro::after { animation: none !important; } }
