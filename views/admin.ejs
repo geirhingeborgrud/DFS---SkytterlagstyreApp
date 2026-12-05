@@ -5,6 +5,9 @@
     <form class="card" method="post" action="/admin/innstillinger"><%- include('partials/csrf') %>
       <h2>Skytterlaget</h2>
       <label>Navn</label><input name="club" type="text" value="<%= clubName %>" required>
+      <label for="fiscal_start">Regnskapsår</label>
+      <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
+      <p class="small muted">Styrer årsmelding, årsberetning, revisjonsberetning, ammunisjonsregnskap og all årsstatistikk. Regnskapsåret får navn etter året det slutter i, f.eks. 2025/26.</p>
       <div class="form-actions"><button>Lagre</button></div>
     </form>
     <form class="card" method="post" action="/admin/logo" enctype="multipart/form-data"><%- include('partials/csrf') %>
@@ -14,6 +17,25 @@
       <p class="small muted">Vises på innloggingssiden, i menyen og på forsiden. PNG med gjennomsiktig bakgrunn ser best ut.</p>
       <div class="form-actions"><button>Last opp logo</button><% if (hasLogo) { %><button class="secondary" name="remove" value="1" formnovalidate>Fjern logo</button><% } %></div>
     </form>
+    <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
+      <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>
+      <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier. Se også <a href="/sikkerhet">Sikkerhet og personvern</a>.</p>
+      <% if (lastBackup) { %><p class="small">Sist tatt <%= fmtDateTime(lastBackup.at) %> av <%= lastBackup.by %> (<%= lastBackup.what || (lastBackup.withUploads ? 'database og vedlegg' : 'bare database') %>, <%= fileSize(lastBackup.bytes) %>).</p>
+      <% } else { %><p class="small"><span class="badge warn">Ingen sikkerhetskopi tatt ennå</span></p><% } %>
+      <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="vedlegg" value="1">
+        <label class="check"><input type="checkbox" name="lesbar" value="1" checked> Ta med lesbar kopi – dokumenter med riktige navn og mapper, Excel-filer og notater som kan åpnes i Word, Excel og Obsidian</label>
+        <div class="actions"><button>Last ned alt (database og vedlegg)</button></div>
+      </form>
+      <div class="actions">
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="type" value="lesbar"><button class="secondary">Bare lesbar kopi</button></form>
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><button class="secondary">Bare databasen</button></form>
+      </div>
+      <p class="small muted">Lesbar kopi: åpne mappen <em>Lesbar</em> etter utpakking. I Obsidian velger du «Open folder as vault» og starter med notatet «Start her». Den lesbare kopien er et arkiv og kan ikke legges tilbake i appen – bruk databasen til det.</p>
+    </div>
+    <div class="card"><h2>Innlogging</h2>
+      <p class="small">Se hvem som har logget inn, og mislykkede forsøk, med enhet og IP-adresse.</p>
+      <a class="btn secondary" href="/admin/innlogginger">Innloggingslogg</a>
+    </div>
     <div class="card"><h2>Versjon</h2>
       <p>Styreappen <strong>v<%= appVersion.version %></strong><% if (appVersion.commit) { %> · commit <code><%= appVersion.commit %></code><% } %><br>
       <span class="small muted">Startet <%= fmtDateTime(appVersion.startedAt) %>. Endringer i hver versjon står i <code>CHANGELOG.md</code>.</span></p>
@@ -43,6 +65,30 @@
       <button class="small">Opprett</button>
     </form>
   </div>
+</div>
+<div class="card" id="paminnelser">
+  <h2>Påminnelser på forsiden</h2>
+  <p class="small muted">Påminnelsene vises på forsiden for tillitsvalgte. Velg «Vises» eller «Skjult» for hver av dem. Når noen trykker «Sjekket», lagres dato og navn, og det føres i arbeidsloggen under valgt kategori.</p>
+  <% reminders.forEach(r => { %>
+  <form method="post" action="/paminnelser/<%= r.id %>" class="rem-row"><%- include('partials/csrf') %>
+    <input name="sort" type="number" value="<%= r.sort %>" aria-label="Rekkefølge">
+    <input name="text" type="text" value="<%= r.text %>" aria-label="Påminnelse" required>
+    <input name="details" type="text" value="<%= r.details || '' %>" aria-label="Forklaring" placeholder="Forklaring (valgfritt)">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>" <%= c.id === r.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+    <select name="active" aria-label="Vises på forsiden"><option value="1" <%= r.active ? 'selected' : '' %>>Vises</option><option value="0" <%= r.active ? '' : 'selected' %>>Skjult</option></select>
+    <button class="small secondary">Lagre</button>
+  </form>
+  <div class="rem-meta small muted"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDateTime(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %>
+    · <form method="post" action="/paminnelser/<%= r.id %>/slett" data-confirm="Slette påminnelsen? Vil du bare ta den bort fra forsiden, velg «Skjult» i stedet." class="inline-form"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form></div>
+  <% }) %>
+  <form method="post" action="/paminnelser" class="rem-row rem-new"><%- include('partials/csrf') %>
+    <input name="sort" type="number" placeholder="Nr." aria-label="Rekkefølge">
+    <input name="text" type="text" placeholder="Ny påminnelse, f.eks. Er nøkkellisten oppdatert?" aria-label="Ny påminnelse" required>
+    <input name="details" type="text" placeholder="Forklaring (valgfritt)" aria-label="Forklaring">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
+    <span></span>
+    <button class="small">Legg til</button>
+  </form>
 </div>
 <div class="card"><h2>Aktivitetslogg</h2>
   <div class="table-wrap"><table>

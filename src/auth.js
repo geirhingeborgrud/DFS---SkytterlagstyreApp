@@ -18,10 +18,7 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-function validatePassword(pw) {
-  if (typeof pw !== 'string' || pw.length < 10) return 'Passordet må ha minst 10 tegn.';
-  return null;
-}
+const { validatePassword, MIN_LENGTH: PASSWORD_MIN } = require('./password-policy');
 
 function newToken() {
   return crypto.randomBytes(32).toString('base64url');
@@ -53,8 +50,8 @@ function requireLogin(req, res, next) {
   return res.redirect('/logg-inn');
 }
 
-/** Globale roller: admin > styre > les */
-const ROLE_RANK = { les: 1, styre: 2, admin: 3 };
+/** Globale roller: admin > styre > les. Valgkomité står utenfor rekken og får bare egne sider. */
+const ROLE_RANK = { valg: 0, les: 1, styre: 2, admin: 3 };
 
 function requireRole(role) {
   return (req, res, next) => {
@@ -64,11 +61,11 @@ function requireRole(role) {
   };
 }
 
-/** Administrator, eller styremedlem med ett av de angitte vervene (f.eks. 'vapenansvarlig'). */
+/** Skytterlagadmin, eller tillitsvalgt med ett av de angitte vervene (f.eks. 'vapenansvarlig'). */
 function hasBoardRole(user, ...roles) {
   if (!user) return false;
   if (user.role === 'admin') return true;
-  if (user.role === 'les') return false;
+  if (user.role === 'les' || user.role === 'valg') return false;
   return (user.boardRoles || []).some((r) => roles.includes(r));
 }
 function requireBoardRole(...roles) {
@@ -81,6 +78,15 @@ function requireBoardRole(...roles) {
 }
 
 function canWrite(user) { return !!user && ROLE_RANK[user.role] >= ROLE_RANK.styre; }
+
+/**
+ * Må brukeren ha tofaktorinnlogging (kode fra app eller passkey)?
+ * Gjelder alle som kan endre noe: administrator, styre, valgkomité og plattformadministrator.
+ * Bare lesebrukere kan klare seg med passord.
+ */
+function twoFactorRequired(user) {
+  return !!user && (user.role !== 'les' || !!user.platformAdmin);
+}
 
 // ---- CSRF -----------------------------------------------------------------
 
@@ -99,8 +105,8 @@ function verifyCsrf(req, res, next) {
 }
 
 module.exports = {
-  hashPassword, verifyPassword, validatePassword, newToken,
+  hashPassword, verifyPassword, validatePassword, PASSWORD_MIN, newToken,
   tooManyAttempts, registerFailure, clearFailures,
-  requireLogin, requireRole, canWrite, ROLE_RANK, hasBoardRole, requireBoardRole,
+  requireLogin, requireRole, canWrite, twoFactorRequired, ROLE_RANK, hasBoardRole, requireBoardRole,
   csrfToken, verifyCsrf,
 };

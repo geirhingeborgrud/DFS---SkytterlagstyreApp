@@ -1,7 +1,8 @@
 <%- include('partials/header') %>
-<div class="page-head"><h1>Årsmelding og årsrapport <%= year %></h1>
-  <form method="get" action="/arsdokumenter"><select name="ar" data-autosubmit><% years.forEach(y => { %><option <%= y === year ? 'selected' : '' %>><%= y %></option><% }) %></select><noscript><button>Vis</button></noscript></form></div>
+<div class="page-head"><h1>Årsmelding og årsberetning <%= stats.period.name %></h1>
+  <form method="get" action="/arsdokumenter"><select name="ar" data-autosubmit><% years.forEach(y => { %><option value="<%= y %>" <%= y === year ? 'selected' : '' %>><%= yearName(y) %></option><% }) %></select><noscript><button>Vis</button></noscript></form></div>
 
+<p class="muted">Regnskapsår <%= stats.period.label %>. Alle tall på siden gjelder denne perioden. Regnskapsåret velges under Administrasjon.</p>
 <div class="stats">
   <div class="card"><div class="stat"><%= stats.memberCount %></div>aktive medlemmer</div>
   <div class="card"><div class="stat"><%= stats.boardMeetings.length %></div>gjennomførte styremøter</div>
@@ -12,12 +13,12 @@
 <br>
 <div class="grid grid-2">
   <div class="card">
-    <h2>Årsmelding <%= year %></h2>
+    <h2>Årsmelding <%= stats.period.name %></h2>
     <p class="small muted">Styrets beretning til årsmøtet. Egen mappe: Årsmeldinger / <%= year %>.</p>
     <% if (canWrite) { %>
     <form method="post" action="/arsdokumenter/<%= year %>/utkast"><%- include('partials/csrf') %><input type="hidden" name="type" value="melding">
       <button>Lag utkast til hoveddokument</button></form>
-    <p class="small muted">Utkastet fylles med styret, medlemstall, møter og saker, treninger, stevner og ammunisjon for <%= year %>, med [plassholdere] for det styret må skrive selv. Lagres som RTF – åpnes og redigeres i Word. Lager du utkast på nytt, blir det en ny versjon.</p>
+    <p class="small muted">Utkastet fylles med styret, medlemstall, møter og saker, treninger, stevner og ammunisjon for regnskapsåret, med [plassholdere] for det styret må skrive selv. Lagres som RTF – åpnes og redigeres i Word. Lager du utkast på nytt, blir det en ny versjon.</p>
     <% } %>
     <h3>Dokumenter</h3>
     <% if (!meldingDocs.length) { %><p class="empty">Ingen dokumenter ennå.</p><% } %>
@@ -25,12 +26,18 @@
     <% if (canWrite && folderIds.melding) { %><a class="btn small secondary" href="/dokumenter/ny?mappe=<%= folderIds.melding %>&retur=/arsdokumenter?ar=<%= year %>">Last opp til mappen</a><% } %>
   </div>
   <div class="card">
-    <h2>Årsrapport <%= year %></h2>
-    <p class="small muted">Rapportering til krets/DFS (medlemstall, tillitsvalgte, aktivitet). Egen mappe: Årsrapport / <%= year %>.</p>
-    <% if (canWrite) { %>
-    <form method="post" action="/arsdokumenter/<%= year %>/utkast"><%- include('partials/csrf') %><input type="hidden" name="type" value="rapport">
-      <button>Lag utkast med nøkkeltall</button></form>
-    <% } %>
+    <h2>Årsberetning <%= stats.period.name %></h2>
+    <p class="small muted">Nøkkeltall, tillitsvalgte og aktivitet, med avsnittene fra ungdomsleder, valgkomiteen og revisor. Egen mappe: Årsberetning / <%= year %>.</p>
+    <div class="actions">
+      <a class="btn secondary" href="/arsdokumenter/<%= year %>/beretning">Vis årsberetningen</a>
+      <% if (canWrite) { %>
+      <form method="post" action="/arsdokumenter/<%= year %>/utkast"><%- include('partials/csrf') %><input type="hidden" name="type" value="rapport">
+        <button>Lag utkast (Word/RTF)</button></form>
+      <% } %>
+    </div>
+    <h3>Avsnitt som godkjennes av andre</h3>
+    <ul class="list"><% sectionList.forEach(s => { %><li><a href="/arsdokumenter/<%= year %>/beretning/<%= s.key %>"><%= s.title %></a><span><span class="small muted"><%= s.author %><%= s.canEdit ? ' · du kan redigere' : '' %></span> <span class="badge <%= s.status.key === 'godkjent' ? 'ok' : (s.status.key === 'tom' ? '' : 'warn') %>"><%= s.status.label %></span></span></li><% }) %></ul>
+    <p class="small muted">Bare godkjente avsnitt tas med i årsberetningen. Styret ser ikke utkastene.</p>
     <h3>Dokumenter</h3>
     <% if (!rapportDocs.length) { %><p class="empty">Ingen dokumenter ennå.</p><% } %>
     <ul class="list"><% rapportDocs.forEach(d => { %><li><a href="/dokumenter/<%= d.id %>"><%= d.title %></a><span class="small"><%= fmtDate(d.updated_at) %></span></li><% }) %></ul>
@@ -38,9 +45,9 @@
   </div>
 </div>
 <div class="grid grid-2">
-  <div class="card"><h2>Medlemmer etter alder (31.12.<%= year %>)</h2>
+  <div class="card"><h2>Medlemmer etter alder (<%= fmtDate(stats.period.to) %>)</h2>
     <ul class="list"><li>Under 17 år<strong><%= stats.ages.under17 %></strong></li><li>17–20 år<strong><%= stats.ages['17-20'] %></strong></li><li>21–54 år<strong><%= stats.ages['21-54'] %></strong></li><li>55 år og eldre<strong><%= stats.ages['55+'] %></strong></li><% if (stats.ages.ukjent) { %><li>Ukjent fødselsdato<strong><%= stats.ages.ukjent %></strong></li><% } %></ul></div>
-  <div class="card"><h2>Ammunisjon <%= year %></h2>
+  <div class="card"><h2>Ammunisjon <%= stats.period.name %></h2>
     <% if (!stats.ammo.length) { %><p class="empty">Ingen transaksjoner.</p><% } %>
     <ul class="list"><% stats.ammo.forEach(a => { %><li><%= a.name %><span>kjøpt <%= a.bought || 0 %> · solgt <%= a.sold || 0 %></span></li><% }) %></ul></div>
 </div>

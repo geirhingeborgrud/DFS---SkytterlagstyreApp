@@ -15,6 +15,16 @@
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
       <nav class="nav">
+        <% if (currentUser && reportSections.length) { %>
+        <div class="group">Årsberetningen</div>
+        <% reportSections.forEach(k => { %><%- nav('/arsdokumenter/beretning/' + k, REPORT_SECTIONS[k].title) %><% }) %>
+        <% } %>
+        <% if (currentUser && currentUser.role === 'valg') { %>
+        <div class="group">Laget</div>
+        <%- nav('/styret', 'Styret og utvalg') %>
+        <%- nav('/medlemmer', 'Medlemmer') %>
+        <%- nav('/stillinger/valgkomite', 'Instruks og sjekkliste') %>
+        <% } else { %>
         <%- nav('/', 'Oversikt', true) %>
         <%- nav('/kalender', 'Kalender') %>
         <div class="group">Styret</div>
@@ -22,16 +32,18 @@
         <%- nav('/arsmoter', 'Årsmøter') %>
         <%- nav('/dokumenter', 'Dokumenter') %>
         <%- nav('/oppgaver', 'Oppgaver') %>
+        <%- nav('/arbeidslogg', 'Arbeidslogg') %>
         <%- nav('/arshjul', 'Årshjul') %>
-        <%- nav('/arsdokumenter', 'Årsmelding og -rapport') %>
+        <%- nav('/arsdokumenter', 'Årsmelding og -beretning') %>
         <%- nav('/stillinger', 'Stillingsinstrukser') %>
         <% if (canWrite) { %><%- nav('/epost', 'E-post') %><% } %>
         <div class="group">Laget</div>
         <%- nav('/styret', 'Styret og tilganger') %>
-        <% if (canWrite) { %><%- nav('/medlemmer', 'Medlemmer') %><% } %>
-        <% if (canWrite) { %><%- nav('/vapen', 'Våpen og ammo') %><% } %>
+        <%- nav('/medlemmer', 'Medlemmer') %>
+        <%- nav('/vapen', 'Våpen og ammo') %>
         <%- nav('/treninger', 'Treninger') %>
         <%- nav('/stevner', 'Stevner') %>
+        <% } %>
         <div class="group">SkytterNorge</div>
         <%- nav('/skytternorge/skytterboka', 'Skytterboka') %>
         <%- nav('/skytternorge/skytebaneguide', 'Skytebaneguiden') %>
@@ -43,9 +55,11 @@
       <div class="me">
         <span class="dot online"></span><a href="/profil"><%= currentUser.name %></a><br>
         <span class="small"><%= ROLE_LABELS[currentUser.role] %><% if (currentUser.boardRoles && currentUser.boardRoles.length) { %> · <%= currentUser.boardRoles.map(r => BOARD_ROLES[r]).join(', ') %><% } %></span><br>
+        <% if (myOrgs.length > 1) { %><a class="small" href="/organisasjon">Bytt organisasjon</a><br><% } %>
+        <% if (currentUser.platformAdmin) { %><a class="small" href="/plattform">Plattform</a><br><% } %>
         <form method="post" action="/logg-ut"><input type="hidden" name="_csrf" value="<%= csrfToken() %>"><button type="submit">Logg ut</button></form>
       </div>
-      <div class="app-version" title="Versjon av styreappen"><%= appVersion.label %></div>
+      <div class="app-version" title="Versjon av styreappen"><%= appVersion.label %> · <a href="/sikkerhet">Sikkerhet og personvern</a></div>
       <% } %>
   </aside>
   <main>

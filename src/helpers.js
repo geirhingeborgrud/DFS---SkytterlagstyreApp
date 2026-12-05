@@ -1,7 +1,14 @@
 'use strict';
 
 const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
-const ROLE_LABELS = { admin: 'Administrator', styre: 'Styremedlem', les: 'Kun lesetilgang' };
+// Tilgangsnivåer (interne nøkler beholdes for bakoverkompatibilitet)
+const ROLE_LABELS = { admin: 'Skytterlagadmin', styre: 'Tillitsvalgt', les: 'Revisor', valg: 'Valgkomité' };
+const ROLE_DESCRIPTIONS = {
+  admin: 'Full tilgang: brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter.',
+  styre: 'Bruker alle styrefunksjonene: møter, dokumenter, e-post, medlemmer, treninger, stevner m.m.',
+  les: 'Leser alt som er nødvendig for revisjon (dokumenter, møter, medlemmer, våpen- og ammoregister), men kan ikke endre noe.',
+  valg: 'Ser styret og utvalg, medlemsregisteret med e-post og telefon, og SkytterNorge, og skriver og godkjenner valgkomiteens innstilling i årsberetningen. Ingen tilgang til møter, dokumenter eller registre.',
+};
 const TASK_STATUS = { apen: 'Åpen', pagar: 'Pågår', ferdig: 'Ferdig' };
 const MEETING_STATUS = { planlagt: 'Planlagt', gjennomfort: 'Gjennomført', avlyst: 'Avlyst' };
 // Verv i laget. Et medlem kan ha flere.
@@ -12,6 +19,7 @@ const BOARD_ROLES = {
   kasserer: 'Kasserer',
   ungdomsleder: 'Ungdomsleder',
   vapenansvarlig: 'Våpenansvarlig',
+  ammunisjonsansvarlig: 'Ammunisjonsansvarlig',
   baneansvarlig: 'Baneansvarlig',
   styremedlem: 'Styremedlem',
   varamedlem: 'Varamedlem',
@@ -38,6 +46,15 @@ function fmtDate(s) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}`;
   return d.toLocaleDateString('nb-NO', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+/** Resultat i innloggingsloggen */
+const LOGIN_RESULTS = {
+  ok: 'Innlogget',
+  'feil-passord': 'Feil passord',
+  'feil-kode': 'Feil kode',
+  'feil-passkey': 'Passkey avvist',
+  sperret: 'Sperret',
+};
+
 function fmtDateTime(s) {
   const d = parseDate(s);
   if (!d) return '';
@@ -90,8 +107,28 @@ function caseNo(item) {
   return `${item.number}/${String(item.year).slice(-2)}`;
 }
 
+/**
+ * Ring i årshjulet ut fra fritekst i «Ansvarlig» (f.eks. «Kasserer / leder» → kasserer).
+ * Første rolle som nevnes vinner. Ukjent eller «Styret» → 'styret' (ringen for styret og styremøtene).
+ */
+const RING_PATTERNS = [
+  [/valgkomit/, 'valgkomite'], [/ungdom/, 'ungdomsleder'], [/våpen/, 'vapenansvarlig'], [/ammunisjon/, 'ammunisjonsansvarlig'],
+  [/bane/, 'baneansvarlig'], [/kasserer/, 'kasserer'], [/sekretær/, 'sekretar'], [/nestleder/, 'nestleder'],
+  [/(^|[^a-zæøå])(styre)?leder/, 'styreleder'], [/revisor/, 'revisor'], [/varamedlem/, 'varamedlem'], [/styremedlem/, 'styremedlem'],
+];
+function ringFromText(text) {
+  const t = String(text || '').toLowerCase();
+  let best = null;
+  for (const [re, key] of RING_PATTERNS) {
+    const m = re.exec(t);
+    if (m && (!best || m.index < best.index)) best = { index: m.index, key };
+  }
+  return best ? best.key : 'styret';
+}
+
 module.exports = {
-  MONTHS, ROLE_LABELS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
+  ringFromText,
+  MONTHS, ROLE_LABELS, ROLE_DESCRIPTIONS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
   fullName, ageOn, money, isOnline, WEEKDAYS,
-  fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,
+  LOGIN_RESULTS, fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,
 };

@@ -1,0 +1,13 @@
+<%- include('partials/header') %>
+<h1>Reservekoder</h1>
+<div class="flash <%= first ? 'ok' : 'warn' %>"><%= first ? 'Tofaktorinnlogging er slått på.' : 'Nye reservekoder er laget. De gamle virker ikke lenger.' %></div>
+<div class="card">
+  <p><strong>Ta vare på disse kodene nå. De vises bare denne ene gangen.</strong> Hver kode kan brukes én gang i stedet for koden fra mobilappen, f.eks. hvis du mister mobilen.</p>
+  <ol class="codes"><% codes.forEach(c => { %><li><code><%= c %></code></li><% }) %></ol>
+  <div class="actions no-print">
+    <a href="#" class="btn secondary" data-print>Skriv ut</a>
+    <a href="/" class="btn">Jeg har lagret kodene</a>
+  </div>
+  <p class="small muted">Lagre dem f.eks. i en passordbehandler eller på papir et trygt sted, ikke på samme mobil som autentiseringsappen.</p>
+</div>
+<%- include('partials/footer') %>

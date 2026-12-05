@@ -6,9 +6,9 @@
       <input type="search" name="q" value="<%= q || '' %>" placeholder="Navn, skytter-ID, e-post">
       <label class="inline"><input type="checkbox" name="alle" value="1" <%= showInactive ? 'checked' : '' %> data-autosubmit> Vis inaktive</label>
     </form>
-    <a class="btn secondary" href="/medlemmer/import">Importer fra MittDFS</a>
+    <% if (canWrite) { %><a class="btn secondary" href="/medlemmer/import">Importer fra MittDFS</a><% } %>
     <a class="btn secondary" href="/medlemmer/eksport.csv">Eksporter</a>
-    <a class="btn" href="/medlemmer/ny">Nytt medlem</a>
+    <% if (canWrite) { %><a class="btn" href="/medlemmer/ny">Nytt medlem</a><% } %>
   </div>
 </div>
 <div class="card">

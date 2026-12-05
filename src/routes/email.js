@@ -54,7 +54,7 @@ function meetingTemplate(db, meetingId, type, clubName) {
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const emails = db.prepare(`SELECT e.*, u.name AS sender_name FROM emails e LEFT JOIN users u ON u.id = e.sender_id
                              ORDER BY e.sent_at DESC LIMIT 200`).all()
     .map((e) => ({ ...e, recipients: JSON.parse(e.recipients), document_ids: JSON.parse(e.document_ids) }));
@@ -62,7 +62,7 @@ router.get('/', (req, res) => {
 });
 
 router.get('/ny', (req, res) => {
-  const { db, mailer } = req.app.locals.ctx;
+  const { db, mailer } = req.ctx;
   const recipients = recipientOptions(db);
   const docs = visibleDocuments(db, req.user);
   let form = { subject: '', body: '', docIds: asArray(req.query.dok).map(Number), keys: recipients.filter((r) => r.board).map((r) => r.key), mode: 'vedlegg', extra: '' };
@@ -75,7 +75,7 @@ router.get('/ny', (req, res) => {
 });
 
 router.post('/ny', async (req, res, next) => {
-  const { db, mailer, uploadDir } = req.app.locals.ctx;
+  const { db, mailer, uploadDir } = req.ctx;
   try {
     const options = recipientOptions(db);
     const keys = asArray(req.body.recipients);
@@ -107,7 +107,7 @@ router.post('/ny', async (req, res, next) => {
     if (docs.length && mode === 'vedlegg') {
       const total = docs.reduce((s, d) => s + (d.size || 0), 0);
       if (total > MAX_ATTACH) return fail('Vedleggene er til sammen over 20 MB. Velg «Send som lenker» i stedet.');
-      attachments = docs.map((d) => ({ filename: d.original_name, path: path.join(uploadDir, d.stored_name), contentType: d.mime || undefined }));
+      attachments = docs.map((d) => ({ filename: d.original_name, content: req.ctx.files.read(d.stored_name), contentType: d.mime || undefined }));
     } else if (docs.length) {
       const base = baseUrl(req);
       text += `\n\nDokumenter (krever innlogging):\n${docs.map((d) => `- ${d.title}: ${base}/dokumenter/${d.id}`).join('\n')}`;
@@ -139,7 +139,7 @@ router.post('/ny', async (req, res, next) => {
 });
 
 router.get('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const e = db.prepare(`SELECT e.*, u.name AS sender_name FROM emails e LEFT JOIN users u ON u.id = e.sender_id WHERE e.id = ?`).get(int(req.params.id));
   if (!e) return res.status(404).render('error', { title: 'Ikke funnet', message: 'E-posten finnes ikke.' });
   const ids = JSON.parse(e.document_ids);

@@ -4,6 +4,7 @@
   <div>
     <h1><%= program.name %></h1>
     <div class="muted small"><%= DISCIPLINES[program.discipline] %><%= program.description ? ' · ' + program.description : '' %></div>
+    <% if (DISCIPLINE_SCOPE[program.discipline]) { %><div class="small"><%= DISCIPLINE_SCOPE[program.discipline] %></div><% } %>
   </div>
   <div class="actions">
     <% if (program.instruction) { %><a class="btn" href="/skytternorge/standplassleder/<%= program.id %>/skriv-ut" target="_blank" rel="noopener">Utskrift for standplass</a><% } %>
