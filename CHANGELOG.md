@@ -11,7 +11,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 ### Endret
 
 - Innlogging skjer bare med e-post. DFS Skytter-ID kan ikke lenger brukes til å logge inn, men brukes fortsatt til å koble brukeren til riktig medlem i skytterlaget.
-- Innloggingen går i steg: først e-post (eller Skytter-ID), så passord. Steget med e-post avslører ikke om kontoen finnes.
+- Innloggingen går i steg: først e-post, så passord. Steget med e-post avslører ikke om kontoen finnes.
 - Registrering går også i steg: førstegangsoppsettet (laget → deg → passord) og invitasjonen til ny bruker (Skytter-ID → passord). Uten JavaScript vises alle feltene på én side som før.
 - Lagets navn og logo (også i fanetittel og fane-ikon) vises først når passordet er godtatt. Den som er med i flere organisasjoner, kommer rett inn i den hen sist brukte, og kan bytte selv.
 - DFS Skytter-ID kan bare brukes til innlogging i skytterlag. Andre foreninger logger inn med e-post, og innloggingssiden viser riktig ledetekst.
