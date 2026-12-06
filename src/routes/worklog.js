@@ -190,7 +190,7 @@ router.post('/:id', requireRole('styre'), (req, res) => {
   const e = db.prepare('SELECT * FROM work_log WHERE id = ?').get(int(req.params.id));
   if (!e) return res.redirect(back(req));
   if (!workLog.canEditEntry(req.user, e)) {
-    return res.status(403).render('error', { title: 'Ingen tilgang', message: 'Bare den som førte inn linjen, den som utførte arbeidet, eller Skytterlagadmin kan endre den.' });
+    return res.status(403).render('error', { title: 'Ingen tilgang', message: `Bare den som førte inn linjen, den som utførte arbeidet, eller ${res.locals.ROLE_LABELS.admin} kan endre den.` });
   }
   const { values: v, error } = readEntry(req);
   if (error) { req.flash('error', error); return res.redirect(back(req, `#logg-${e.id}`)); }

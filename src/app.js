@@ -125,10 +125,13 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       myOrgs,
       ORG_TYPES: platform.ORG_TYPES,
       useShooterId: req.ctx.useShooterId,
+      // «Forening» fram til tilvalget «Skytterlag» er slått på
+      orgWord: helpers.orgWords(req.ctx.useShooterId),
+      ROLE_LABELS: helpers.orgWords(req.ctx.useShooterId).roleLabels,
       ADDONS: platform.ADDONS,
       canWrite: auth.canWrite(req.user),
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),
-      clubName: cdb ? getSetting(cdb, 'club_name', 'Skytterlaget') : 'StyreAppen',
+      clubName: cdb ? getSetting(cdb, 'club_name', helpers.orgWords(req.ctx.useShooterId).Def) : 'StyreAppen',
       hasLogo: !!(cdb && getSetting(cdb, 'logo_file')),
       logoVersion: cdb ? getSetting(cdb, 'logo_file', '').slice(0, 8) : '',
       // Hovedorganisasjon (DFS, NVBF, Norges speiderforbund, NROF …) med egen logo i innkalling og protokoll

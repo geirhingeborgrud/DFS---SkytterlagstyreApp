@@ -63,7 +63,7 @@
 <div class="card">
   <h2>Brukere (innlogging)</h2>
   <div class="small"><% Object.entries(ROLE_LABELS).forEach(([k, v]) => { %><p><strong><%= v %></strong> – <%= ROLE_DESCRIPTIONS[k] %></p><% }) %>
-    <p class="muted">Bare Skytterlagadmin kan tildele og endre nivåer. Verv som <em>våpenansvarlig</em> og <em>kasserer</em> gir i tillegg rett til å endre våpen- og ammoregisteret.</p></div>
+    <p class="muted">Bare <%= ROLE_LABELS.admin %> kan tildele og endre nivåer. Verv som <em>våpenansvarlig</em> og <em>kasserer</em> gir i tillegg rett til å endre våpen- og ammoregisteret.</p></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Bruker</th><th>Tilgangsnivå</th><th>Koblet medlem</th><th>Status</th><th></th></tr></thead>
     <% users.forEach(u => { %>
@@ -98,7 +98,7 @@
     <div><label>Velg medlem</label><select name="member_id"><option value="">(eller fyll inn navn/e-post)</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.email ? '' : ' (mangler e-post)' %></option><% }) %></select></div>
     <div><label>Navn</label><input name="name" type="text" placeholder="hentes fra medlem"></div>
     <div><label>E-post</label><input name="email" type="email" placeholder="hentes fra medlem"></div>
-    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Tillitsvalgt</option><option value="les">Revisor</option><option value="valg">Valgkomité</option><option value="admin">Skytterlagadmin</option></select></div>
+    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Tillitsvalgt</option><option value="les">Revisor</option><option value="valg">Valgkomité</option><option value="admin"><%= ROLE_LABELS.admin %></option></select></div>
   </div>
   <div class="form-actions"><button>Opprett og send invitasjon</button></div>
 </form>

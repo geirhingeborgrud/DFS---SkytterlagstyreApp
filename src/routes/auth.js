@@ -53,7 +53,7 @@ router.post('/oppsett', (req, res) => {
   else if (req.body.password !== req.body.password2) error = 'Passordene er ikke like.';
   if (error) return res.status(400).render('setup', { title: 'Oppsett', values, error });
 
-  const orgId = platform.createOrg({ name: values.club, orgType: 'skytterlag' });
+  const orgId = platform.createOrg({ name: values.club, orgType: 'forening' });
   const db = platform.orgDb(orgId);
   const parts = values.name.split(/\s+/);
   const last = parts.length > 1 ? parts.pop() : '';

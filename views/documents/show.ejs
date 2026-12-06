@@ -65,7 +65,7 @@
         <thead><tr><th>Person</th><th>Eksplisitt tilgang</th><th>Effektiv</th></tr></thead>
         <% users.forEach(u => { %>
           <tr><td><%= u.name %><div class="small muted"><%= ROLE_LABELS[u.role] %></div></td>
-            <td><% if (u.id === doc.owner_id) { %><span class="badge navy">Eier</span><% } else if (u.role === 'admin') { %><span class="small muted">Skytterlagadmin</span><% } else { %>
+            <td><% if (u.id === doc.owner_id) { %><span class="badge navy">Eier</span><% } else if (u.role === 'admin') { %><span class="small muted"><%= ROLE_LABELS.admin %></span><% } else { %>
               <select name="perm_<%= u.id %>">
                 <option value="">(standard)</option>
                 <% [['read','Les'],['edit','Rediger'],['owner','Medeier']].forEach(([v,l]) => { %><option value="<%= v %>" <%= u.explicit === v ? 'selected' : '' %>><%= l %></option><% }) %>

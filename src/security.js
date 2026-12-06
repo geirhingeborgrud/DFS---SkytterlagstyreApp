@@ -62,7 +62,7 @@ function nowText() {
 async function notifyUser(req, user, subject, lines) {
   const { db, mailer } = req.ctx;
   if (!user || !user.email || !mailer) return;
-  const club = db ? getSetting(db, 'club_name', 'Skytterlaget') : 'StyreAppen';
+  const club = db ? getSetting(db, 'club_name', 'Foreningen') : 'StyreAppen';
   const text = `Hei ${user.name}!\n\n${lines.join('\n')}\n\nTidspunkt: ${nowText()}\n\n`
     + 'Var dette ikke deg? Bytt passord med en gang under «Min profil» (eller «Glemt passord» på innloggingssiden), og kontakt administrator.\n\n'
     + `Hilsen StyreAppen${db ? ` for ${club}` : ''}`;

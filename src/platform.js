@@ -224,9 +224,16 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console, addonAppro
                   decided_by = NULL, decided_at = NULL`).run(orgId, addon, accountId);
       return 'sokt';
     },
-    /** Plattformadministrator godkjenner (true) eller avslår/slår av (false) et tilvalg. */
+    /**
+     * Plattformadministrator godkjenner (true) eller avslår/slår av (false) et tilvalg.
+     * Tilvalget «Skytterlag» bestemmer også typen: skytterlag med tilvalget, forening uten.
+     */
     decideAddon(orgId, addon, approve, accountId) {
       if (!ADDONS[addon]) throw new Error(`Ukjent tilvalg: ${addon}`);
+      if (addon === 'skytterlag') {
+        if (approve) db.prepare("UPDATE orgs SET org_type = 'skytterlag' WHERE id = ?").run(orgId);
+        else db.prepare("UPDATE orgs SET org_type = 'forening' WHERE id = ? AND org_type = 'skytterlag'").run(orgId);
+      }
       db.prepare(`INSERT INTO org_addons (org_id, addon, status, decided_by, decided_at) VALUES (?, ?, ?, ?, datetime('now'))
                   ON CONFLICT(org_id, addon) DO UPDATE SET status = excluded.status, decided_by = excluded.decided_by, decided_at = excluded.decided_at`)
         .run(orgId, addon, approve ? 'godkjent' : 'avslatt', accountId);
@@ -273,7 +280,7 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console, addonAppro
       if (d) { d.close(); orgDbs.delete(id); }
     },
     /** Oppretter en ny organisasjon med egen database og mappe. Returnerer id. */
-    createOrg({ name, orgType = 'skytterlag' }) {
+    createOrg({ name, orgType = 'forening' }) {
       const id = Number(db.prepare("INSERT INTO orgs (name, org_type, dir) VALUES (?, ?, '')").run(name, orgType).lastInsertRowid);
       db.prepare('UPDATE orgs SET dir = ? WHERE id = ?').run(path.join('orgs', String(id)), id);
       const odb = p.orgDb(id);

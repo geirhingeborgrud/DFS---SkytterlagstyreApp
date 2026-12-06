@@ -2,7 +2,18 @@
 
 const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 // Tilgangsnivåer (interne nøkler beholdes for bakoverkompatibilitet)
-const ROLE_LABELS = { admin: 'Skytterlagadmin', styre: 'Tillitsvalgt', les: 'Revisor', valg: 'Valgkomité' };
+const ROLE_LABELS = { admin: 'Foreningsadmin', styre: 'Tillitsvalgt', les: 'Revisor', valg: 'Valgkomité' };
+/**
+ * Hva organisasjonen kalles: «forening» fram til tilvalget «Skytterlag» er slått på, deretter «skytterlag».
+ * Gir også nivånavnene (Foreningsadmin / Skytterlagadmin).
+ */
+function orgWords(isShooting) {
+  const w = isShooting
+    ? { name: 'skytterlag', def: 'skytterlaget', defGen: 'skytterlagets', admin: 'Skytterlagadmin' }
+    : { name: 'forening', def: 'foreningen', defGen: 'foreningens', admin: 'Foreningsadmin' };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  return { ...w, Name: cap(w.name), Def: cap(w.def), roleLabels: { ...ROLE_LABELS, admin: w.admin } };
+}
 const ROLE_DESCRIPTIONS = {
   admin: 'Full tilgang: brukere og tilgangsnivåer, verv, mapper, logo og alle dokumenter.',
   styre: 'Bruker alle styrefunksjonene: møter, dokumenter, e-post, medlemmer, treninger, stevner m.m.',
@@ -127,7 +138,7 @@ function ringFromText(text) {
 }
 
 module.exports = {
-  ringFromText,
+  ringFromText, orgWords,
   MONTHS, ROLE_LABELS, ROLE_DESCRIPTIONS, TASK_STATUS, MEETING_STATUS, BOARD_ROLES, BOARD_CORE, WEAPON_STATUS, AMMO_KIND,
   fullName, ageOn, money, isOnline, WEEKDAYS,
   LOGIN_RESULTS, fmtDate, fmtDateTime, fmtLocal, fileSize, today, str, int, asArray, caseNo,

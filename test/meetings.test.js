@@ -129,11 +129,12 @@ test('innlogging: bare e-post, ikke DFS Skytter-ID (heller ikke i skytterlag)', 
   assert.match(page.text, /<label for="email">E-post<\/label>/);
   assert.equal((await anon2.post('/logg-inn', { email: '1234567', password: PW })).status, 401, 'Skytter-ID gir ikke innlogging i foreninger');
   assert.equal((await anon2.post('/logg-inn', { email: 'ada@example.com', password: PW })).location, '/logg-inn/kode');
-  app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'forening'").run();
 });
 
 test('innkalling og protokoll har egen logo og hovedorganisasjonens logo', async () => {
   // Skytterlag: DFS er forhåndsvalgt som hovedorganisasjon
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
   let page = await A.get(`/moter/${ids.m1}/innkalling`);
   assert.match(page.text, /Tilsluttet Det frivillige Skyttervesen \(DFS\)/);
   assert.doesNotMatch(page.text, /logo\/hovedorganisasjon/);
@@ -154,7 +155,7 @@ test('innkalling og protokoll har egen logo og hovedorganisasjonens logo', async
   app.db.prepare("DELETE FROM settings WHERE key = 'parent_org_name'").run();
   app.platform.db.prepare("UPDATE orgs SET org_type = 'volleyballklubb'").run();
   assert.match((await A.get(`/moter/${ids.m1}/protokoll`)).text, /Tilsluttet Norges Volleyballforbund \(NVBF\)/);
-  app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
+  app.platform.db.prepare("UPDATE orgs SET org_type = 'forening'").run();
 });
 
 test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', async () => {
@@ -164,8 +165,11 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
     assert.doesNotMatch((await A.get('/profil')).text, /Skytter-ID/);
     assert.equal((await A.get('/skytter-id')).status, 404);
   };
-  // Nytt lag: tilvalget er ikke valgt, selv om typen er skytterlag
+  // Nytt lag: heter forening, og tilvalget er ikke slått på
   assert.equal(app.platform.hasAddon(1, 'skytterlag'), false);
+  assert.equal(app.platform.org(1).org_type, 'forening');
+  assert.match((await A.get('/styret')).text, /Foreningsadmin/);
+  assert.doesNotMatch((await A.get('/styret')).text, /Skytterlagadmin/);
   await noShooterId();
   // Skytter-ID i et skjema blir ikke lagret uten tilvalget
   await A.get(`/medlemmer/${ids.leder}`);
@@ -179,10 +183,15 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   await A.get('/skytter-id');
   await A.post('/skytter-id', { later: '1' });
   assert.match((await A.get('/admin')).text, /Status:<\/strong> På/);
+  // Med tilvalget heter foreningen skytterlag
+  assert.equal(app.platform.org(1).org_type, 'skytterlag');
+  assert.match((await A.get('/styret')).text, /Skytterlagadmin/);
   assert.doesNotMatch((await A.get('/plattform')).text, /Tilvalg som venter/);
   await A.get('/admin');
   await A.post('/admin/tilvalg/skytterlag', { action: 'av' });
   await noShooterId();
+  assert.equal(app.platform.org(1).org_type, 'forening');
+  assert.match((await A.get('/styret')).text, /Foreningsadmin/);
 
   // Med godkjenning slått på: søk → avslå → søk på nytt → godkjenn
   app.platform.addonApproval = true;

@@ -261,7 +261,7 @@ router.post('/brukere/:id', requireRole('admin'), security.requireRecentAuth, (r
   // Varsle brukeren om endret tilgangsnivå (til gammel adresse hvis e-posten også ble endret)
   if (role !== user.role) {
     security.notifyUser(req, user, 'tilgangsnivået ditt er endret', [
-      `${req.user.name} har endret tilgangsnivået ditt i StyreAppen for ${res.locals.clubName} fra «${ROLE_LABELS[user.role]}» til «${ROLE_LABELS[role]}».`,
+      `${req.user.name} har endret tilgangsnivået ditt i StyreAppen for ${res.locals.clubName} fra «${res.locals.ROLE_LABELS[user.role]}» til «${res.locals.ROLE_LABELS[role]}».`,
       ...(auth.twoFactorRequired({ role }) && !platform.hasSecondFactor(acc) ? ['', 'Med dette tilgangsnivået må du slå på tofaktorinnlogging (kode fra mobilappen eller passkey) neste gang du logger inn.'] : []),
     ]);
   }

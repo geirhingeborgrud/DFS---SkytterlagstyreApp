@@ -88,6 +88,8 @@ router.post('/plattform/organisasjoner', requireAccount, requirePlatformAdmin, r
       return res.status(400).render('orgs/platform', { title: 'Plattform', orgs: platformOrgs(platform), log: [], values, error, inviteLink: null });
     }
     const orgId = platform.createOrg({ name: values.name, orgType: values.org_type });
+    // Type skytterlag = tilvalget «Skytterlag» er slått på
+    if (values.org_type === 'skytterlag') platform.decideAddon(orgId, 'skytterlag', true, req.account.id);
     const { accountId } = platform.addMember(orgId, { name: values.admin_name, email: values.admin_email, role: 'admin' });
     const acc = platform.account(accountId);
     const odb = platform.orgDb(orgId);
@@ -119,6 +121,11 @@ router.post('/plattform/organisasjoner/:id', requireAccount, requirePlatformAdmi
   const orgType = platform.ORG_TYPES[req.body.org_type] ? req.body.org_type : o.org_type;
   platform.db.prepare("UPDATE orgs SET name = ?, org_type = ?, status = ?, closed_at = CASE WHEN ? = 'avsluttet' THEN COALESCE(closed_at, datetime('now')) ELSE NULL END WHERE id = ?")
     .run(name, orgType, status, status, o.id);
+  // Typen skytterlag følger tilvalget «Skytterlag»
+  if (orgType !== o.org_type && (orgType === 'skytterlag' || o.org_type === 'skytterlag')) {
+    platform.decideAddon(o.id, 'skytterlag', orgType === 'skytterlag', req.account.id);
+    if (orgType !== 'skytterlag') platform.db.prepare('UPDATE orgs SET org_type = ? WHERE id = ?').run(orgType, o.id);
+  }
   if (status !== o.status) platform.audit(req.account.id, status === 'avsluttet' ? 'organisasjon-avsluttet' : 'organisasjon-gjenåpnet', name);
   const odb = platform.orgDb(o.id);
   odb.prepare("INSERT INTO settings (key, value) VALUES ('club_name', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(name);

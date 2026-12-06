@@ -75,7 +75,7 @@ function recipients(db, ring, task) {
  * @returns {Promise<number>} antall påminnelser som er sendt
  */
 async function runReminders({ db, mailer, baseUrl, now = today() }) {
-  const club = getSetting(db, 'club_name', 'Skytterlaget');
+  const club = getSetting(db, 'club_name', 'Foreningen');
   const base = (baseUrl || '').replace(/\/$/, '');
   let sent = 0;
   for (const u of upcoming(db, { now, days: REMIND_DAYS['3u'] })) {

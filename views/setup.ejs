@@ -1,17 +1,17 @@
 <%- include('partials/auth-top') %>
-<p>Første gangs oppsett. Opprett laget og din egen administratorkonto.</p>
+<p>Første gangs oppsett. Opprett foreningen og din egen administratorkonto.</p>
 <form method="post" action="/oppsett" data-steps <%= locals.error ? 'data-start=last' : '' %>>
   <%- include('partials/csrf') %>
-  <fieldset class="step" data-title="Laget">
-    <label for="club">Lagets navn</label>
-    <input id="club" name="club" type="text" required value="<%= values.club || '' %>" placeholder="f.eks. Østre Bærum Skytterlag">
+  <fieldset class="step" data-title="Foreningen">
+    <label for="club">Foreningens navn</label>
+    <input id="club" name="club" type="text" required value="<%= values.club || '' %>" placeholder="f.eks. Nordby idrettsforening">
   </fieldset>
   <fieldset class="step" data-title="Deg">
     <label for="name">Ditt navn</label>
     <input id="name" name="name" type="text" required value="<%= values.name || '' %>" autocomplete="name">
     <label for="email">Din e-post</label>
     <input id="email" name="email" type="email" required value="<%= values.email || '' %>" autocomplete="email">
-    <p class="small muted">Skytterlag kan velge tilvalget «Skytterlag» under Administrasjon etterpå for å bruke DFS Skytter-ID.</p>
+    <p class="small muted">Er dere et skytterlag? Slå på tilvalget «Skytterlag» under Administrasjon etterpå. Da heter dere skytterlag i appen, og DFS Skytter-ID tas i bruk.</p>
   </fieldset>
   <fieldset class="step" data-title="Passord">
     <label for="password">Passord (minst 12 tegn)</label>
