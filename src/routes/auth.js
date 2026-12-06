@@ -32,26 +32,8 @@ function usable(platform, acc) {
   return !!acc && (!!acc.platform_admin || platform.accountOrgs(acc.id).length > 0);
 }
 
-/** Finn konto ut fra e-post eller DFS Skytter-ID (Skytter-ID slås opp i organisasjonenes medlemsregistre). */
-function findAccount(platform, login) {
-  const sid = shooter.cleanShooterId(login);
-  if (!shooter.validShooterId(sid)) return platform.accountByEmail(login);
-  // DFS Skytter-ID kan bare brukes av skytterlag – andre foreninger logger inn med e-post
-  for (const o of platform.orgs().filter((x) => x.org_type === 'skytterlag')) {
-    const u = platform.orgDb(o.id).prepare('SELECT u.id FROM users u JOIN members m ON m.id = u.member_id WHERE m.shooter_id = ? AND u.active = 1').get(sid);
-    if (u) return platform.account(u.id);
-  }
-  return null;
-}
-
-/** Ledetekst på innloggingen: Skytter-ID nevnes bare når et skytterlag kan logge inn her. */
-function loginLabel(req) {
-  const orgs = req.ctx.org ? [req.ctx.org] : req.ctx.platform.orgs();
-  const shooters = orgs.filter((o) => o.org_type === 'skytterlag').length;
-  if (!shooters) return { label: 'E-post', hint: null };
-  if (shooters === orgs.length) return { label: 'E-post eller DFS Skytter-ID', hint: null };
-  return { label: 'E-post', hint: 'Medlemmer i skytterlag kan også bruke DFS Skytter-ID.' };
-}
+/** Innlogging skjer bare med e-post. DFS Skytter-ID brukes til å koble brukeren til medlemsregisteret, ikke til innlogging. */
+const findAccount = (platform, email) => platform.accountByEmail(email);
 
 // ---- Første gangs oppsett -------------------------------------------------
 
@@ -91,13 +73,13 @@ router.post('/oppsett', (req, res) => {
 // ---- Innlogging -----------------------------------------------------------
 
 /**
- * Innlogging i to steg: først e-post (eller Skytter-ID), så passord.
+ * Innlogging i to steg: først e-post, så passord.
  * Steg 1 slår ikke opp kontoen, så siden avslører ikke om e-posten finnes.
  * Lagets navn og logo vises først når passordet er godtatt.
  * Skjema med både e-post og passord (f.eks. fra passordbehandler) godtas også direkte.
  */
 const loginPage = (req, extra = {}) => ({
-  title: 'Logg inn', email: req.session.loginEmail || '', step: req.session.loginEmail ? 'passord' : 'epost', ...loginLabel(req), ...extra,
+  title: 'Logg inn', email: req.session.loginEmail || '', step: req.session.loginEmail ? 'passord' : 'epost', ...extra,
 });
 
 router.get('/logg-inn', (req, res) => {

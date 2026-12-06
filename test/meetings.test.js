@@ -116,16 +116,18 @@ test('neste møte henter forrige protokoll og vedtak som ikke er fulgt opp', asy
   assert.match(page.text, /Sak 8\/27 Godkjenning av innkalling og saksliste/);
 });
 
-test('innlogging: DFS Skytter-ID bare for skytterlag, e-post for alle', async () => {
+test('innlogging: bare e-post, ikke DFS Skytter-ID (heller ikke i skytterlag)', async () => {
   const anon = new Client(app.base);
-  assert.match((await anon.get('/logg-inn')).text, /E-post eller DFS Skytter-ID/);
-  assert.equal((await anon.post('/logg-inn', { email: '1234567', password: PW })).location, '/logg-inn/kode');
+  const login = await anon.get('/logg-inn');
+  assert.match(login.text, /<label for="email">E-post<\/label>/);
+  assert.doesNotMatch(login.text, /Skytter-ID/);
+  assert.equal((await anon.post('/logg-inn', { email: '1234567', password: PW })).status, 401, 'Skytter-ID gir ikke innlogging');
 
   app.platform.db.prepare("UPDATE orgs SET org_type = 'forening'").run();
   const anon2 = new Client(app.base);
   const page = await anon2.get('/logg-inn');
   assert.match(page.text, /<label for="email">E-post<\/label>/);
-  assert.equal((await anon2.post('/logg-inn', { email: '1234567', password: PW })).status, 401, 'Skytter-ID gjelder ikke for foreninger');
+  assert.equal((await anon2.post('/logg-inn', { email: '1234567', password: PW })).status, 401, 'Skytter-ID gir ikke innlogging i foreninger');
   assert.equal((await anon2.post('/logg-inn', { email: 'ada@example.com', password: PW })).location, '/logg-inn/kode');
   app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
 });

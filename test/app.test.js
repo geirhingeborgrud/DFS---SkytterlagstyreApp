@@ -515,7 +515,7 @@ test('SkytterNorge: Skytebaneguiden og kurskalender med kompetanseoversikt', asy
   assert.match((await A.get(`/medlemmer/${ids.ola}`)).text, /Skytelederkurs[\s\S]*Bestått/);
 });
 
-test('DFS Skytter-ID: spørres om ved innlogging, kan brukes til innlogging, og kan ikke kapre andres', async () => {
+test('DFS Skytter-ID: spørres om ved innlogging, kan ikke brukes til innlogging, og kan ikke kapre andres', async () => {
   // Ny bruker uten medlem og uten Skytter-ID
   await A.get('/styret');
   await A.post('/styret/brukere', { name: 'Per Ny', email: 'per@example.com', role: 'styre' });
@@ -552,13 +552,11 @@ test('DFS Skytter-ID: spørres om ved innlogging, kan brukes til innlogging, og 
   assert.equal(m.shooter_id, '556677');
   assert.equal(m.first_name, 'Per');
   assert.equal((await per2.get('/')).status, 200);
-  // Innlogging med Skytter-ID i stedet for e-post
+  assert.match((await per2.get('/profil')).text, /556677/);
+  // Skytter-ID kan ikke brukes til innlogging – bare e-post
   const c = new Client(app.base);
   await c.get('/logg-inn');
-  const r = await c.post('/logg-inn', { email: '556677', password: 'passord-som-er-langt' });
-  assert.equal(r.location, '/logg-inn/kode');
-  await secondFactor(c, 'per@example.com');
-  assert.match((await c.get('/profil')).text, /556677/);
+  assert.equal((await c.post('/logg-inn', { email: '556677', password: 'passord-som-er-langt' })).status, 401);
 });
 
 test('les inn styre og utvalg fra tekst kopiert fra MittDFS', async () => {

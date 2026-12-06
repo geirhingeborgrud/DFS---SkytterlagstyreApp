@@ -104,7 +104,7 @@ MittDFS har ikke et åpent API og krever innlogging, så appen henter ikke data 
 
 - **Medlemmer:** *Medlemmer → Importer fra MittDFS* åpner medlemslisten i MittDFS. Kopier tabellen og lim den inn, eller lagre siden (Ctrl+S) / eksporter, og last opp filen.
 - **Styre og utvalg:** *Styret → Les inn styre og utvalg fra MittDFS*. Lim inn oversikten over tillitsvalgte, kontroller forhåndsvisningen og lagre.
-- **Skytter-ID:** brukerne blir bedt om å legge inn sin DFS Skytter-ID ved innlogging, og kan deretter logge inn med den.
+- **Skytter-ID:** brukerne i skytterlag blir bedt om å legge inn sin DFS Skytter-ID etter innlogging, slik at de kobles til riktig medlem. Innlogging skjer bare med e-post.
 
 Medlemsimporten kjenner igjen vanlige kolonnenavn (Skytter-ID, Fornavn, Etternavn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse), takler både UTF-8 og Excel-format, og oppdaterer eksisterende medlemmer i stedet for å lage duplikater.
 

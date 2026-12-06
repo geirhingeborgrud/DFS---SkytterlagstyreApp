@@ -2,9 +2,8 @@
 <% if (step === 'epost') { %>
 <form method="post" action="/logg-inn">
   <%- include('partials/csrf') %>
-  <label for="email"><%= locals.label || 'E-post' %></label>
-  <input id="email" name="email" type="text" required value="<%= email %>" autocomplete="username" autofocus>
-  <% if (locals.hint) { %><p class="small muted"><%= hint %></p><% } %>
+  <label for="email">E-post</label>
+  <input id="email" name="email" type="email" required value="<%= email %>" autocomplete="username" autofocus>
   <button type="submit">Neste</button>
 </form>
 <%- include('partials/passkey-button', { mode: 'innlogging', label: 'Logg inn med passkey', secondary: true }) %>

@@ -15,7 +15,7 @@
     <h2>DFS Skytter-ID</h2>
     <% if (currentUser.shooterId) { %>
       <p class="stat"><%= currentUser.shooterId %></p>
-      <p class="small muted">Du kan også logge inn med Skytter-ID. Feil ID? Kontakt administrator.</p>
+      <p class="small muted">Skytter-ID kobler deg til riktig medlem i laget. Feil ID? Kontakt administrator.</p>
     <% } else { %>
       <input name="shooter_id" type="text" inputmode="numeric" required placeholder="Finnes på mittdfs.no">
       <div class="form-actions"><button>Lagre</button></div>
