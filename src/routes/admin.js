@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const multer = require('multer');
 const { setSetting, getSetting, logActivity } = require('../db');
 const { requireLogin, requireRole, verifyCsrf } = require('../auth');
-const { str, int } = require('../helpers');
+const { str, int, ORG_NOUNS } = require('../helpers');
 const { sendBackup } = require('../backup');
 const { buildReadable } = require('../readable-export');
 const { beretningBlocks } = require('./yearly');
@@ -59,6 +59,7 @@ router.post('/innstillinger', (req, res) => {
     setSetting(db, 'club_name', club);
     req.ctx.platform.renameOrg(req.ctx.org.id, club);
   }
+  if (ORG_NOUNS[req.body.org_noun]) setSetting(db, 'org_noun', req.body.org_noun);
   if (FISCAL_OPTIONS[req.body.fiscal_start]) setSetting(db, 'fiscal_start_month', String(Number(req.body.fiscal_start)));
   logActivity(db, req.user.id, 'innstillinger', club);
   req.flash('ok', 'Innstillingene er lagret.');

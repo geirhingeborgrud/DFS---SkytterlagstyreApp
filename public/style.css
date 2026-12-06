@@ -169,7 +169,7 @@ tr:last-child td { border-bottom: 0; }
 .crumbs a { text-decoration: none; }
 
 /* ---------- Innlogging ---------- */
-.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 40px 16px; background: linear-gradient(160deg, var(--navy-dark), var(--navy) 60%, var(--red)); position: relative; overflow: hidden; }
+.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 40px 16px; background: radial-gradient(120% 85% at 50% 20%, #24389e 0%, #1d2f8f 35%, #14205f 75%, #0e1747 100%); position: relative; overflow: hidden; }
 .sa-lockup { display: flex; flex-direction: column; align-items: center; gap: .55rem; }
 .brand-mark { width: 112px; height: 112px; display: block; margin-bottom: .45rem; }
 .brand-word { font-weight: 600; font-size: 1.85rem; letter-spacing: .3em; padding-left: .3em; line-height: 1.1;
@@ -199,7 +199,13 @@ tr:last-child td { border-bottom: 0; }
 .sa-intro .has-intro .auth-card { animation: sa-card .45s 1.45s ease-out both; }
 @media (max-width: 480px) { .auth-page { --sa-lift: 170px; } }
 @media (prefers-reduced-motion: reduce) { .sa-intro .has-intro *, .sa-intro .has-intro::after { animation: none !important; } }
-.auth-card { background: var(--card); border-radius: 12px; padding: 2rem 1.75rem; width: 100%; max-width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+/* Innloggingsboksen: lys marinetone med tydelig kontrast – også i mørk modus */
+.auth-card { --card: #f2f5fd; --text: #141a3a; --muted: #46507a; --border: #a9b5e3; --navy: #1d2f8f; --navy-dark: #14205f;
+  --ok-bg: #e6f4ea; --ok: #1e6b34; --err-bg: #fdecea; --err: #a3191f; --warn-bg: #fff6dc; --warn: #7a5a00;
+  background: var(--card); color: var(--text); border: 1px solid rgba(255,255,255,.55); border-top: 4px solid #8fa2ef;
+  border-radius: 12px; padding: 2rem 1.75rem; width: 100%; max-width: 420px; box-shadow: 0 24px 60px rgba(3,8,40,.55); }
+.auth-card input[type=text], .auth-card input[type=email], .auth-card input[type=password] { background: #fff; color: var(--text); }
+.auth-card input:focus-visible { outline: 3px solid #8fa2ef; outline-offset: 1px; }
 .auth-card .logo { display: block; margin: 0 auto 1rem; max-width: 140px; max-height: 160px; object-fit: contain; }
 .auth-card h1 { text-align: center; margin-bottom: .2rem; }
 .auth-card .sub { text-align: center; color: var(--muted); margin-bottom: 1.25rem; }

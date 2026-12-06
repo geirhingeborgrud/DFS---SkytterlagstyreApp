@@ -171,6 +171,16 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   assert.match((await A.get('/styret')).text, /Foreningsadmin/);
   assert.doesNotMatch((await A.get('/styret')).text, /Skytterlagadmin/);
   await noShooterId();
+  // Foreningen kan kalle seg klubb eller lag
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Testlaget', org_noun: 'klubb', fiscal_start: '1' });
+  assert.match((await A.get('/styret')).text, /Klubbadmin/);
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Testlaget', org_noun: 'lag', fiscal_start: '1' });
+  assert.match((await A.get('/styret')).text, /Lagadmin/);
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Testlaget', org_noun: 'tull', fiscal_start: '1' });
+  assert.match((await A.get('/styret')).text, /Lagadmin/, 'ukjent valg ignoreres');
   // Skytter-ID i et skjema blir ikke lagret uten tilvalget
   await A.get(`/medlemmer/${ids.leder}`);
   await A.post(`/medlemmer/${ids.leder}`, { first_name: 'Lise', last_name: 'Leder', shooter_id: '777', active: '1' });
@@ -186,11 +196,15 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   // Med tilvalget heter foreningen skytterlag
   assert.equal(app.platform.org(1).org_type, 'skytterlag');
   assert.match((await A.get('/styret')).text, /Skytterlagadmin/);
+  assert.match((await A.get('/admin')).text, /Skytterlag<\/strong> – følger av tilvalget/);
   assert.doesNotMatch((await A.get('/plattform')).text, /Tilvalg som venter/);
   await A.get('/admin');
   await A.post('/admin/tilvalg/skytterlag', { action: 'av' });
   await noShooterId();
   assert.equal(app.platform.org(1).org_type, 'forening');
+  assert.match((await A.get('/styret')).text, /Lagadmin/, 'eget valg brukes igjen når tilvalget slås av');
+  await A.get('/admin');
+  await A.post('/admin/innstillinger', { club: 'Testlaget', org_noun: 'forening', fiscal_start: '1' });
   assert.match((await A.get('/styret')).text, /Foreningsadmin/);
 
   // Med godkjenning slått på: søk → avslå → søk på nytt → godkjenn

@@ -5,6 +5,16 @@
     <form class="card" method="post" action="/admin/innstillinger"><%- include('partials/csrf') %>
       <h2>Organisasjonen</h2>
       <label>Navn</label><input name="club" type="text" value="<%= clubName %>" required>
+      <fieldset class="noun-choice">
+        <legend>Vi kaller oss</legend>
+        <% if (useShooterId) { %>
+        <p class="small"><strong>Skytterlag</strong> – følger av tilvalget «Skytterlag». Slår dere av tilvalget, brukes valget under igjen.</p>
+        <% } %>
+        <% Object.entries(ORG_NOUNS).forEach(([k, n]) => { %>
+        <label class="inline"><input type="radio" name="org_noun" value="<%= k %>" <%= orgNoun === k ? 'checked' : '' %> <%= useShooterId ? 'disabled' : '' %>> <%= n.name.charAt(0).toUpperCase() + n.name.slice(1) %> <span class="small muted">(<%= n.admin %>)</span></label>
+        <% }) %>
+        <p class="small muted">Brukes i appen, blant annet i navnet på administratornivået.</p>
+      </fieldset>
       <label for="fiscal_start">Regnskapsår</label>
       <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
       <p class="small muted">Styrer årsmelding, årsberetning, revisjonsberetning, ammunisjonsregnskap og all årsstatistikk. Regnskapsåret får navn etter året det slutter i, f.eks. 2025/26.</p>

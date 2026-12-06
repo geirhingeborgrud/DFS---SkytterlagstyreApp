@@ -10,7 +10,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Endret
 
-- Innloggingssidene har igjen de opprinnelige fargene (marineblått til rødt), nå sammen med StyreAppen-introen.
+- Innloggingssidene og introen er marineblå. Innloggingsboksen har en lys marinetone med tydelig kontrast, også i mørk modus.
 - Organisasjonen heter «forening» (og administratornivået «Foreningsadmin») fram til tilvalget «Skytterlag» slås på. Da heter den «skytterlag» og nivået «Skytterlagadmin». Typen følger tilvalget, også når plattformadministrator velger typen skytterlag. Førstegangsoppsettet oppretter en forening.
 - DFS Skytter-ID brukes bare når organisasjonen har slått på tilvalget «Skytterlag». Uten tilvalget vises ikke Skytter-ID i medlemsregisteret, profilen, invitasjonen eller importene, og brukerne blir ikke spurt om den. Førstegangsoppsettet spør ikke lenger om Skytter-ID.
 - Innlogging skjer bare med e-post. DFS Skytter-ID kan ikke lenger brukes til å logge inn, men brukes fortsatt til å koble brukeren til riktig medlem i skytterlaget.
@@ -21,6 +21,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Organisasjonen velger selv om den kaller seg forening, klubb eller lag (Administrasjon → Organisasjonen). Navnet brukes i appen, blant annet i administratornivået (Foreningsadmin, Klubbadmin, Lagadmin). Med tilvalget «Skytterlag» heter den alltid skytterlag.
 - Tilvalg: organisasjonens administrator slår tilvalg på og av under Administrasjon, og de tas i bruk med en gang. Plattformadministrator kan også slå tilvalg på og av. Når et tilvalg slås av, skjules dataene, men de slettes ikke. Godkjenning av tilvalg hos plattformadministrator er laget, men satt på pause (kan slås på med `ADDON_APPROVAL=on`). Første tilvalg er «Skytterlag (DFS)». Skytterlag som fantes fra før, får tilvalget godkjent automatisk.
 - Sikkerhetskopien (lesbar kopi) har nå dokumentene som PDF og Word, med lagets og hovedorganisasjonens logo i brevhodet: møteprotokoller (gjennomførte møter) og innkallinger, årsberetninger og stillingsinstrukser. Oppgaver, årshjul, arbeidslogg, styret og utvalg og utlånserklæringer følger med som PDF.
 - Elektronisk signerte avsnitt (valgkomiteens innstilling, ungdomsleders beretning, revisjonsberetning) ligger som PDF med signaturene i mappen *Signerte dokumenter*. Signerte møteprotokoller kommer når signering av protokoller er på plass.
