@@ -10,6 +10,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Endret
 
+- Innloggingssidene har igjen de opprinnelige fargene (marineblått til rødt), nå sammen med StyreAppen-introen.
 - Organisasjonen heter «forening» (og administratornivået «Foreningsadmin») fram til tilvalget «Skytterlag» slås på. Da heter den «skytterlag» og nivået «Skytterlagadmin». Typen følger tilvalget, også når plattformadministrator velger typen skytterlag. Førstegangsoppsettet oppretter en forening.
 - DFS Skytter-ID brukes bare når organisasjonen har slått på tilvalget «Skytterlag». Uten tilvalget vises ikke Skytter-ID i medlemsregisteret, profilen, invitasjonen eller importene, og brukerne blir ikke spurt om den. Førstegangsoppsettet spør ikke lenger om Skytter-ID.
 - Innlogging skjer bare med e-post. DFS Skytter-ID kan ikke lenger brukes til å logge inn, men brukes fortsatt til å koble brukeren til riktig medlem i skytterlaget.

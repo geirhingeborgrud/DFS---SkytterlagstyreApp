@@ -169,17 +169,17 @@ tr:last-child td { border-bottom: 0; }
 .crumbs a { text-decoration: none; }
 
 /* ---------- Innlogging ---------- */
-.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 40px 16px; background: radial-gradient(120% 80% at 50% 25%, #1b2b44 0%, #0d1626 70%); position: relative; overflow: hidden; }
+.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem; padding: 40px 16px; background: linear-gradient(160deg, var(--navy-dark), var(--navy) 60%, var(--red)); position: relative; overflow: hidden; }
 .sa-lockup { display: flex; flex-direction: column; align-items: center; gap: .55rem; }
 .brand-mark { width: 112px; height: 112px; display: block; margin-bottom: .45rem; }
 .brand-word { font-weight: 600; font-size: 1.85rem; letter-spacing: .3em; padding-left: .3em; line-height: 1.1;
   background: linear-gradient(105deg, rgba(255,255,255,0) 42%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 58%) -120% 0 / 300% 100% no-repeat,
               linear-gradient(180deg, #fbfcfd 0%, #dde3e9 38%, #8b95a1 58%, #e6ebf0 82%, #b9c1ca 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
-.brand-sub { font-size: .8rem; letter-spacing: .06em; color: #8e9aa8; }
+.brand-sub { font-size: .8rem; letter-spacing: .06em; color: rgba(255,255,255,.82); }
 .sa-lockup { margin-top: auto; }
-.brand-tagline { margin: auto 0 0; padding-top: 1rem; font-size: .8rem; font-style: italic; letter-spacing: .04em; color: #8e9aa8; text-align: center; }
-.intro-skip { display: none; position: absolute; top: 16px; right: 16px; min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid #3a4a62; background: rgba(13,22,38,.6); color: #c7d0db; font: inherit; cursor: pointer; }
+.brand-tagline { margin: auto 0 0; padding-top: 1rem; font-size: .8rem; font-style: italic; letter-spacing: .04em; color: rgba(255,255,255,.92); text-align: center; }
+.intro-skip { display: none; position: absolute; top: 16px; right: 16px; min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(20,32,95,.55); color: #fff; font: inherit; cursor: pointer; }
 @media (max-width: 480px) { .auth-page { gap: 1.25rem; padding-top: 32px; } .brand-mark { width: 84px; height: 84px; } .brand-word { font-size: 1.35rem; letter-spacing: .26em; padding-left: .26em; } }
 /* Intro: ferdig etter 1,9 s. Klassen sa-intro settes av /static/intro.js */
 @keyframes sa-veil { from { opacity: 1; } to { opacity: 0; } }
