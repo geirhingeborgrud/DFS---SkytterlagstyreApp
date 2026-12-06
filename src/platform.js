@@ -38,7 +38,10 @@ const PARENT_ORGS = {
 };
 
 /**
- * Tilvalg: funksjoner en organisasjon velger selv, og som plattformadministrator må godkjenne.
+ * Tilvalg: funksjoner en organisasjon velger selv.
+ * Godkjenning av plattformadministrator er satt på pause: tilvalget tas i bruk med en gang det velges.
+ * Godkjenningen slås på med ADDON_APPROVAL=on (eller openPlatform(…, { addonApproval: true })).
+ *
  *   skytterlag  DFS Skytter-ID på medlemmer og brukere
  */
 const ADDONS = {
@@ -163,7 +166,7 @@ const ACCOUNT_COLUMNS = {
  * @param {string} dataDir
  * @param {{ masterKey?: Buffer, log?: Console }} [opts]  masterKey: 32 byte. Utelatt: MASTER_KEY / MASTER_KEY_FILE / ny nøkkelfil.
  */
-function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
+function openPlatform(dataDir, { masterKey, backupDir, log = console, addonApproval = process.env.ADDON_APPROVAL === 'on' } = {}) {
   dataDir = path.resolve(dataDir);
   backupDir = path.resolve(backupDir || process.env.BACKUP_DIR || path.join(dataDir, 'backups'));
   const master = masterKey || vault.loadMasterKey({ dataDir, log }).key;
@@ -195,6 +198,8 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
     PARENT_ORGS,
     ADDONS,
     ADDON_STATUS,
+    /** Må plattformadministrator godkjenne tilvalg? (på pause: false) */
+    addonApproval: !!addonApproval,
     /** Tilvalgene til en organisasjon: { skytterlag: { status, … } } */
     addons(orgId) {
       const out = {};
@@ -203,10 +208,16 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
     },
     /** Er tilvalget godkjent for organisasjonen? */
     hasAddon: (orgId, addon) => !!(orgId && db.prepare("SELECT 1 FROM org_addons WHERE org_id = ? AND addon = ? AND status = 'godkjent'").get(orgId, addon)),
-    /** Organisasjonens administrator velger et tilvalg. Returnerer ny status. */
+    /** Organisasjonens administrator velger et tilvalg. Uten godkjenning tas det i bruk med en gang. Returnerer ny status. */
     requestAddon(orgId, addon, accountId) {
       if (!ADDONS[addon]) throw new Error(`Ukjent tilvalg: ${addon}`);
       const cur = db.prepare('SELECT status FROM org_addons WHERE org_id = ? AND addon = ?').get(orgId, addon);
+      if (cur && cur.status === 'godkjent') return cur.status;
+      if (!p.addonApproval) {
+        p.decideAddon(orgId, addon, true, accountId);
+        db.prepare('UPDATE org_addons SET requested_by = ?, requested_at = datetime(\'now\') WHERE org_id = ? AND addon = ?').run(accountId, orgId, addon);
+        return 'godkjent';
+      }
       if (cur && cur.status !== 'avslatt') return cur.status;
       db.prepare(`INSERT INTO org_addons (org_id, addon, status, requested_by, requested_at) VALUES (?, ?, 'sokt', ?, datetime('now'))
                   ON CONFLICT(org_id, addon) DO UPDATE SET status = 'sokt', requested_by = excluded.requested_by, requested_at = excluded.requested_at,

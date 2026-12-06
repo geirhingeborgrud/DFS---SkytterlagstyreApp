@@ -29,16 +29,10 @@ before(async () => {
   assert.doesNotMatch((await A.get('/medlemmer/ny')).text, /Skytter-ID/);
   assert.doesNotMatch((await A.get('/profil')).text, /Skytter-ID/);
   assert.equal((await A.get('/skytter-id')).status, 404);
-  // Laget velger tilvalget, og plattformadministrator (her Ada selv) godkjenner det
+  // Laget slår på tilvalget (godkjenning er satt på pause, så det tas i bruk med en gang)
   const adminPage = await A.get('/admin');
   assert.match(adminPage.text, /Skytterlag \(DFS\)[\s\S]*Ikke valgt/);
-  await A.post('/admin/tilvalg/skytterlag', {});
-  assert.match((await A.get('/admin')).text, /Søkt – venter på godkjenning/);
-  assert.ok(app.sent.some((m) => /søker om tilvalget Skytterlag/.test(m.subject)));
-  assert.doesNotMatch((await A.get('/medlemmer/ny')).text, /Skytter-ID/, 'ikke i bruk før godkjenning');
-  const plat = await A.get('/plattform');
-  assert.match(plat.text, /Tilvalg som venter[\s\S]*Østre Bærum Skytterlag/);
-  assert.equal((await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'godkjenn' })).location, '/plattform#tilvalg');
+  assert.equal((await A.post('/admin/tilvalg/skytterlag', {})).location, '/admin#tilvalg');
   // Nå blir brukerne bedt om Skytter-ID
   assert.equal((await A.get('/medlemmer')).location, '/skytter-id');
   await A.get('/skytter-id');

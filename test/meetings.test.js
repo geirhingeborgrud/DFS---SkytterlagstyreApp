@@ -172,7 +172,20 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   await A.post(`/medlemmer/${ids.leder}`, { first_name: 'Lise', last_name: 'Leder', shooter_id: '777', active: '1' });
   assert.equal(app.db.prepare('SELECT shooter_id FROM members WHERE id = ?').get(ids.leder).shooter_id, null);
 
-  // Søk → avslå → søk på nytt → godkjenn
+  // Godkjenning på pause: laget slår tilvalget på og av selv
+  await A.get('/admin');
+  await A.post('/admin/tilvalg/skytterlag', {});
+  assert.equal(app.platform.hasAddon(1, 'skytterlag'), true);
+  await A.get('/skytter-id');
+  await A.post('/skytter-id', { later: '1' });
+  assert.match((await A.get('/admin')).text, /Status:<\/strong> På/);
+  assert.doesNotMatch((await A.get('/plattform')).text, /Tilvalg som venter/);
+  await A.get('/admin');
+  await A.post('/admin/tilvalg/skytterlag', { action: 'av' });
+  await noShooterId();
+
+  // Med godkjenning slått på: søk → avslå → søk på nytt → godkjenn
+  app.platform.addonApproval = true;
   await A.get('/admin');
   await A.post('/admin/tilvalg/skytterlag', {});
   await A.get('/plattform');
@@ -184,9 +197,7 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   await A.get('/plattform');
   await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'godkjenn' });
   assert.equal(app.platform.hasAddon(1, 'skytterlag'), true);
-  assert.equal((await A.get('/medlemmer')).location, '/skytter-id');
-  await A.get('/skytter-id');
-  await A.post('/skytter-id', { later: '1' });
+  assert.equal((await A.get('/skytter-id')).status, 200);
   assert.match((await A.get('/medlemmer/ny')).text, /Skytter-ID \(MittDFS\)/);
   assert.match((await A.get('/plattform')).text, /Tilvalg: Skytterlag \(DFS\)/);
 
@@ -194,7 +205,8 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'slå av' });
   await noShooterId();
   const log = app.platform.db.prepare("SELECT action FROM platform_log WHERE action LIKE 'tilvalg%' ORDER BY id").all().map((r) => r.action);
-  assert.deepEqual(log, ['tilvalg-søkt', 'tilvalg-avslått', 'tilvalg-søkt', 'tilvalg-godkjent', 'tilvalg-avslått']);
+  app.platform.addonApproval = false;
+  assert.deepEqual(log, ['tilvalg-slått-på', 'tilvalg-slått-av', 'tilvalg-søkt', 'tilvalg-avslått', 'tilvalg-søkt', 'tilvalg-godkjent', 'tilvalg-avslått']);
 });
 
 test('eksisterende skytterlag beholder Skytter-ID når tilvalgene innføres', () => {

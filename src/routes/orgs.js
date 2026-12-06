@@ -72,7 +72,7 @@ router.get('/plattform', requireAccount, requirePlatformAdmin, (req, res) => {
   const { platform } = req.ctx;
   const log = platform.db.prepare(`SELECT l.*, a.name AS account_name FROM platform_log l LEFT JOIN accounts a ON a.id = l.account_id
                                    ORDER BY l.id DESC LIMIT 30`).all();
-  res.render('orgs/platform', { title: 'Plattform', orgs: platformOrgs(platform), log, values: {}, inviteLink: req.session.platformInvite || null });
+  res.render('orgs/platform', { title: 'Plattform', orgs: platformOrgs(platform), log, values: {}, inviteLink: req.session.platformInvite || null, addonApproval: platform.addonApproval });
   delete req.session.platformInvite;
 });
 

@@ -10,7 +10,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Endret
 
-- DFS Skytter-ID brukes bare når organisasjonen har valgt og fått godkjent tilvalget «Skytterlag». Uten tilvalget vises ikke Skytter-ID i medlemsregisteret, profilen, invitasjonen eller importene, og brukerne blir ikke spurt om den. Førstegangsoppsettet spør ikke lenger om Skytter-ID.
+- DFS Skytter-ID brukes bare når organisasjonen har slått på tilvalget «Skytterlag». Uten tilvalget vises ikke Skytter-ID i medlemsregisteret, profilen, invitasjonen eller importene, og brukerne blir ikke spurt om den. Førstegangsoppsettet spør ikke lenger om Skytter-ID.
 - Innlogging skjer bare med e-post. DFS Skytter-ID kan ikke lenger brukes til å logge inn, men brukes fortsatt til å koble brukeren til riktig medlem i skytterlaget.
 - Innloggingen går i steg: først e-post, så passord. Steget med e-post avslører ikke om kontoen finnes.
 - Registrering går også i steg: førstegangsoppsettet (laget → deg → passord) og invitasjonen til ny bruker (Skytter-ID → passord). Uten JavaScript vises alle feltene på én side som før.
@@ -19,7 +19,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
-- Tilvalg: organisasjonens administrator velger tilvalg under Administrasjon, og plattformadministrator får e-post og godkjenner eller avslår under Plattform. Plattformadministrator kan også slå tilvalg på og av (Skytter-ID skjules da, men slettes ikke). Første tilvalg er «Skytterlag (DFS)». Skytterlag som fantes fra før, får tilvalget godkjent automatisk.
+- Tilvalg: organisasjonens administrator slår tilvalg på og av under Administrasjon, og de tas i bruk med en gang. Plattformadministrator kan også slå tilvalg på og av. Når et tilvalg slås av, skjules dataene, men de slettes ikke. Godkjenning av tilvalg hos plattformadministrator er laget, men satt på pause (kan slås på med `ADDON_APPROVAL=on`). Første tilvalg er «Skytterlag (DFS)». Skytterlag som fantes fra før, får tilvalget godkjent automatisk.
 - Sikkerhetskopien (lesbar kopi) har nå dokumentene som PDF og Word, med lagets og hovedorganisasjonens logo i brevhodet: møteprotokoller (gjennomførte møter) og innkallinger, årsberetninger og stillingsinstrukser. Oppgaver, årshjul, arbeidslogg, styret og utvalg og utlånserklæringer følger med som PDF.
 - Elektronisk signerte avsnitt (valgkomiteens innstilling, ungdomsleders beretning, revisjonsberetning) ligger som PDF med signaturene i mappen *Signerte dokumenter*. Signerte møteprotokoller kommer når signering av protokoller er på plass.
 - Opplastede Word-, Excel-, PowerPoint-, OpenDocument- og RTF-filer får en PDF-kopi i eksporten når serveren har LibreOffice (kan slås av med `SOFFICE_PATH=off`). Originalen følger alltid med.

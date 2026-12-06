@@ -29,13 +29,17 @@
       <div class="form-actions"><button>Lagre</button><% if (hasParentLogo) { %><button class="secondary" name="remove" value="1">Fjern logo</button><% } %></div>
     </form>
     <div class="card" id="tilvalg"><h2>Tilvalg</h2>
-      <p class="small muted">Tilvalg velges av organisasjonen og godkjennes av plattformadministrator før de tas i bruk.</p>
+      <p class="small muted"><%= addonApproval ? 'Tilvalg velges av organisasjonen og godkjennes av plattformadministrator før de tas i bruk.' : 'Tilvalg tas i bruk med en gang de slås på, og kan slås av igjen. Data som er registrert, beholdes.' %></p>
       <% Object.entries(ADDONS).forEach(([key, a]) => { const st = addons[key] && addons[key].status; %>
       <form method="post" action="/admin/tilvalg/<%= key %>" class="addon"><%- include('partials/csrf') %>
         <h3><%= a.name %></h3>
         <p class="small"><%= a.description %></p>
-        <p class="small"><strong>Status:</strong> <%= st ? ADDON_STATUS[st] : 'Ikke valgt' %><% if (st && addons[key].decided_at) { %> (<%= fmtDate(addons[key].decided_at) %>)<% } else if (st === 'sokt') { %> (søkt <%= fmtDate(addons[key].requested_at) %>)<% } %></p>
-        <% if (!st || st === 'avslatt') { %><div class="form-actions"><button class="secondary"><%= st ? 'Søk på nytt' : 'Velg tilvalg' %></button></div><% } %>
+        <% const label = !st ? 'Ikke valgt' : addonApproval ? ADDON_STATUS[st] : (st === 'godkjent' ? 'På' : 'Av'); %>
+        <p class="small"><strong>Status:</strong> <%= label %><% if (st && addons[key].decided_at) { %> (<%= fmtDate(addons[key].decided_at) %>)<% } else if (st === 'sokt') { %> (søkt <%= fmtDate(addons[key].requested_at) %>)<% } %></p>
+        <div class="form-actions">
+        <% if (!st || st === 'avslatt') { %><button class="secondary"><%= addonApproval ? (st ? 'Søk på nytt' : 'Velg tilvalg') : 'Slå på' %></button><% } %>
+        <% if (st === 'godkjent' && !addonApproval) { %><button class="secondary" name="action" value="av">Slå av</button><% } %>
+        </div>
       </form>
       <% }) %>
     </div>

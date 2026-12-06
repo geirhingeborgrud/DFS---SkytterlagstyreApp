@@ -29,7 +29,7 @@ router.get('/', (req, res) => {
   const lastBackup = getSetting(db, 'last_backup');
   const reminders = db.prepare('SELECT * FROM reminders ORDER BY sort, id').all();
   const workLogCategories = require('../work-log').categories(db);
-  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, addons: req.ctx.platform.addons(req.ctx.org.id), ADDONS: req.ctx.platform.ADDONS, ADDON_STATUS: req.ctx.platform.ADDON_STATUS, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
+  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, addons: req.ctx.platform.addons(req.ctx.org.id), ADDONS: req.ctx.platform.ADDONS, ADDON_STATUS: req.ctx.platform.ADDON_STATUS, addonApproval: req.ctx.platform.addonApproval, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 // Innloggingslogg: forsøk for kontoer som er med i denne organisasjonen (siste 90 dager)
@@ -94,7 +94,21 @@ router.post('/tilvalg/:key', async (req, res, next) => {
     const addon = platform.ADDONS[req.params.key];
     if (!addon) return res.redirect('/admin#tilvalg');
     const before = (platform.addons(org.id)[req.params.key] || {}).status;
+    if (req.body.action === 'av') {
+      if (before === 'godkjent' || before === 'sokt') {
+        platform.decideAddon(org.id, req.params.key, false, req.user.id);
+        platform.audit(req.user.id, 'tilvalg-slått-av', `${org.name}: ${addon.name}`);
+        logActivity(db, req.user.id, 'tilvalg', `Slo av tilvalget ${addon.name}`);
+        req.flash('ok', `Tilvalget «${addon.name}» er slått av. Data som er registrert, beholdes.`);
+      }
+      return res.redirect('/admin#tilvalg');
+    }
     const status = platform.requestAddon(org.id, req.params.key, req.user.id);
+    if (status === 'godkjent' && before !== 'godkjent') {
+      platform.audit(req.user.id, 'tilvalg-slått-på', `${org.name}: ${addon.name}`);
+      logActivity(db, req.user.id, 'tilvalg', `Slo på tilvalget ${addon.name}`);
+      req.flash('ok', `Tilvalget «${addon.name}» er tatt i bruk.`);
+    }
     if (status === 'sokt' && before !== 'sokt') {
       platform.audit(req.user.id, 'tilvalg-søkt', `${org.name}: ${addon.name}`);
       logActivity(db, req.user.id, 'tilvalg', `Søkte om tilvalget ${addon.name}`);

@@ -8,6 +8,7 @@
   <%= inviteLink.sent ? 'E-post med lenken er sendt.' : 'E-posten ble ikke sendt. Del lenken selv:' %></p>
   <p class="small"><code><%= inviteLink.link %></code></p></div>
 <% } %>
+<% if (locals.addonApproval) { %>
 <% const pending = orgs.flatMap((o) => Object.values(o.addons).filter((a) => a.status === 'sokt').map((a) => ({ o, a }))); %>
 <div class="card" id="tilvalg">
   <h2>Tilvalg som venter på godkjenning</h2>
@@ -22,6 +23,7 @@
   <% }) %>
   </ul>
 </div>
+<% } %>
 <div class="card">
   <h2>Organisasjoner</h2>
   <div class="table-wrap"><table>
