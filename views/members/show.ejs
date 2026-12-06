@@ -9,7 +9,7 @@
 <div class="grid grid-dash">
   <% if (!canWrite) { %>
   <div class="card">
-    <p>Skytter-ID: <%= member.shooter_id || '–' %><br>Fødselsdato: <%= fmtDate(member.birth_date) || '–' %><br>Klasse: <%= member.class || '–' %></p>
+    <p><% if (useShooterId) { %>Skytter-ID: <%= member.shooter_id || '–' %><br><% } %>Fødselsdato: <%= fmtDate(member.birth_date) || '–' %><br>Klasse: <%= member.class || '–' %></p>
     <p>E-post: <%= member.email || '–' %><br>Mobil: <%= member.phone || '–' %><br>Adresse: <%= [member.address, [member.postal_code, member.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '–' %></p>
     <% if (member.notes) { %><p class="pre"><%= member.notes %></p><% } %>
   </div>

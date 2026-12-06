@@ -147,7 +147,7 @@ router.post('/importer-verv/lagre', requireRole('admin'), (req, res) => {
     for (const r of selected) {
       if (r.boardRole && BOARD_ROLES[r.boardRole]) {
         result.roles += db.prepare('INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, ?)').run(r.memberId, r.boardRole).changes;
-        if (r.shooterId) db.prepare('UPDATE members SET shooter_id = COALESCE(shooter_id, ?) WHERE id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE shooter_id = ?)').run(r.shooterId, r.memberId, r.shooterId);
+        if (r.shooterId && req.ctx.useShooterId) db.prepare('UPDATE members SET shooter_id = COALESCE(shooter_id, ?) WHERE id = ? AND NOT EXISTS (SELECT 1 FROM members WHERE shooter_id = ?)').run(r.shooterId, r.memberId, r.shooterId);
       } else if (r.committee) {
         const cid = ensureCommittee(db, r.committee);
         db.prepare(`INSERT INTO committee_members (committee_id, member_id, role) VALUES (?, ?, ?)

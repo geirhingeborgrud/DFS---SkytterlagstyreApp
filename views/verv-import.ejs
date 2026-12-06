@@ -32,7 +32,7 @@ Kasserer – Kari Nordmann
 Stevneutvalg
 Leder: Ola Hansen
 Medlem: Siri Lie</pre>
-      <p class="small muted">Medlemmer finnes via Skytter-ID, ellers via navn. Importer medlemslisten først under <a href="/medlemmer/import">Medlemmer</a>.</p>
+      <p class="small muted">Medlemmer finnes <%= useShooterId ? 'via Skytter-ID, ellers ' : '' %>via navn. Importer medlemslisten først under <a href="/medlemmer/import">Medlemmer</a>.</p>
     </div>
   </div>
 </div>
@@ -47,14 +47,14 @@ Medlem: Siri Lie</pre>
       <% rows.forEach((r, i) => { const usable = r.boardRole || r.committee; %>
       <tr>
         <td><input type="checkbox" name="include" value="<%= i %>" aria-label="Ta med rad <%= i + 1 %>" <%= usable && r.memberId ? 'checked' : '' %> <%= usable ? '' : 'disabled' %>></td>
-        <td><strong><%= r.name %></strong><div class="small muted"><%= [r.roleText, r.group, r.shooterId].filter(Boolean).join(' · ') %></div></td>
+        <td><strong><%= r.name %></strong><div class="small muted"><%= [r.roleText, r.group, useShooterId ? r.shooterId : null].filter(Boolean).join(' · ') %></div></td>
         <td><% if (r.boardRole) { %><span class="badge navy"><%= BOARD_ROLES[r.boardRole] %></span>
             <% } else if (r.committee) { %><span class="badge"><%= r.committee %></span> <span class="small"><%= r.committeeRole %></span>
             <% } else { %><span class="badge warn">Ukjent verv</span><% } %></td>
         <td>
           <select name="member[<%= i %>]" aria-label="Medlem for <%= r.name %>">
             <option value="">– ikke funnet –</option>
-            <% members.forEach(m => { %><option value="<%= m.id %>" <%= m.id === r.memberId ? 'selected' : '' %>><%= m.last_name %>, <%= m.first_name %><%= m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %>
+            <% members.forEach(m => { %><option value="<%= m.id %>" <%= m.id === r.memberId ? 'selected' : '' %>><%= m.last_name %>, <%= m.first_name %><%= useShooterId && m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %>
           </select>
           <div class="small muted"><%= r.memberId ? 'Funnet via ' + r.how : (r.ambiguous ? r.ambiguous + ' medlemmer har dette navnet – velg riktig' : 'Velg medlem manuelt') %></div>
         </td>

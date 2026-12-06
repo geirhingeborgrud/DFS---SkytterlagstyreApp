@@ -29,7 +29,7 @@ router.get('/', (req, res) => {
   const lastBackup = getSetting(db, 'last_backup');
   const reminders = db.prepare('SELECT * FROM reminders ORDER BY sort, id').all();
   const workLogCategories = require('../work-log').categories(db);
-  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
+  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, addons: req.ctx.platform.addons(req.ctx.org.id), ADDONS: req.ctx.platform.ADDONS, ADDON_STATUS: req.ctx.platform.ADDON_STATUS, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 // Innloggingslogg: forsøk for kontoer som er med i denne organisasjonen (siste 90 dager)
@@ -85,6 +85,32 @@ router.post('/sikkerhetskopi', requireRecentAuth, async (req, res, next) => {
     if (err.status === 413) { req.flash('error', err.message); return res.redirect('/admin'); }
     next(err);
   }
+});
+
+// ---- Tilvalg: organisasjonen velger, plattformadministrator godkjenner ------------
+router.post('/tilvalg/:key', async (req, res, next) => {
+  try {
+    const { platform, mailer, org, db } = req.ctx;
+    const addon = platform.ADDONS[req.params.key];
+    if (!addon) return res.redirect('/admin#tilvalg');
+    const before = (platform.addons(org.id)[req.params.key] || {}).status;
+    const status = platform.requestAddon(org.id, req.params.key, req.user.id);
+    if (status === 'sokt' && before !== 'sokt') {
+      platform.audit(req.user.id, 'tilvalg-søkt', `${org.name}: ${addon.name}`);
+      logActivity(db, req.user.id, 'tilvalg', `Søkte om tilvalget ${addon.name}`);
+      // Varsle plattformadministratorene
+      const admins = platform.db.prepare('SELECT email, name FROM accounts WHERE platform_admin = 1').all();
+      const base = req.ctx.baseUrl || `${req.protocol}://${req.get('host')}`;
+      for (const a of admins) {
+        try {
+          await mailer.send({ to: a.email, subject: `StyreAppen: ${org.name} søker om tilvalget ${addon.name}`,
+            text: `Hei ${a.name}!\n\n${req.user.name} i ${org.name} har valgt tilvalget «${addon.name}».\n\nGodkjenn eller avslå under Plattform:\n${base}/plattform#tilvalg` });
+        } catch { /* vises uansett under Plattform */ }
+      }
+      req.flash('ok', `Tilvalget «${addon.name}» er valgt. Det tas i bruk når plattformadministrator har godkjent det.`);
+    }
+    res.redirect('/admin#tilvalg');
+  } catch (e) { next(e); }
 });
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];

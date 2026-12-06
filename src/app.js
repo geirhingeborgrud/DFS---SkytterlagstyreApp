@@ -113,6 +113,8 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       }
     }
     const cdb = req.ctx.db;
+    // DFS Skytter-ID brukes bare når organisasjonen har fått godkjent tilvalget «Skytterlag»
+    req.ctx.useShooterId = !!(cdb && req.ctx.org && platform.hasAddon(req.ctx.org.id, 'skytterlag'));
     const myOrgs = req.account ? platform.accountOrgs(req.account.id) : [];
     Object.assign(res.locals, helpers, {
       currentUser: req.user,
@@ -122,6 +124,8 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       orgRevealed: !!(req.account || req.session.pending2fa),
       myOrgs,
       ORG_TYPES: platform.ORG_TYPES,
+      useShooterId: req.ctx.useShooterId,
+      ADDONS: platform.ADDONS,
       canWrite: auth.canWrite(req.user),
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),
       clubName: cdb ? getSetting(cdb, 'club_name', 'Skytterlaget') : 'StyreAppen',
@@ -201,7 +205,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   // Be innloggede brukere uten DFS Skytter-ID om å registrere den (kan utsettes til neste innlogging)
   const SHOOTER_ID_EXEMPT = /^\/(skytter-id|logg-ut|profil|bekreft|static\/|logo|versjon|sikkerhet|organisasjon|plattform|invitasjon\/)/;
   app.use((req, res, next) => {
-    if (req.user && req.ctx.org.org_type === 'skytterlag' && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
+    if (req.user && req.ctx.useShooterId && !req.user.shooterId && !req.session.skipShooterId && req.method === 'GET' && !SHOOTER_ID_EXEMPT.test(req.path)) {
       req.session.afterShooterId = req.originalUrl;
       return res.redirect('/skytter-id');
     }

@@ -10,6 +10,7 @@
     <p class="small muted">Tilgangsnivå: <%= ROLE_LABELS[currentUser.role] %>. Verv: <%= (currentUser.boardRoles || []).map(r => BOARD_ROLES[r]).join(', ') || 'ingen registrert' %>.</p>
     <div class="form-actions"><button>Lagre</button></div>
   </form>
+  <% if (useShooterId) { %>
   <form class="card" method="post" action="/profil/skytter-id">
     <%- include('partials/csrf') %>
     <h2>DFS Skytter-ID</h2>
@@ -21,6 +22,7 @@
       <div class="form-actions"><button>Lagre</button></div>
     <% } %>
   </form>
+  <% } %>
   <form class="card" method="post" action="/profil/passord">
     <%- include('partials/csrf') %>
     <h2>Bytt passord</h2>

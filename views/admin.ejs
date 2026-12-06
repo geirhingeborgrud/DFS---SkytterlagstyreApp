@@ -28,6 +28,17 @@
       <p class="small muted">Last ned logoen fra forbundets egne sider og følg deres retningslinjer for bruk. StyreAppen leverer ikke forbundslogoer.</p>
       <div class="form-actions"><button>Lagre</button><% if (hasParentLogo) { %><button class="secondary" name="remove" value="1">Fjern logo</button><% } %></div>
     </form>
+    <div class="card" id="tilvalg"><h2>Tilvalg</h2>
+      <p class="small muted">Tilvalg velges av organisasjonen og godkjennes av plattformadministrator før de tas i bruk.</p>
+      <% Object.entries(ADDONS).forEach(([key, a]) => { const st = addons[key] && addons[key].status; %>
+      <form method="post" action="/admin/tilvalg/<%= key %>" class="addon"><%- include('partials/csrf') %>
+        <h3><%= a.name %></h3>
+        <p class="small"><%= a.description %></p>
+        <p class="small"><strong>Status:</strong> <%= st ? ADDON_STATUS[st] : 'Ikke valgt' %><% if (st && addons[key].decided_at) { %> (<%= fmtDate(addons[key].decided_at) %>)<% } else if (st === 'sokt') { %> (søkt <%= fmtDate(addons[key].requested_at) %>)<% } %></p>
+        <% if (!st || st === 'avslatt') { %><div class="form-actions"><button class="secondary"><%= st ? 'Søk på nytt' : 'Velg tilvalg' %></button></div><% } %>
+      </form>
+      <% }) %>
+    </div>
     <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
       <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>
       <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier. Se også <a href="/sikkerhet">Sikkerhet og personvern</a>.</p>

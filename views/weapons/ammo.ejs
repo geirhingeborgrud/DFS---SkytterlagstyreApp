@@ -33,7 +33,7 @@
     <%- include('../partials/csrf') %><input type="hidden" name="kind" value="salg">
     <h2>Registrer salg</h2>
     <label>Kjøper (skytter fra medlemsregisteret)</label>
-    <select name="member_id"><option value="">Velg skytter…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %></select>
+    <select name="member_id"><option value="">Velg skytter…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= useShooterId && m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %></select>
     <label>…eller annen kjøper</label><input name="counterparty" type="text" placeholder="Navn">
     <div class="row">
       <div><label>Type</label><select name="ammo_type_id"><% stock.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> (<%= s.stock %>)</option><% }) %></select></div>

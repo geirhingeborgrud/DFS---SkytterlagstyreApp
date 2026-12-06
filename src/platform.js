@@ -37,6 +37,18 @@ const PARENT_ORGS = {
   nrof: 'Norges Reservistforbund (NROF)',
 };
 
+/**
+ * Tilvalg: funksjoner en organisasjon velger selv, og som plattformadministrator må godkjenne.
+ *   skytterlag  DFS Skytter-ID på medlemmer og brukere
+ */
+const ADDONS = {
+  skytterlag: {
+    name: 'Skytterlag (DFS)',
+    description: 'DFS Skytter-ID på medlemmer og brukere. Brukerne kobles til riktig medlem med Skytter-ID, og medlemslister og verv fra MittDFS kjennes igjen på Skytter-ID.',
+  },
+};
+const ADDON_STATUS = { sokt: 'Søkt – venter på godkjenning', godkjent: 'Godkjent', avslatt: 'Ikke godkjent' };
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS orgs (
   id         INTEGER PRIMARY KEY,
@@ -110,6 +122,18 @@ CREATE TABLE IF NOT EXISTS platform_log (
   at         TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Tilvalg per organisasjon: søkt av organisasjonens administrator, godkjent eller avslått av plattformadministrator
+CREATE TABLE IF NOT EXISTS org_addons (
+  org_id       INTEGER NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  addon        TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('sokt','godkjent','avslatt')),
+  requested_by INTEGER,
+  requested_at TEXT,
+  decided_by   INTEGER,
+  decided_at   TEXT,
+  PRIMARY KEY (org_id, addon)
+);
+
 -- Passkeys (WebAuthn): innlogging med fingeravtrykk, ansikt eller PIN på enheten
 CREATE TABLE IF NOT EXISTS passkeys (
   id            INTEGER PRIMARY KEY,
@@ -146,7 +170,13 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(path.join(dataDir, 'platform.db'));
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+  const hadAddons = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_addons'").get();
   db.exec(SCHEMA);
+  // Skytterlag som fantes før tilvalgene kom, beholder Skytter-ID (tilvalget regnes som godkjent)
+  if (!hadAddons) {
+    db.exec(`INSERT OR IGNORE INTO org_addons (org_id, addon, status, decided_at)
+             SELECT id, 'skytterlag', 'godkjent', datetime('now') FROM orgs WHERE org_type = 'skytterlag'`);
+  }
   const have = new Set(db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name));
   for (const [col, def] of Object.entries(ACCOUNT_COLUMNS)) if (!have.has(col)) db.exec(`ALTER TABLE accounts ADD COLUMN ${col} ${def}`);
   const haveOrg = new Set(db.prepare('PRAGMA table_info(orgs)').all().map((c) => c.name));
@@ -163,6 +193,33 @@ function openPlatform(dataDir, { masterKey, backupDir, log = console } = {}) {
     dataDir,
     ORG_TYPES,
     PARENT_ORGS,
+    ADDONS,
+    ADDON_STATUS,
+    /** Tilvalgene til en organisasjon: { skytterlag: { status, … } } */
+    addons(orgId) {
+      const out = {};
+      for (const r of db.prepare('SELECT * FROM org_addons WHERE org_id = ?').all(orgId)) out[r.addon] = r;
+      return out;
+    },
+    /** Er tilvalget godkjent for organisasjonen? */
+    hasAddon: (orgId, addon) => !!(orgId && db.prepare("SELECT 1 FROM org_addons WHERE org_id = ? AND addon = ? AND status = 'godkjent'").get(orgId, addon)),
+    /** Organisasjonens administrator velger et tilvalg. Returnerer ny status. */
+    requestAddon(orgId, addon, accountId) {
+      if (!ADDONS[addon]) throw new Error(`Ukjent tilvalg: ${addon}`);
+      const cur = db.prepare('SELECT status FROM org_addons WHERE org_id = ? AND addon = ?').get(orgId, addon);
+      if (cur && cur.status !== 'avslatt') return cur.status;
+      db.prepare(`INSERT INTO org_addons (org_id, addon, status, requested_by, requested_at) VALUES (?, ?, 'sokt', ?, datetime('now'))
+                  ON CONFLICT(org_id, addon) DO UPDATE SET status = 'sokt', requested_by = excluded.requested_by, requested_at = excluded.requested_at,
+                  decided_by = NULL, decided_at = NULL`).run(orgId, addon, accountId);
+      return 'sokt';
+    },
+    /** Plattformadministrator godkjenner (true) eller avslår/slår av (false) et tilvalg. */
+    decideAddon(orgId, addon, approve, accountId) {
+      if (!ADDONS[addon]) throw new Error(`Ukjent tilvalg: ${addon}`);
+      db.prepare(`INSERT INTO org_addons (org_id, addon, status, decided_by, decided_at) VALUES (?, ?, ?, ?, datetime('now'))
+                  ON CONFLICT(org_id, addon) DO UPDATE SET status = excluded.status, decided_by = excluded.decided_by, decided_at = excluded.decided_at`)
+        .run(orgId, addon, approve ? 'godkjent' : 'avslatt', accountId);
+    },
     org,
     orgs: ({ all = false } = {}) => db.prepare(`SELECT * FROM orgs ${all ? '' : "WHERE status = 'aktiv'"} ORDER BY name`).all(),
     /** Databasen til en organisasjon (åpnes én gang og holdes åpen). */
@@ -301,6 +358,7 @@ function migrateLegacy(p) {
   odb.close();
   tx(db, () => {
     db.prepare("INSERT INTO orgs (id, name, org_type, dir) VALUES (1, ?, 'skytterlag', '.')").run(name);
+    db.prepare("INSERT OR IGNORE INTO org_addons (org_id, addon, status, decided_at) VALUES (1, 'skytterlag', 'godkjent', datetime('now'))").run();
     const firstAdmin = users.find((u) => u.role === 'admin' && u.active);
     for (const u of users) {
       db.prepare(`INSERT INTO accounts (id, email, name, password_hash, invite_token, invite_expires, invite_org_id,
@@ -332,4 +390,4 @@ function migrateLegacy(p) {
           DELETE FROM user_devices; DELETE FROM sessions;`);
 }
 
-module.exports = { openPlatform, ORG_TYPES };
+module.exports = { openPlatform, ORG_TYPES, ADDONS };

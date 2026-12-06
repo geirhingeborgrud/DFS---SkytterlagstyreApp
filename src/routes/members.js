@@ -54,6 +54,7 @@ router.get('/ny', requireRole('styre'), (req, res) => {
 router.post('/ny', (req, res) => {
   const { db } = req.ctx;
   const m = fromBody(req.body);
+  if (!req.ctx.useShooterId) m.shooter_id = null; // Skytter-ID bare med tilvalget «Skytterlag»
   if (!m.first_name || !m.last_name) {
     return res.status(400).render('members/form', { title: 'Nytt medlem', member: m, roles: asArray(req.body.roles), error: 'Fornavn og etternavn må fylles ut.' });
   }
@@ -95,6 +96,7 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
   const seen = new Set();
   tx(db, () => {
     for (const m of members) {
+      if (!req.ctx.useShooterId) m.shooter_id = null; // Skytter-ID bare med tilvalget «Skytterlag»
       let existing = null;
       if (m.shooter_id) existing = db.prepare('SELECT * FROM members WHERE shooter_id = ?').get(m.shooter_id);
       if (!existing) {
@@ -135,8 +137,9 @@ router.get('/eksport.csv', requireRecentAuth, (req, res) => {
   const { db } = req.ctx;
   const rows = db.prepare('SELECT * FROM members WHERE active = 1 ORDER BY last_name, first_name').all();
   const esc = (v) => (v == null ? '' : /[";\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  const head = ['Skytter-ID', 'Fornavn', 'Etternavn', 'Fødselsdato', 'E-post', 'Mobil', 'Adresse', 'Postnr', 'Poststed', 'Klasse'];
-  const lines = [head.join(';'), ...rows.map((m) => ['shooter_id', 'first_name', 'last_name', 'birth_date', 'email', 'phone', 'address', 'postal_code', 'city', 'class'].map((f) => esc(m[f])).join(';'))];
+  const cols = [['shooter_id', 'Skytter-ID'], ['first_name', 'Fornavn'], ['last_name', 'Etternavn'], ['birth_date', 'Fødselsdato'], ['email', 'E-post'], ['phone', 'Mobil'],
+    ['address', 'Adresse'], ['postal_code', 'Postnr'], ['city', 'Poststed'], ['class', 'Klasse']].filter(([f]) => f !== 'shooter_id' || req.ctx.useShooterId);
+  const lines = [cols.map((c) => c[1]).join(';'), ...rows.map((m) => cols.map(([f]) => esc(m[f])).join(';'))];
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="medlemmer.csv"');
   res.send('﻿' + lines.join('\r\n'));
@@ -168,6 +171,7 @@ router.post('/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.params.id));
   if (!existing) return res.redirect('/medlemmer');
   const m = fromBody(req.body);
+  if (!req.ctx.useShooterId) m.shooter_id = existing.shooter_id; // uten tilvalget skjules feltet, men verdien beholdes
   if (!m.first_name || !m.last_name) { req.flash('error', 'Fornavn og etternavn må fylles ut.'); return res.redirect(`/medlemmer/${existing.id}`); }
   if (m.shooter_id && db.prepare('SELECT 1 FROM members WHERE shooter_id = ? AND id != ?').get(m.shooter_id, existing.id)) {
     req.flash('error', 'Skytter-ID er allerede registrert på et annet medlem.'); return res.redirect(`/medlemmer/${existing.id}`);

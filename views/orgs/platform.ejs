@@ -8,6 +8,20 @@
   <%= inviteLink.sent ? 'E-post med lenken er sendt.' : 'E-posten ble ikke sendt. Del lenken selv:' %></p>
   <p class="small"><code><%= inviteLink.link %></code></p></div>
 <% } %>
+<% const pending = orgs.flatMap((o) => Object.values(o.addons).filter((a) => a.status === 'sokt').map((a) => ({ o, a }))); %>
+<div class="card" id="tilvalg">
+  <h2>Tilvalg som venter på godkjenning</h2>
+  <% if (!pending.length) { %><p class="small muted">Ingen søknader om tilvalg.</p><% } %>
+  <ul class="list">
+  <% pending.forEach(({ o, a }) => { %>
+    <li><span><strong><%= o.name %></strong>: <%= ADDONS[a.addon].name %><br><span class="small muted">Søkt <%= fmtDateTime(a.requested_at) %></span></span>
+      <form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= a.addon %>" class="inline-form"><%- include('../partials/csrf') %>
+        <button name="decision" value="godkjenn">Godkjenn</button>
+        <button class="secondary" name="decision" value="avslå">Avslå</button>
+      </form></li>
+  <% }) %>
+  </ul>
+</div>
 <div class="card">
   <h2>Organisasjoner</h2>
   <div class="table-wrap"><table>
@@ -23,6 +37,10 @@
             <select name="status" aria-label="Status"><option value="aktiv"<%= o.status === 'aktiv' ? ' selected' : '' %>>Aktiv</option><option value="avsluttet"<%= o.status === 'avsluttet' ? ' selected' : '' %>>Avsluttet</option></select>
             <button class="secondary">Lagre</button>
           </form>
+          <p class="small">Tilvalg: <% const on = Object.values(o.addons).filter((a) => a.status === 'godkjent'); %><%= on.length ? on.map((a) => ADDONS[a.addon].name).join(', ') : 'ingen' %>
+            <% on.forEach((a) => { %><form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= a.addon %>" class="inline-form" data-confirm="Slå av <%= ADDONS[a.addon].name %> for <%= o.name %>? Skytter-ID skjules, men slettes ikke."><%- include('../partials/csrf') %><button class="secondary" name="decision" value="slå av">Slå av <%= ADDONS[a.addon].name %></button></form><% }) %>
+            <% Object.keys(ADDONS).filter((k) => !(o.addons[k] && ['godkjent','sokt'].includes(o.addons[k].status))).forEach((k) => { %><form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= k %>" class="inline-form"><%- include('../partials/csrf') %><button class="secondary" name="decision" value="godkjenn">Slå på <%= ADDONS[k].name %></button></form><% }) %>
+          </p>
           <details class="org-tools">
             <summary>Sikkerhetskopi og data <span class="small muted">· <%= o.backups.length ? 'siste kopi ' + o.backups[0].date : 'ingen kopi ennå' %></span></summary>
             <div class="org-tools-body">

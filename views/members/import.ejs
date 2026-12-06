@@ -23,7 +23,7 @@
   <div>
     <div class="card">
       <h2>Hva skjer?</h2>
-      <p class="small">Appen finner tabellen med medlemmer og kjenner igjen kolonner som <em>Skytter-ID, Fornavn, Etternavn, Navn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse</em>. Eksisterende medlemmer oppdateres (Skytter-ID først, ellers navn og fødselsdato), nye legges til – ingen duplikater.</p>
+      <p class="small">Appen finner tabellen med medlemmer og kjenner igjen kolonner som <em><%= useShooterId ? 'Skytter-ID, ' : '' %>Fornavn, Etternavn, Navn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse</em>. Eksisterende medlemmer oppdateres (<%= useShooterId ? 'Skytter-ID først, ellers navn og fødselsdato' : 'navn og fødselsdato' %>), nye legges til – ingen duplikater.</p>
       <p class="small muted">Appen logger ikke inn på MittDFS for deg og ser aldri passordet ditt. MittDFS har ikke et åpent grensesnitt, så listen hentes via din egen innlogging i nettleseren.</p>
     </div>
     <% if (currentUser.role === 'admin') { %>

@@ -17,7 +17,7 @@ before(async () => {
   app = await startApp();
   A = new Client(app.base);
   await A.get('/oppsett');
-  await A.submit('/oppsett', { club: 'Testlaget', name: 'Ada Admin', email: 'ada@example.com', shooter_id: '1234567', password: PW, password2: PW });
+  await A.submit('/oppsett', { club: 'Testlaget', name: 'Ada Admin', email: 'ada@example.com', password: PW, password2: PW });
   const page = await A.get('/profil/tofaktor');
   const secret = /data-secret="([A-Z2-7]+)"/.exec(page.text)[1];
   await A.post('/profil/tofaktor', { action: 'aktiver', code: totp.generate(secret) });
@@ -155,4 +155,70 @@ test('innkalling og protokoll har egen logo og hovedorganisasjonens logo', async
   app.platform.db.prepare("UPDATE orgs SET org_type = 'volleyballklubb'").run();
   assert.match((await A.get(`/moter/${ids.m1}/protokoll`)).text, /Tilsluttet Norges Volleyballforbund \(NVBF\)/);
   app.platform.db.prepare("UPDATE orgs SET org_type = 'skytterlag'").run();
+});
+
+test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', async () => {
+  const noShooterId = async () => {
+    assert.doesNotMatch((await A.get('/medlemmer/ny')).text, /Skytter-ID/);
+    assert.doesNotMatch((await A.get('/medlemmer')).text, /Skytter-ID/);
+    assert.doesNotMatch((await A.get('/profil')).text, /Skytter-ID/);
+    assert.equal((await A.get('/skytter-id')).status, 404);
+  };
+  // Nytt lag: tilvalget er ikke valgt, selv om typen er skytterlag
+  assert.equal(app.platform.hasAddon(1, 'skytterlag'), false);
+  await noShooterId();
+  // Skytter-ID i et skjema blir ikke lagret uten tilvalget
+  await A.get(`/medlemmer/${ids.leder}`);
+  await A.post(`/medlemmer/${ids.leder}`, { first_name: 'Lise', last_name: 'Leder', shooter_id: '777', active: '1' });
+  assert.equal(app.db.prepare('SELECT shooter_id FROM members WHERE id = ?').get(ids.leder).shooter_id, null);
+
+  // Søk → avslå → søk på nytt → godkjenn
+  await A.get('/admin');
+  await A.post('/admin/tilvalg/skytterlag', {});
+  await A.get('/plattform');
+  await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'avslå' });
+  assert.match((await A.get('/admin')).text, /Ikke godkjent[\s\S]*Søk på nytt/);
+  await noShooterId();
+  await A.post('/admin/tilvalg/skytterlag', {});
+  assert.equal(app.platform.addons(1).skytterlag.status, 'sokt');
+  await A.get('/plattform');
+  await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'godkjenn' });
+  assert.equal(app.platform.hasAddon(1, 'skytterlag'), true);
+  assert.equal((await A.get('/medlemmer')).location, '/skytter-id');
+  await A.get('/skytter-id');
+  await A.post('/skytter-id', { later: '1' });
+  assert.match((await A.get('/medlemmer/ny')).text, /Skytter-ID \(MittDFS\)/);
+  assert.match((await A.get('/plattform')).text, /Tilvalg: Skytterlag \(DFS\)/);
+
+  // Plattformadministrator slår av tilvalget: Skytter-ID skjules igjen
+  await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'slå av' });
+  await noShooterId();
+  const log = app.platform.db.prepare("SELECT action FROM platform_log WHERE action LIKE 'tilvalg%' ORDER BY id").all().map((r) => r.action);
+  assert.deepEqual(log, ['tilvalg-søkt', 'tilvalg-avslått', 'tilvalg-søkt', 'tilvalg-godkjent', 'tilvalg-avslått']);
+});
+
+test('eksisterende skytterlag beholder Skytter-ID når tilvalgene innføres', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const { openPlatform } = require('../src/platform');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'styreapp-addon-'));
+  // Plattformdatabase fra før tilvalgene: to organisasjoner
+  const old = new DatabaseSync(path.join(dir, 'platform.db'));
+  old.exec(`CREATE TABLE orgs (id INTEGER PRIMARY KEY, name TEXT NOT NULL, org_type TEXT NOT NULL DEFAULT 'skytterlag', dir TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'aktiv', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+            INSERT INTO orgs (id, name, org_type, dir) VALUES (1, 'Gamle skytterlag', 'skytterlag', 'orgs/1'), (2, 'Volleyklubben', 'volleyballklubb', 'orgs/2');`);
+  old.close();
+  const p = openPlatform(dir, { masterKey: require('node:crypto').randomBytes(32), log: { info() {}, warn() {}, error() {}, log() {} } });
+  try {
+    assert.equal(p.hasAddon(1, 'skytterlag'), true);
+    assert.equal(p.hasAddon(2, 'skytterlag'), false);
+    // Nye organisasjoner får ikke tilvalget automatisk
+    const id = p.createOrg({ name: 'Nytt skytterlag', orgType: 'skytterlag' });
+    assert.equal(p.hasAddon(id, 'skytterlag'), false);
+  } finally {
+    p.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

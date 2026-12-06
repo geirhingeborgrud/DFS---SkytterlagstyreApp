@@ -45,11 +45,10 @@ router.get('/oppsett', (req, res) => {
 router.post('/oppsett', (req, res) => {
   const { platform } = req.ctx;
   if (platform.db.prepare('SELECT 1 FROM accounts LIMIT 1').get()) return res.redirect('/');
-  const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email), shooter_id: shooter.cleanShooterId(req.body.shooter_id) || null };
+  const values = { club: str(req.body.club), name: str(req.body.name), email: str(req.body.email) };
   const pwErr = auth.validatePassword(req.body.password, { email: values.email, name: values.name, clubName: values.club });
   let error = null;
   if (!values.club || !values.name || !values.email) error = 'Fyll ut alle felt.';
-  else if (values.shooter_id && !shooter.validShooterId(values.shooter_id)) error = 'Skytter-ID består av 3–10 siffer.';
   else if (pwErr) error = pwErr;
   else if (req.body.password !== req.body.password2) error = 'Passordene er ikke like.';
   if (error) return res.status(400).render('setup', { title: 'Oppsett', values, error });
@@ -58,8 +57,8 @@ router.post('/oppsett', (req, res) => {
   const db = platform.orgDb(orgId);
   const parts = values.name.split(/\s+/);
   const last = parts.length > 1 ? parts.pop() : '';
-  const memberId = Number(db.prepare('INSERT INTO members (first_name, last_name, email, shooter_id) VALUES (?, ?, ?, ?)')
-    .run(parts.join(' '), last, values.email, values.shooter_id).lastInsertRowid);
+  const memberId = Number(db.prepare('INSERT INTO members (first_name, last_name, email) VALUES (?, ?, ?)')
+    .run(parts.join(' '), last, values.email).lastInsertRowid);
   const { accountId } = platform.addMember(orgId, { name: values.name, email: values.email, role: 'admin', memberId });
   platform.db.prepare('UPDATE accounts SET password_hash = ?, platform_admin = 1 WHERE id = ?').run(auth.hashPassword(req.body.password), accountId);
   setSetting(db, 'club_name', values.club);
@@ -230,11 +229,11 @@ function findInvite(platform, token) {
   return acc;
 }
 
-/** Organisasjonen invitasjonen gjelder, og brukeren der (Skytter-ID spørres bare om i skytterlag). */
+/** Organisasjonen invitasjonen gjelder, og brukeren der (Skytter-ID spørres bare om når tilvalget «Skytterlag» er godkjent). */
 function inviteContext(platform, acc) {
   const orgs = platform.accountOrgs(acc.id);
   const org = orgs.find((o) => o.id === acc.invite_org_id) || (orgs.length === 1 ? orgs[0] : null);
-  if (!org || org.org_type !== 'skytterlag') return { org, db: null, user: null };
+  if (!org || !platform.hasAddon(org.id, 'skytterlag')) return { org, db: null, user: null };
   const db = platform.orgDb(org.id);
   return { org, db, user: db.prepare('SELECT * FROM users WHERE id = ?').get(acc.id) };
 }
@@ -283,12 +282,18 @@ router.post('/invitasjon/:token', (req, res) => {
 
 // ---- DFS Skytter-ID ---------------------------------------------------------
 
-router.get('/skytter-id', auth.requireLogin, (req, res) => {
+/** Skytter-ID-sidene finnes bare med tilvalget «Skytterlag». */
+function requireShooterAddon(req, res, next) {
+  if (req.ctx.useShooterId) return next();
+  return res.status(404).render('error', { title: 'Ikke tilgjengelig', message: 'DFS Skytter-ID brukes bare når tilvalget «Skytterlag» er godkjent for organisasjonen.' });
+}
+
+router.get('/skytter-id', auth.requireLogin, requireShooterAddon, (req, res) => {
   if (req.user.shooterId) return res.redirect('/');
   res.render('shooter-id', { title: 'DFS Skytter-ID', value: '' });
 });
 
-router.post('/skytter-id', auth.requireLogin, (req, res) => {
+router.post('/skytter-id', auth.requireLogin, requireShooterAddon, (req, res) => {
   const { db } = req.ctx;
   const next = req.session.afterShooterId && req.session.afterShooterId.startsWith('/') && !req.session.afterShooterId.startsWith('//') ? req.session.afterShooterId : '/';
   if (req.body.later === '1') {
@@ -329,7 +334,7 @@ router.post('/profil', auth.requireLogin, (req, res) => {
   res.redirect('/profil');
 });
 
-router.post('/profil/skytter-id', auth.requireLogin, (req, res) => {
+router.post('/profil/skytter-id', auth.requireLogin, requireShooterAddon, (req, res) => {
   const r = shooter.saveShooterId(req.ctx.db, req.user, req.body.shooter_id);
   if (r.error) req.flash('error', r.error); else req.flash('ok', 'Skytter-ID er lagret.');
   res.redirect('/profil');

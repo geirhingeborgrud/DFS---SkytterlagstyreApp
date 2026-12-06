@@ -17,7 +17,7 @@ before(async () => {
   app = await startApp();
   A = admin();
   await A.get('/oppsett');
-  const r = await A.submit('/oppsett', { club: 'Østre Bærum Skytterlag', name: 'Ada Admin', email: 'ada@example.com', shooter_id: '9001', password: 'hemmelig-passord', password2: 'hemmelig-passord' });
+  const r = await A.submit('/oppsett', { club: 'Østre Bærum Skytterlag', name: 'Ada Admin', email: 'ada@example.com', password: 'hemmelig-passord', password2: 'hemmelig-passord' });
   // Skytterlagadmin må sette opp tofaktor før noe annet
   assert.equal(r.status, 302);
   assert.equal(r.location, '/profil/tofaktor');
@@ -25,6 +25,25 @@ before(async () => {
   const home = await A.get('/');
   assert.equal(home.status, 200);
   assert.match(home.text, /Østre Bærum Skytterlag/);
+  // Uten tilvalget «Skytterlag» finnes ikke Skytter-ID i appen
+  assert.doesNotMatch((await A.get('/medlemmer/ny')).text, /Skytter-ID/);
+  assert.doesNotMatch((await A.get('/profil')).text, /Skytter-ID/);
+  assert.equal((await A.get('/skytter-id')).status, 404);
+  // Laget velger tilvalget, og plattformadministrator (her Ada selv) godkjenner det
+  const adminPage = await A.get('/admin');
+  assert.match(adminPage.text, /Skytterlag \(DFS\)[\s\S]*Ikke valgt/);
+  await A.post('/admin/tilvalg/skytterlag', {});
+  assert.match((await A.get('/admin')).text, /Søkt – venter på godkjenning/);
+  assert.ok(app.sent.some((m) => /søker om tilvalget Skytterlag/.test(m.subject)));
+  assert.doesNotMatch((await A.get('/medlemmer/ny')).text, /Skytter-ID/, 'ikke i bruk før godkjenning');
+  const plat = await A.get('/plattform');
+  assert.match(plat.text, /Tilvalg som venter[\s\S]*Østre Bærum Skytterlag/);
+  assert.equal((await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'godkjenn' })).location, '/plattform#tilvalg');
+  // Nå blir brukerne bedt om Skytter-ID
+  assert.equal((await A.get('/medlemmer')).location, '/skytter-id');
+  await A.get('/skytter-id');
+  assert.equal((await A.post('/skytter-id', { shooter_id: '9001' })).status, 302);
+  assert.match((await A.get('/medlemmer/ny')).text, /Skytter-ID \(MittDFS\)/);
 });
 after(() => app.close());
 

@@ -64,6 +64,7 @@ function platformOrgs(platform) {
     ...o,
     users: platform.db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE org_id = ?').get(o.id).n,
     backups: serverBackup.listBackups(platform.backupDir, o.id),
+    addons: platform.addons(o.id),
   }));
 }
 
@@ -123,6 +124,21 @@ router.post('/plattform/organisasjoner/:id', requireAccount, requirePlatformAdmi
   odb.prepare("INSERT INTO settings (key, value) VALUES ('club_name', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(name);
   req.flash('ok', status === 'avsluttet' ? `${name} er avsluttet. Ingen kan logge inn der lenger.` : `${name} er lagret.`);
   res.redirect('/plattform');
+});
+
+// ---- Tilvalg: godkjenn, avslå eller slå av ------------------------------------------
+
+router.post('/plattform/organisasjoner/:id/tilvalg/:key', requireAccount, requirePlatformAdmin, requireRecentAuth, (req, res) => {
+  const { platform } = req.ctx;
+  const o = platform.org(int(req.params.id));
+  const addon = platform.ADDONS[req.params.key];
+  if (!o || !addon) return res.redirect('/plattform');
+  const approve = req.body.decision === 'godkjenn';
+  platform.decideAddon(o.id, req.params.key, approve, req.account.id);
+  platform.audit(req.account.id, approve ? 'tilvalg-godkjent' : 'tilvalg-avslått', `${o.name}: ${addon.name}`);
+  logActivity(platform.orgDb(o.id), null, 'tilvalg', `${addon.name} ${approve ? 'godkjent' : 'avslått/slått av'} av plattformadministrator ${req.account.name}`);
+  req.flash('ok', approve ? `${addon.name} er godkjent for ${o.name}.` : `${addon.name} er ikke lenger i bruk for ${o.name}.`);
+  res.redirect('/plattform#tilvalg');
 });
 
 // ---- Sikkerhetskopi, gjenoppretting, eksport og sletting ------------------------------
