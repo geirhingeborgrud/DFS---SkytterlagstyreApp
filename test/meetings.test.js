@@ -198,8 +198,15 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   assert.match((await A.get('/styret')).text, /Skytterlagadmin/);
   assert.match((await A.get('/admin')).text, /Skytterlag<\/strong> – følger av tilvalget/);
   assert.doesNotMatch((await A.get('/plattform')).text, /Tilvalg som venter/);
+  // Å slå av krever bekreftelse etter en advarsel
   await A.get('/admin');
-  await A.post('/admin/tilvalg/skytterlag', { action: 'av' });
+  const warn = await A.post('/admin/tilvalg/skytterlag', { action: 'av' });
+  assert.equal(warn.status, 200);
+  assert.match(warn.text, /Advarsel:[\s\S]*gjelder hele organisasjonen[\s\S]*utilgjengelige/);
+  assert.match(warn.text, /name="bekreft" value="1"/);
+  assert.equal(app.platform.hasAddon(1, 'skytterlag'), true, 'ikke slått av før bekreftelse');
+  await A.post('/admin/tilvalg/skytterlag', { action: 'av', bekreft: '1' });
+  assert.equal(app.platform.hasAddon(1, 'skytterlag'), false);
   await noShooterId();
   assert.equal(app.platform.org(1).org_type, 'forening');
   assert.match((await A.get('/styret')).text, /Lagadmin/, 'eget valg brukes igjen når tilvalget slås av');

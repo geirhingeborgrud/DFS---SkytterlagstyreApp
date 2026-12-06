@@ -22,6 +22,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 ### Lagt til
 
 - Organisasjonen velger selv om den kaller seg forening, klubb eller lag (Administrasjon → Organisasjonen). Navnet brukes i appen, blant annet i administratornivået (Foreningsadmin, Klubbadmin, Lagadmin). Med tilvalget «Skytterlag» heter den alltid skytterlag.
+- Advarsel før tilvalget «Skytterlag» slås av: tilvalget gjelder hele organisasjonen, og siden viser hva som blir utilgjengelig til det slås på igjen. Det slås av først når administratoren bekrefter. Ingenting slettes.
 - Tilvalg: organisasjonens administrator slår tilvalg på og av under Administrasjon, og de tas i bruk med en gang. Plattformadministrator kan også slå tilvalg på og av. Når et tilvalg slås av, skjules dataene, men de slettes ikke. Godkjenning av tilvalg hos plattformadministrator er laget, men satt på pause (kan slås på med `ADDON_APPROVAL=on`). Første tilvalg er «Skytterlag (DFS)». Skytterlag som fantes fra før, får tilvalget godkjent automatisk.
 - Sikkerhetskopien (lesbar kopi) har nå dokumentene som PDF og Word, med lagets og hovedorganisasjonens logo i brevhodet: møteprotokoller (gjennomførte møter) og innkallinger, årsberetninger og stillingsinstrukser. Oppgaver, årshjul, arbeidslogg, styret og utvalg og utlånserklæringer følger med som PDF.
 - Elektronisk signerte avsnitt (valgkomiteens innstilling, ungdomsleders beretning, revisjonsberetning) ligger som PDF med signaturene i mappen *Signerte dokumenter*. Signerte møteprotokoller kommer når signering av protokoller er på plass.

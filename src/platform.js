@@ -48,6 +48,13 @@ const ADDONS = {
   skytterlag: {
     name: 'Skytterlag (DFS)',
     description: 'DFS Skytter-ID på medlemmer og brukere. Brukerne kobles til riktig medlem med Skytter-ID, og medlemslister og verv fra MittDFS kjennes igjen på Skytter-ID.',
+    // Hva som blir utilgjengelig når tilvalget slås av (vises i advarselen)
+    loses: [
+      'Navnet skytterlag og nivået Skytterlagadmin. Dere heter forening, klubb eller lag igjen, slik dere har valgt.',
+      'DFS Skytter-ID i medlemsregisteret, på medlemssidene og i medlemseksporten.',
+      'Skytter-ID i profilen og i invitasjonen til nye brukere. Brukerne blir ikke lenger bedt om å registrere den.',
+      'Gjenkjenning på Skytter-ID ved import av medlemmer og verv fra MittDFS.',
+    ],
   },
 };
 const ADDON_STATUS = { sokt: 'Søkt – venter på godkjenning', godkjent: 'Godkjent', avslatt: 'Ikke godkjent' };

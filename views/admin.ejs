@@ -44,6 +44,7 @@
       <form method="post" action="/admin/tilvalg/<%= key %>" class="addon"><%- include('partials/csrf') %>
         <h3><%= a.name %></h3>
         <p class="small"><%= a.description %></p>
+        <p class="small muted">Gjelder hele organisasjonen og alle brukerne.</p>
         <% const label = !st ? 'Ikke valgt' : addonApproval ? ADDON_STATUS[st] : (st === 'godkjent' ? 'På' : 'Av'); %>
         <p class="small"><strong>Status:</strong> <%= label %><% if (st && addons[key].decided_at) { %> (<%= fmtDate(addons[key].decided_at) %>)<% } else if (st === 'sokt') { %> (søkt <%= fmtDate(addons[key].requested_at) %>)<% } %></p>
         <div class="form-actions">

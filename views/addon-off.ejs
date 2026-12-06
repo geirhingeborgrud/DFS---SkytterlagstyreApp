@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+<h1>Slå av <%= addon.name %>?</h1>
+<div class="card">
+  <p class="flash warn"><strong>Advarsel:</strong> Tilvalget gjelder hele organisasjonen. Slår du det av, blir funksjonene for skytterlag utilgjengelige for alle brukerne, til tilvalget «<%= addon.name %>» slås på igjen.</p>
+  <h2>Dette blir utilgjengelig</h2>
+  <ul><% (addon.loses || []).forEach((l) => { %><li><%= l %></li><% }) %></ul>
+  <p class="small muted">Ingenting slettes. Registrerte Skytter-ID-er og andre data kommer tilbake når tilvalget slås på igjen.</p>
+  <form method="post" action="/admin/tilvalg/<%= key %>" class="form-actions"><%- include('partials/csrf') %>
+    <input type="hidden" name="action" value="av">
+    <input type="hidden" name="bekreft" value="1">
+    <button class="danger">Slå av <%= addon.name %> likevel</button>
+    <a class="btn secondary" href="/admin#tilvalg">Avbryt</a>
+  </form>
+</div>
+<%- include('partials/footer') %>

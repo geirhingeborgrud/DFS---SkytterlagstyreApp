@@ -40,7 +40,7 @@
             <button class="secondary">Lagre</button>
           </form>
           <p class="small">Tilvalg: <% const on = Object.values(o.addons).filter((a) => a.status === 'godkjent'); %><%= on.length ? on.map((a) => ADDONS[a.addon].name).join(', ') : 'ingen' %>
-            <% on.forEach((a) => { %><form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= a.addon %>" class="inline-form" data-confirm="Slå av <%= ADDONS[a.addon].name %> for <%= o.name %>? Skytter-ID skjules, men slettes ikke."><%- include('../partials/csrf') %><button class="secondary" name="decision" value="slå av">Slå av <%= ADDONS[a.addon].name %></button></form><% }) %>
+            <% on.forEach((a) => { %><form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= a.addon %>" class="inline-form" data-confirm="Slå av <%= ADDONS[a.addon].name %> for hele <%= o.name %>? Funksjonene for skytterlag blir utilgjengelige for alle brukerne til tilvalget slås på igjen. Ingenting slettes."><%- include('../partials/csrf') %><button class="secondary" name="decision" value="slå av">Slå av <%= ADDONS[a.addon].name %></button></form><% }) %>
             <% Object.keys(ADDONS).filter((k) => !(o.addons[k] && ['godkjent','sokt'].includes(o.addons[k].status))).forEach((k) => { %><form method="post" action="/plattform/organisasjoner/<%= o.id %>/tilvalg/<%= k %>" class="inline-form"><%- include('../partials/csrf') %><button class="secondary" name="decision" value="godkjenn">Slå på <%= ADDONS[k].name %></button></form><% }) %>
           </p>
           <details class="org-tools">

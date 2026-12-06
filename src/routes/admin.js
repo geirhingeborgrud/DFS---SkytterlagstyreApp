@@ -96,11 +96,15 @@ router.post('/tilvalg/:key', async (req, res, next) => {
     if (!addon) return res.redirect('/admin#tilvalg');
     const before = (platform.addons(org.id)[req.params.key] || {}).status;
     if (req.body.action === 'av') {
+      // Tilvalget gjelder hele organisasjonen: vis advarsel og krev bekreftelse før det slås av
+      if (before === 'godkjent' && req.body.bekreft !== '1') {
+        return res.render('addon-off', { title: `Slå av ${addon.name}?`, key: req.params.key, addon });
+      }
       if (before === 'godkjent' || before === 'sokt') {
         platform.decideAddon(org.id, req.params.key, false, req.user.id);
         platform.audit(req.user.id, 'tilvalg-slått-av', `${org.name}: ${addon.name}`);
         logActivity(db, req.user.id, 'tilvalg', `Slo av tilvalget ${addon.name}`);
-        req.flash('ok', `Tilvalget «${addon.name}» er slått av. Data som er registrert, beholdes.`);
+        req.flash('warn', `Tilvalget «${addon.name}» er slått av for hele organisasjonen. Funksjonene for skytterlag er utilgjengelige til tilvalget slås på igjen. Data som er registrert, beholdes.`);
       }
       return res.redirect('/admin#tilvalg');
     }
