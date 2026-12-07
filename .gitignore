@@ -5,3 +5,10 @@ data/
 # Hovednøkkel for kryptering – skal aldri i git
 *.key
 styreapp-master.key
+
+# Xcode
+ios/**/xcuserdata/
+ios/**/*.xcworkspace/xcuserdata/
+ios/build/
+DerivedData/
+.DS_Store

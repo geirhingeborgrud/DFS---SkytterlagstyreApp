@@ -23,6 +23,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Xcode-prosjekt for en egen iPhone- og iPad-app (`ios/`). Se `ios/README.md`.
 - Økonomi: saldo på bankkontoer og fond (Driftskonto DNB og Fond DNB som utgangspunkt) med dato, resultat hittil i året mot samme tid i fjor, balanse (eiendeler, gjeld, egenkapital), ubetalte inngående og utgående fakturaer med forfalte i rødt, og forfall de neste 3 månedene. Appen samarbeider i dag med Tripletex og henter tallene derfra (hver tredje time eller med «Hent nå»); nøkkelen lagres kryptert. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene.
 - Ny forside: «Min oversikt» viser først det som venter på deg (påminnelser du har ansvar for, dine oppgaver og hendelser), så økonomien (bare for kasserer og styreleder), frister og avtalepunkter, neste 30 dager og påminnelser. Visningen «Styret» viser alt for hele styret, med alle åpne oppgaver, styret og hvem som er pålogget. Valget huskes. På mobil kan seksjonene legges sammen, og de mindre viktige starter lukket.
 - Regnskapsprogram velges under Administrasjon → Organisasjonen (Tripletex er standard; også Fiken, Visma eAccounting, PowerOffice Go, Conta, 24SevenOffice, Uni Micro eller annet). Påminnelsen om regnskapet bruker navnet på programmet. Appen samarbeider i dag med Tripletex; ønsker dere et annet økonomisystem, ta kontakt.

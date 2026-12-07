@@ -151,6 +151,8 @@ npm version minor --no-git-tag-version
 
 ## Utvikling
 
+Appen for iPhone og iPad ligger i `ios/` som et Xcode-prosjekt. Se [ios/README.md](ios/README.md).
+
 ```bash
 npm run dev
 ```
