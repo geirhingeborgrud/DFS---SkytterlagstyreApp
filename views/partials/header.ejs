@@ -27,35 +27,36 @@
         <%- nav('/styret', 'Styret og utvalg') %>
         <%- nav('/medlemmer', 'Medlemmer') %>
         <%- nav('/stillinger/valgkomite', 'Instruks og sjekkliste') %>
-        <% } else { %>
-        <%- nav('/', 'Oversikt', true) %>
-        <%- nav('/kalender', 'Kalender') %>
-        <div class="group">Styret</div>
-        <%- nav('/moter', 'Styremøter') %>
-        <%- nav('/arsmoter', 'Årsmøter') %>
-        <%- nav('/avtaler', 'Avtaler') %>
-        <%- nav('/notater', 'Notater og e-post') %>
-        <%- nav('/frister', 'Frister og avtalepunkter') %>
-        <%- nav('/dokumenter', 'Dokumenter') %>
-        <%- nav('/oppgaver', 'Oppgaver') %>
-        <%- nav('/arbeidslogg', 'Arbeidslogg') %>
-        <%- nav('/arshjul', 'Årshjul') %>
-        <%- nav('/arsdokumenter', 'Årsmelding og -beretning') %>
-        <%- nav('/stillinger', 'Stillingsinstrukser') %>
-        <% if (canWrite) { %><%- nav('/epost', 'E-post') %><% } %>
-        <div class="group">Laget</div>
-        <%- nav('/styret', 'Styret og tilganger') %>
-        <%- nav('/medlemmer', 'Medlemmer') %>
-        <%- nav('/vapen', 'Våpen og ammo') %>
-        <%- nav('/treninger', 'Treninger') %>
-        <%- nav('/stevner', 'Stevner') %>
-        <% } %>
         <div class="group">SkytterNorge</div>
         <%- nav('/skytternorge/skytterboka', 'Skytterboka') %>
         <%- nav('/skytternorge/skytebaneguide', 'Skytebaneguiden') %>
         <%- nav('/skytternorge/standplassleder', 'Standplassleder') %>
         <%- nav('/skytternorge/kurs', 'Kurskalender') %>
-        <% if (currentUser && currentUser.role === 'admin') { %><div class="group">System</div><%- nav('/admin', 'Administrasjon') %><% } %>
+        <% } else { %>
+        <%
+          // Hovedmenyen: de 6 mest brukte. Resten ligger under «Mer» (åpen når du er på en av de sidene).
+          const moreLinks = [
+            ['Styret', [['/arsmoter', 'Årsmøter'], ['/notater', 'Notater og e-post'], ['/frister', 'Frister og avtalepunkter'], ['/dokumenter', 'Dokumenter'],
+              ['/arbeidslogg', 'Arbeidslogg'], ['/arshjul', 'Årshjul'], ['/arsdokumenter', 'Årsmelding og -beretning'], ['/stillinger', 'Stillingsinstrukser']].concat(canWrite ? [['/epost', 'E-post']] : [])],
+            [orgWord.Name, [['/styret', 'Styret og tilganger'], ['/medlemmer', 'Medlemmer'], ['/vapen', 'Våpen og ammo'], ['/treninger', 'Treninger'], ['/stevner', 'Stevner']]],
+            ['SkytterNorge', [['/skytternorge/skytterboka', 'Skytterboka'], ['/skytternorge/skytebaneguide', 'Skytebaneguiden'], ['/skytternorge/standplassleder', 'Standplassleder'], ['/skytternorge/kurs', 'Kurskalender']]],
+          ].concat(currentUser && currentUser.role === 'admin' ? [['System', [['/admin', 'Administrasjon']]]] : []);
+          const inMore = moreLinks.some(([, links]) => links.some(([href]) => path === href || path.startsWith(href + '/')));
+        %>
+        <%- nav('/', 'Oversikt', true) %>
+        <%- nav('/kalender', 'Kalender') %>
+        <%- nav('/moter', 'Styremøter') %>
+        <%- nav('/okonomi', 'Økonomi') %>
+        <%- nav('/avtaler', 'Avtaler') %>
+        <%- nav('/oppgaver', 'Oppgaver') %>
+        <details class="nav-more" <%= inMore ? 'open' : '' %>>
+          <summary>Mer</summary>
+          <% moreLinks.forEach(([group, links]) => { %>
+          <div class="group"><%= group %></div>
+          <% links.forEach(([href, label]) => { %><%- nav(href, label) %><% }) %>
+          <% }) %>
+        </details>
+        <% } %>
       </nav>
       <% if (currentUser) { %>
       <div class="me">

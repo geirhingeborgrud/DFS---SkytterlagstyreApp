@@ -6,12 +6,13 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 
 | Område | Innhold |
 |---|---|
-| **Startside** | Lagets navn og logo, de viktigste fristene og avtalepunktene, månedskalender, styreoversikt med verv og kontaktinfo, hvem som er pålogget nå, mine oppgaver, kommende hendelser, varsel om forfalte oppgaver og lav ammobeholdning |
+| **Startside** | To visninger: «Min oversikt» (det som venter på deg: påminnelser du har ansvar for, dine oppgaver og hendelser) og «Styret» (alt for hele styret). Økonomien øverst for kasserer og styreleder, de viktigste fristene og avtalepunktene, neste 30 dager, styreoversikt med verv og kontaktinfo, hvem som er pålogget nå, mine oppgaver, kommende hendelser, varsel om forfalte oppgaver og lav ammobeholdning |
 | **Kalender** | Felles kalender for styremøter, årsmøter, treninger, stevner, påmeldingsfrister, oppgavefrister og egne hendelser med ansvarlige (e-post ved ny/endret/avlyst og 3 uker og 1 uke før). Henter hendelser fra Outlook eller Google (publisert ICS-lenke, hver time), og kan abonneres på i Google Kalender, Outlook og på telefonen |
 | **Styremøter** | Egen dokumentmappe per møte, saksliste med løpende saksnummer (1/26, 2/26 …) og vedtak, deltakere (styret inviteres automatisk), oppfølgingspunkter, protokoll for utskrift/PDF, innkalling og protokoll på e-post |
 | **Google Meet** | Meet-lenke per møte, knapp for nytt Meet-rom, «Legg i Google Kalender» med alle deltakerne som gjester, og `.ics`-fil med deltakere for Outlook/Apple |
 | **Fellesmapper** | Større saker · Møtereferat, eksterne · Annet · Økonomi · Lover og vedtekter (admin kan lage flere) |
 | **Årsmøter** | Egen mappe per årsmøte (Årsmøter / Årsmøte 2027), mappe for innkallinger, saksliste og protokoll |
+| **Økonomi** | Saldo på bankkontoer og fond med dato, resultat hittil i året mot i fjor, balanse i store trekk, ubetalte inngående og utgående fakturaer (forfalte i rødt) og hva som forfaller de neste 3 månedene. **Appen samarbeider i dag med Tripletex** og henter tallene derfra automatisk. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene |
 | **Søk** | Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, og e-post og notater. Alle ordene må finnes; treffene vises med utdrag og lenke |
 | **Avtaler** | Inngåtte avtaler og kontrakter med avtalepart, periode, oppsigelse, beløp, vilkår og avtaledokument |
 | **Notater og e-post** | Korte notater, og e-post fra foreningens innboks (f.eks. Outlook): lim inn teksten, eller last opp meldingene som .eml (avsender, mottaker, dato, emne og tekst hentes ut) |
@@ -101,6 +102,15 @@ npm start
 ### E-post
 
 Uten SMTP-oppsett blir e-post bare logget («simulert»), og invitasjonslenker vises til administratoren slik at de kan deles manuelt. Sett `SMTP_*` og `MAIL_FROM` i `.env` for ekte utsendelse (se `.env.example`).
+
+### Tripletex
+
+Appen henter økonomitallene fra Tripletex (API v2) med integrasjonens *consumer token* og organisasjonens *employee token*:
+
+- `TRIPLETEX_CONSUMER_TOKEN` – integrasjonens nøkkel fra Tripletex (settes på serveren).
+- `TRIPLETEX_API_BASE` – valgfri, f.eks. `https://api-test.tripletex.tech` for testmiljøet.
+
+Kasserer limer inn employee token under Økonomi → Før inn tall. Nøkkelen lagres kryptert. Appen leser saldobalansen (`/balanceSheet`) og åpne poster på 1500 og 2400 (`/ledger/posting/openPost`), og henter på nytt hver tredje time.
 
 ### MittDFS
 

@@ -175,11 +175,18 @@ test('admin setter flere verv på ett medlem, styreoversikt viser dem', async ()
 test('invitasjon, innlogging og «pålogget nå» på forsiden', async () => {
   const kari = await invite(ids.kari, 'styre');
   ids.kariClient = kari;
-  const home = await kari.get('/');
-  assert.equal(home.status, 200);
+  const mine = await kari.get('/');
+  assert.equal(mine.status, 200);
+  assert.match(mine.text, /Til deg/);
+  assert.doesNotMatch(mine.text, /Pålogget nå/, '«Min oversikt» er standard');
+  // Visningen «Styret» viser hele styret og hvem som er pålogget, og huskes
+  const home = await kari.get('/?vis=styret');
   assert.match(home.text, /Pålogget nå/);
   assert.match(home.text, /Kari Nordmann/);
   assert.match(home.text, /Ada Admin/);
+  assert.match(home.text, /Åpne oppgaver i styret/);
+  assert.match((await kari.get('/')).text, /Pålogget nå/);
+  await kari.get('/?vis=meg');
 });
 
 test('dokumenttilganger: les / rediger / eier og «kun lesetilgang»', async () => {

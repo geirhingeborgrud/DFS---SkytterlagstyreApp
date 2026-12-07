@@ -509,6 +509,32 @@ CREATE TABLE IF NOT EXISTS highlights (
   created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Økonomi: bankkontoer og fond (saldo med dato), og ubetalte fakturaer. Hentes fra Tripletex eller føres inn av kasserer.
+CREATE TABLE IF NOT EXISTS econ_accounts (
+  id            INTEGER PRIMARY KEY,
+  name          TEXT NOT NULL,
+  kind          TEXT NOT NULL DEFAULT 'bank' CHECK (kind IN ('bank','fond')),
+  ledger_number INTEGER,                 -- kontonummer i regnskapet (f.eks. 1920)
+  balance       REAL,
+  balance_date  TEXT,
+  source        TEXT NOT NULL DEFAULT 'manuell',
+  sort          INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS econ_invoices (
+  id         INTEGER PRIMARY KEY,
+  direction  TEXT NOT NULL CHECK (direction IN ('inn','ut')), -- inn = fra leverandør (vi skal betale), ut = til kunde/medlem (vi skal ha betalt)
+  party      TEXT,
+  number     TEXT,
+  description TEXT,
+  amount     REAL NOT NULL,              -- utestående beløp
+  invoice_date TEXT,
+  due_date   TEXT,
+  paid_at    TEXT,
+  source     TEXT NOT NULL DEFAULT 'manuell',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_econ_invoices_due ON econ_invoices(paid_at, due_date);
+
 -- Egne hendelser i kalenderen (som i Google Kalender), med ansvarlige som får e-post
 CREATE TABLE IF NOT EXISTS calendar_events (
   id          INTEGER PRIMARY KEY,
@@ -864,6 +890,15 @@ function seed(db) {
         db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)').run(text, details, (i + 1) * 10, c ? c.id : null);
       });
       setSetting(db, 'seed_paminnelser_v1', '1');
+    });
+  }
+  // Økonomi: driftskonto og fond i DNB som utgangspunkt (navn og kontonummer kan endres av kasserer)
+  if (!getSetting(db, 'seed_okonomi_v1')) {
+    tx(db, () => {
+      if (!db.prepare('SELECT 1 FROM econ_accounts').get()) {
+        db.prepare("INSERT INTO econ_accounts (name, kind, ledger_number, sort) VALUES ('Driftskonto DNB', 'bank', 1920, 10), ('Fond DNB', 'fond', NULL, 20)").run();
+      }
+      setSetting(db, 'seed_okonomi_v1', '1');
     });
   }
   // v2: påminnelse om regnskapet (Tripletex) først, og ansvarlige verv på de faste påminnelsene

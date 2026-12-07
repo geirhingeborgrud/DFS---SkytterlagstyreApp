@@ -439,3 +439,57 @@ table.kv th { width: 34%; text-transform: none; letter-spacing: 0; font-size: .8
 .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1rem; }
 .sub-grid h2 { font-size: 1.05rem; }
 .grow-3 { flex: 3; }
+
+/* Økonomi */
+.econ-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: .4rem; }
+.tile { display: flex; flex-direction: column; gap: .2rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .8rem .9rem; color: var(--text); text-decoration: none; }
+.tile:hover { border-color: var(--navy); }
+.tile-label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.tile-value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-value.small-value { font-size: 1rem; line-height: 1.35; }
+.tile-sub { font-size: .82rem; color: var(--muted); }
+.tile-warn { border-color: var(--err); }
+.neg { color: var(--err); }
+.econ-source { margin: 0 0 1rem; }
+table.money td.num, table.money th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.money tr.sum td { font-weight: 700; border-top: 2px solid var(--border); }
+table.econ-edit input, table.econ-edit select { margin: 0; min-width: 6rem; }
+table.econ-edit .w-num { width: 5.5rem; min-width: 0; }
+@media (max-width: 900px) { .econ-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Forsiden: visninger og sammenleggbare seksjoner (mobil først) */
+.view-tabs { display: flex; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid var(--border); }
+.view-tabs a { padding: .5rem .9rem; border-bottom: 3px solid transparent; color: var(--muted); text-decoration: none; font-weight: 600; }
+.view-tabs a.active { color: var(--navy); border-bottom-color: var(--navy); }
+.dash-sec { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .2rem 1.1rem .8rem; margin-bottom: 1rem; }
+.dash-sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .7rem 0 .4rem; }
+.dash-sec > summary::-webkit-details-marker { display: none; }
+.dash-sec > summary h2 { margin: 0; font-size: 1.15rem; }
+.dash-sec > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.dash-sec:not([open]) > summary::after { transform: rotate(-90deg); }
+.dash-sec:not([open]) { padding-bottom: .2rem; }
+.dash-sec h3 { font-size: .95rem; margin: .8rem 0 .3rem; color: var(--muted); }
+.count { display: inline-block; min-width: 1.6rem; text-align: center; padding: .05rem .45rem; border-radius: 999px; background: var(--navy); color: #fff; font-size: .8rem; font-weight: 700; }
+.count.zero { background: var(--border); color: var(--muted); }
+.count.late { background: var(--err); }
+.count-text { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.to-you { border-left: 4px solid var(--navy); background: linear-gradient(0deg, var(--card), var(--card)); }
+.right-link { text-align: right; margin: -.2rem 0 .2rem; }
+.upcoming li { align-items: center; }
+.up-date { display: inline-block; min-width: 7.2rem; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; }
+.ev-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .45rem; vertical-align: middle; }
+.rem-note { display: inline-block; }
+.rem-note summary { cursor: pointer; color: var(--muted); list-style: none; }
+.rem-note summary::-webkit-details-marker { display: none; }
+.rem-note[open] summary { display: none; }
+.rem-check { flex: 0 1 auto; }
+.hl-dash { margin-bottom: 0; }
+@media (max-width: 700px) {
+  .dash-sec { padding: .1rem .85rem .6rem; }
+  .up-date { min-width: 0; margin-right: .3rem; }
+}
+.nav-more > summary { list-style: none; cursor: pointer; padding: .42rem .6rem; border-radius: 6px; color: #dfe4ff; font-size: .95rem; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more > summary::after { content: ' ▾'; }
+.nav-more[open] > summary::after { content: ' ▴'; }
+.nav-more > summary:hover { background: rgba(255, 255, 255, .08); }

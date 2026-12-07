@@ -73,3 +73,8 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('focusin', (e) => {
   if (e.target.matches && e.target.matches('[data-select-all]')) e.target.select();
 });
+
+// Forsiden på mobil: seksjoner med lavere prioritet starter lukket (de kan åpnes med ett trykk)
+if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
+  document.querySelectorAll('details[data-mobile-collapse]').forEach((d) => { d.open = false; });
+}

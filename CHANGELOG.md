@@ -10,6 +10,8 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Endret
 
+- Månedskalenderen er flyttet fra forsiden til Kalender; forsiden viser neste 30 dager som liste.
+- Kortere meny: Oversikt, Kalender, Styremøter, Økonomi, Avtaler og Oppgaver. Resten ligger under «Mer».
 - Innloggingssidene og introen er marineblå. Innloggingsboksen er sølvfarget som i StyreAppen-logoen, med tydelig kontrast, også i mørk modus.
 - Organisasjonen heter «forening» (og administratornivået «Foreningsadmin») fram til tilvalget «Skytterlag» slås på. Da heter den «skytterlag» og nivået «Skytterlagadmin». Typen følger tilvalget, også når plattformadministrator velger typen skytterlag. Førstegangsoppsettet oppretter en forening.
 - DFS Skytter-ID brukes bare når organisasjonen har slått på tilvalget «Skytterlag». Uten tilvalget vises ikke Skytter-ID i medlemsregisteret, profilen, invitasjonen eller importene, og brukerne blir ikke spurt om den. Førstegangsoppsettet spør ikke lenger om Skytter-ID.
@@ -21,6 +23,8 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Økonomi: saldo på bankkontoer og fond (Driftskonto DNB og Fond DNB som utgangspunkt) med dato, resultat hittil i året mot samme tid i fjor, balanse (eiendeler, gjeld, egenkapital), ubetalte inngående og utgående fakturaer med forfalte i rødt, og forfall de neste 3 månedene. Appen samarbeider i dag med Tripletex og henter tallene derfra (hver tredje time eller med «Hent nå»); nøkkelen lagres kryptert. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene.
+- Ny forside: «Min oversikt» viser først det som venter på deg (påminnelser du har ansvar for, dine oppgaver og hendelser), så økonomien (bare for kasserer og styreleder), frister og avtalepunkter, neste 30 dager og påminnelser. Visningen «Styret» viser alt for hele styret, med alle åpne oppgaver, styret og hvem som er pålogget. Valget huskes. På mobil kan seksjonene legges sammen, og de mindre viktige starter lukket.
 - Regnskapsprogram velges under Administrasjon → Organisasjonen (Tripletex er standard; også Fiken, Visma eAccounting, PowerOffice Go, Conta, 24SevenOffice, Uni Micro eller annet). Påminnelsen om regnskapet bruker navnet på programmet. Appen samarbeider i dag med Tripletex; ønsker dere et annet økonomisystem, ta kontakt.
 - Kalender: egne hendelser som i Google Kalender (tittel, tid eller hele dagen, sted, videomøte, beskrivelse) med ansvarlige. De ansvarlige får e-post med kalenderfil når de settes på, når hendelsen endres eller avlyses, og påminnelse 3 uker og 1 uke før – samme regel som for frister og faste oppgaver.
 - Kalender fra Outlook (og Google): lim inn den publiserte ICS-lenken, så vises hendelsene i kalenderen og på forsiden. Gjentakende hendelser, unntak og flyttede møter tas med. Kalenderne hentes hver time, eller med «Hent nå».

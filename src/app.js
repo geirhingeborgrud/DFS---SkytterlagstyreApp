@@ -254,6 +254,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   app.use('/notater', require('./routes/notes'));
   app.use('/frister', require('./routes/highlights'));
   app.use('/sok', require('./routes/search'));
+  app.use('/okonomi', require('./routes/economy'));
   app.use('/kalender', require('./routes/calendar'));
   app.use('/moter', require('./routes/meetings')('styremote'));
   app.use('/arsmoter', require('./routes/meetings')('arsmote'));
