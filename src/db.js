@@ -462,6 +462,55 @@ CREATE INDEX IF NOT EXISTS idx_docs_folder ON documents(folder_id);
 CREATE INDEX IF NOT EXISTS idx_versions_doc ON document_versions(document_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
 CREATE INDEX IF NOT EXISTS idx_items_meeting ON meeting_items(meeting_id);
+
+-- Inngåtte avtaler og kontrakter
+CREATE TABLE IF NOT EXISTS agreements (
+  id           INTEGER PRIMARY KEY,
+  title        TEXT NOT NULL,
+  counterparty TEXT,                         -- avtalepart (kommune, utleier, leverandør …)
+  category     TEXT,                         -- leie, sponsor, leverandør, samarbeid …
+  signed_date  TEXT,
+  start_date   TEXT,
+  end_date     TEXT,
+  notice       TEXT,                         -- oppsigelse/fornyelse, f.eks. «3 måneder før utløp»
+  value        TEXT,                         -- beløp/vederlag som tekst
+  description  TEXT,                         -- viktigste vilkår
+  document_id  INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+  status       TEXT NOT NULL DEFAULT 'aktiv' CHECK (status IN ('aktiv','avsluttet')),
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT
+);
+
+-- Notater og e-poster (limt inn eller lastet opp som .eml fra f.eks. Outlook)
+CREATE TABLE IF NOT EXISTS notes (
+  id          INTEGER PRIMARY KEY,
+  kind        TEXT NOT NULL DEFAULT 'notat' CHECK (kind IN ('notat','epost')),
+  title       TEXT NOT NULL,
+  body        TEXT,
+  from_addr   TEXT,
+  to_addr     TEXT,
+  sent_at     TEXT,                          -- dato e-posten ble sendt (YYYY-MM-DD HH:MM)
+  file_name   TEXT,                          -- opprinnelig filnavn ved opplasting
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Frister og viktige avtalepunkter på forsiden, markert fra møtesaker, møter, avtaler og notater
+CREATE TABLE IF NOT EXISTS highlights (
+  id          INTEGER PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('frist','avtalepunkt')),
+  title       TEXT NOT NULL,
+  due_date    TEXT,
+  source_type TEXT NOT NULL CHECK (source_type IN ('sak','avtale','notat')),
+  source_id   INTEGER NOT NULL,
+  done_at     TEXT,
+  done_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_highlights_open ON highlights(done_at, due_date);
+CREATE INDEX IF NOT EXISTS idx_highlights_source ON highlights(source_type, source_id);
 `;
 
 // Kategorier i arbeidsloggen (kan endres, skjules og utvides under Arbeidslogg → Kategorier)

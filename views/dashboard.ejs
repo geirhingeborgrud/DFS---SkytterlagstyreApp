@@ -7,6 +7,32 @@
   </div>
 </div>
 
+<% if (highlights.deadlines.length || highlights.points.length) { %>
+<div class="grid grid-2 hl-dash" id="frister">
+  <% [['deadlines', 'Frister', 'Ingen åpne frister.'], ['points', 'Viktige avtalepunkter', 'Ingen avtalepunkter markert.']].forEach(([key, heading, none]) => { %>
+  <div class="card">
+    <div class="page-head"><h2><%= heading %></h2><a class="small" href="/frister">Alle</a></div>
+    <% if (!highlights[key].length) { %><p class="empty"><%= none %></p><% } else { %>
+    <ul class="list hl-items">
+      <% highlights[key].forEach(h => { const late = key === 'deadlines' && h.due_date && h.due_date < now; %>
+      <li>
+        <span>
+          <% if (h.due_date) { %><span class="hl-date <%= late ? 'overdue' : '' %>"><%= fmtDate(h.due_date) %><%= late ? ' · passert' : '' %></span><br><% } %>
+          <strong><%= h.title %></strong><br>
+          <span class="small muted"><% if (h.source.href) { %><a href="<%= h.source.href %>"><%= h.source.label %></a><% } else { %><%= h.source.label %><% } %></span>
+        </span>
+        <% if (canWrite) { %><form method="post" action="/frister/<%= h.id %>/ferdig" class="inline-form"><%- include('partials/csrf') %><input type="hidden" name="back" value="/#frister"><button class="small secondary" title="Kryss av som ferdig">Ferdig</button></form><% } %>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </div>
+  <% }) %>
+</div>
+<% } else if (canWrite) { %>
+<p class="small muted hl-hint">Frister og viktige avtalepunkter vises her når dere markerer dem ved lagring av en møtesak, en <a href="/avtaler">avtale</a> eller et <a href="/notater">notat eller en e-post</a>.</p>
+<% } %>
+
 <% if ((reminders.length || soon.length) && canWrite) { %>
 <div class="card reminders" id="paminnelser">
   <div class="page-head"><h2>Påminnelser</h2><% if (currentUser.role === 'admin') { %><a class="small" href="/admin#paminnelser">Velg påminnelser</a><% } %></div>

@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<h1><%= a.id ? 'Rediger avtale' : 'Ny avtale' %></h1>
+<% if (locals.error) { %><p class="flash error"><%= error %></p><% } %>
+<form class="card" method="post" action="<%= a.id ? '/avtaler/' + a.id + '/rediger' : '/avtaler/ny' %>">
+  <%- include('../partials/csrf') %>
+  <div class="row">
+    <div><label for="title">Tittel</label><input id="title" name="title" type="text" required value="<%= a.title || '' %>" placeholder="f.eks. Leieavtale skytebane"></div>
+    <div><label for="counterparty">Avtalepart</label><input id="counterparty" name="counterparty" type="text" value="<%= a.counterparty || '' %>" placeholder="f.eks. Bærum kommune"></div>
+    <div><label for="category">Type</label><input id="category" name="category" type="text" value="<%= a.category || '' %>" list="cat-list" placeholder="Leie, sponsor, leverandør …">
+      <datalist id="cat-list"><% ['Leie', 'Sponsor', 'Leverandør', 'Samarbeid', 'Forsikring', 'Lisens'].concat(categories).filter((c, i, l) => l.indexOf(c) === i).forEach(c => { %><option value="<%= c %>"></option><% }) %></datalist></div>
+  </div>
+  <div class="row">
+    <div><label for="signed_date">Inngått (signert)</label><input id="signed_date" name="signed_date" type="date" value="<%= a.signed_date || '' %>"></div>
+    <div><label for="start_date">Gjelder fra</label><input id="start_date" name="start_date" type="date" value="<%= a.start_date || '' %>"></div>
+    <div><label for="end_date">Gjelder til <span class="small muted">(tom = løpende)</span></label><input id="end_date" name="end_date" type="date" value="<%= a.end_date || '' %>"></div>
+  </div>
+  <div class="row">
+    <div><label for="notice">Oppsigelse og fornyelse</label><input id="notice" name="notice" type="text" value="<%= a.notice || '' %>" placeholder="f.eks. 3 måneders oppsigelse, fornyes automatisk"></div>
+    <div><label for="value">Beløp / vederlag</label><input id="value" name="value" type="text" value="<%= a.value || '' %>" placeholder="f.eks. 12 000 kr per år"></div>
+  </div>
+  <label for="description">Viktigste vilkår og avtalepunkter</label>
+  <textarea id="description" name="description"><%= a.description || '' %></textarea>
+  <label for="document_id">Avtaledokument</label>
+  <select id="document_id" name="document_id"><option value="">(ingen)</option><% docs.forEach(d => { %><option value="<%= d.id %>" <%= d.id === a.document_id ? 'selected' : '' %>><%= d.title %><%= d.folder_name ? ' – ' + d.folder_name : '' %></option><% }) %></select>
+  <p class="small muted">Last opp den signerte avtalen under <a href="/dokumenter/ny">Dokumenter</a> først, og velg den her.</p>
+  <label for="status">Status</label>
+  <select id="status" name="status"><option value="aktiv" <%= a.status !== 'avsluttet' ? 'selected' : '' %>>Aktiv</option><option value="avsluttet" <%= a.status === 'avsluttet' ? 'selected' : '' %>>Avsluttet</option></select>
+  <%- include('../partials/highlight-fields', { hlId: 'avtale', hlHint: 'f.eks. Si opp eller forny leieavtalen' }) %>
+  <div class="form-actions"><button>Lagre avtale</button><a class="btn secondary" href="<%= a.id ? '/avtaler/' + a.id : '/avtaler' %>">Avbryt</a></div>
+</form>
+<%- include('../partials/footer') %>

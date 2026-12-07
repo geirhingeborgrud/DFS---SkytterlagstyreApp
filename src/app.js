@@ -130,6 +130,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       ROLE_LABELS: helpers.orgWords(req.ctx.useShooterId, cdb ? getSetting(cdb, 'org_noun', 'forening') : 'forening').roleLabels,
       orgNoun: cdb ? getSetting(cdb, 'org_noun', 'forening') : 'forening',
       ADDONS: platform.ADDONS,
+      HIGHLIGHT_KINDS: require('./highlights').KINDS,
       canWrite: auth.canWrite(req.user),
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),
       clubName: cdb ? getSetting(cdb, 'club_name', helpers.orgWords(req.ctx.useShooterId, getSetting(cdb, 'org_noun', 'forening')).Def) : 'StyreAppen',
@@ -236,6 +237,10 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   app.use(require('./routes/orgs'));
   app.use(require('./routes/dashboard'));
   app.use('/dokumenter', require('./routes/documents'));
+  app.use('/avtaler', require('./routes/agreements'));
+  app.use('/notater', require('./routes/notes'));
+  app.use('/frister', require('./routes/highlights'));
+  app.use('/sok', require('./routes/search'));
   app.use('/kalender', require('./routes/calendar'));
   app.use('/moter', require('./routes/meetings')('styremote'));
   app.use('/arsmoter', require('./routes/meetings')('arsmote'));

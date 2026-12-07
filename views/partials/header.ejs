@@ -14,6 +14,9 @@
         <span class="burger" aria-label="Meny">☰</span>
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
+      <% if (currentUser && currentUser.role !== 'valg') { %>
+      <form class="nav-search" method="get" action="/sok" role="search"><input type="search" name="q" placeholder="Søk i avtaler, saker, e-post …" aria-label="Søk" value="<%= path === '/sok' && locals.q ? q : '' %>"></form>
+      <% } %>
       <nav class="nav">
         <% if (currentUser && reportSections.length) { %>
         <div class="group">Årsberetningen</div>
@@ -30,6 +33,9 @@
         <div class="group">Styret</div>
         <%- nav('/moter', 'Styremøter') %>
         <%- nav('/arsmoter', 'Årsmøter') %>
+        <%- nav('/avtaler', 'Avtaler') %>
+        <%- nav('/notater', 'Notater og e-post') %>
+        <%- nav('/frister', 'Frister og avtalepunkter') %>
         <%- nav('/dokumenter', 'Dokumenter') %>
         <%- nav('/oppgaver', 'Oppgaver') %>
         <%- nav('/arbeidslogg', 'Arbeidslogg') %>

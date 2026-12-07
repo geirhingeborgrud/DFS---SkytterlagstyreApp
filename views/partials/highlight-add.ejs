@@ -1,0 +1,15 @@
+<%# Legg til punkt på forsiden fra en lagret kilde. Parametre: sourceType, sourceId, back %>
+<details class="hl-add">
+  <summary>Legg til frist eller avtalepunkt på forsiden</summary>
+  <form method="post" action="/frister/ny">
+    <%- include('csrf') %>
+    <input type="hidden" name="source_type" value="<%= sourceType %>"><input type="hidden" name="source_id" value="<%= sourceId %>"><input type="hidden" name="back" value="<%= back %>">
+    <div class="row">
+      <div><label for="hlk-<%= sourceType %>-<%= sourceId %>">Som</label><select id="hlk-<%= sourceType %>-<%= sourceId %>" name="hl_kind"><option value="frist">Frist</option><option value="avtalepunkt">Viktig avtalepunkt</option></select></div>
+      <div><label for="hld-<%= sourceType %>-<%= sourceId %>">Dato</label><input id="hld-<%= sourceType %>-<%= sourceId %>" name="hl_date" type="date"></div>
+    </div>
+    <label for="hlt-<%= sourceType %>-<%= sourceId %>">Tekst på forsiden</label>
+    <input id="hlt-<%= sourceType %>-<%= sourceId %>" name="hl_text" type="text" required maxlength="300">
+    <div class="form-actions"><button class="small">Legg til</button></div>
+  </form>
+</details>

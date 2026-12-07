@@ -7,6 +7,7 @@ const { today } = require('../helpers');
 const { boardMembers } = require('./board');
 const yearWheel = require('../annual');
 
+const hl = require('../highlights');
 const router = express.Router();
 
 router.get('/', requireLogin, (req, res) => {
@@ -31,7 +32,7 @@ router.get('/', requireLogin, (req, res) => {
       FROM ammo_types a WHERE a.active = 1 AND a.min_stock IS NOT NULL`).all().filter((a) => a.stock < a.min_stock);
 
   const reminders = db.prepare('SELECT * FROM reminders WHERE active = 1 ORDER BY sort, id').all();
-  res.render('dashboard', { title: 'Oversikt', reminders, soon: yearWheel.upcoming(db, { now, days: 21 }), ringLabel: yearWheel.ringLabel, weeks, upcoming, board, online, myTasks, overdue, annual, docs, lowAmmo, month, year, now });
+  res.render('dashboard', { title: 'Oversikt', highlights: hl.openItems(db), reminders, soon: yearWheel.upcoming(db, { now, days: 21 }), ringLabel: yearWheel.ringLabel, weeks, upcoming, board, online, myTasks, overdue, annual, docs, lowAmmo, month, year, now });
 });
 
 module.exports = router;

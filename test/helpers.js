@@ -44,7 +44,7 @@ class Client {
       payload = new FormData();
       for (const [k, v] of Object.entries({ _csrf: this.csrf, ...body })) {
         if (v && v.blob) payload.append(k, v.blob, v.name);
-        else if (Array.isArray(v)) v.forEach((x) => payload.append(k, String(x)));
+        else if (Array.isArray(v)) v.forEach((x) => (x && x.blob ? payload.append(k, x.blob, x.name) : payload.append(k, String(x))));
         else if (v != null) payload.append(k, String(v));
       }
     } else if (body) {

@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<h1>Nytt notat eller e-post</h1>
+<% if (locals.error) { %><p class="flash error"><%= error %></p><% } %>
+<form class="card" method="post" action="/notater/ny" enctype="multipart/form-data">
+  <%- include('../partials/csrf') %>
+  <h2>E-post fra innboksen</h2>
+  <p class="small muted">Lagre e-posten som fil og last den opp her (du kan velge flere). <strong>Outlook på nett og nye Outlook:</strong> åpne e-posten → ··· → Lagre/Last ned (.eml). <strong>Gmail:</strong> ⋮ → Last ned melding. <strong>Apple Mail og Thunderbird:</strong> Arkiv → Lagre som. Klassisk Outlook på PC lagrer som .msg, som ikke kan leses ennå – lim inn teksten under i stedet.</p>
+  <label for="eml">E-postfiler (.eml, maks <%= maxFiles %>)</label>
+  <input id="eml" name="eml" type="file" accept=".eml,message/rfc822" multiple>
+  <p class="small muted">Avsender, mottaker, dato, emne og tekst hentes fra filen. Vedlegg tas ikke med – lagre dem under Dokumenter.</p>
+
+  <h2>… eller skriv / lim inn</h2>
+  <label for="kind">Type</label>
+  <select id="kind" name="kind"><option value="notat" <%= n.kind !== 'epost' ? 'selected' : '' %>>Notat</option><option value="epost" <%= n.kind === 'epost' ? 'selected' : '' %>>E-post (limt inn)</option></select>
+  <label for="title">Tittel / emne</label>
+  <input id="title" name="title" type="text" maxlength="300" value="<%= n.title || '' %>">
+  <div class="row">
+    <div><label for="from_addr">Fra (e-post)</label><input id="from_addr" name="from_addr" type="text" value="<%= n.from_addr || '' %>"></div>
+    <div><label for="to_addr">Til (e-post)</label><input id="to_addr" name="to_addr" type="text" value="<%= n.to_addr || '' %>"></div>
+    <div><label for="sent_at">Dato</label><input id="sent_at" name="sent_at" type="date" value="<%= n.sent_at ? String(n.sent_at).slice(0, 10) : '' %>"></div>
+  </div>
+  <label for="body">Tekst</label>
+  <textarea id="body" name="body" class="tall"><%= n.body || '' %></textarea>
+
+  <%- include('../partials/highlight-fields', { hlId: 'notat', hlHint: 'f.eks. Svar til kommunen innen fristen' }) %>
+  <div class="form-actions"><button>Lagre</button><a class="btn secondary" href="/notater">Avbryt</a></div>
+</form>
+<%- include('../partials/footer') %>

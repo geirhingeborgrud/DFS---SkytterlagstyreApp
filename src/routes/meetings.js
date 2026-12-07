@@ -7,6 +7,7 @@ const { str, int, today, asArray, caseNo } = require('../helpers');
 const { googleCalendarUrl, meetingIcs, attendeeList } = require('../calendar');
 const { baseUrl } = require('./auth');
 const tpl = require('../meeting-template');
+const hl = require('../highlights');
 
 const STATUSES = ['planlagt', 'gjennomfort', 'avlyst'];
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z0-9-]+(\?.*)?$/i;
@@ -48,7 +49,13 @@ module.exports = function meetingsRouter(type) {
     const attendees = attendeeList(db, m.id);
     const people = tpl.participants(db, m.id);
     const auto = tpl.autoContent(db, m);
-    return { items, docs, hiddenDocs, tasks, attendees, people, auto };
+    // Frister og avtalepunkter på forsiden, per sak
+    const hlByItem = {};
+    for (const h of db.prepare(`SELECT h.* FROM highlights h JOIN meeting_items i ON i.id = h.source_id
+                                WHERE h.source_type = 'sak' AND i.meeting_id = ? ORDER BY h.done_at IS NOT NULL, h.due_date IS NULL, h.due_date, h.id`).all(m.id)) {
+      (hlByItem[h.source_id] ||= []).push(h);
+    }
+    return { items, docs, hiddenDocs, tasks, attendees, people, auto, hlByItem };
   }
 
   function calendarDetails(req, m, items) {
@@ -237,7 +244,10 @@ module.exports = function meetingsRouter(type) {
     const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
-    db.prepare('DELETE FROM meetings WHERE id = ?').run(m.id);
+    tx(db, () => {
+      db.prepare("DELETE FROM highlights WHERE source_type = 'sak' AND source_id IN (SELECT id FROM meeting_items WHERE meeting_id = ?)").run(m.id);
+      db.prepare('DELETE FROM meetings WHERE id = ?').run(m.id);
+    });
     logActivity(db, req.user.id, `${type}-slettet`, `${m.title} ${m.starts_at}`);
     req.flash('ok', 'Møtet er slettet. Dokumentmappen er beholdt.');
     res.redirect(base);
@@ -328,7 +338,8 @@ module.exports = function meetingsRouter(type) {
     const title = str(req.body.title);
     if (!title) { req.flash('error', 'Saken må ha en tittel.'); return res.redirect(`${base}/${m.id}`); }
     // Nye saker legges foran «Eventuelt»
-    tpl.addItem(db, m, { title, description: str(req.body.description), kind: tpl.ITEM_KINDS[req.body.kind] ? req.body.kind : 'vedtak' });
+    const itemId = tpl.addItem(db, m, { title, description: str(req.body.description), kind: tpl.ITEM_KINDS[req.body.kind] ? req.body.kind : 'vedtak' });
+    if (hl.fromForm(db, req.body, { sourceType: 'sak', sourceId: itemId, defaultTitle: title, userId: req.user.id })) req.flash('ok', 'Saken er lagt til, og vises på forsiden.');
     res.redirect(`${base}/${m.id}#saker`);
   });
 
@@ -341,7 +352,8 @@ module.exports = function meetingsRouter(type) {
     const kind = tpl.ITEM_KINDS[req.body.kind] ? req.body.kind : item.kind;
     db.prepare('UPDATE meeting_items SET title = ?, description = ?, decision = ?, kind = ?, responsible = ?, due_date = ? WHERE id = ?')
       .run(str(req.body.title) || item.title, str(req.body.description), str(req.body.decision), kind, str(req.body.responsible), str(req.body.due_date), item.id);
-    req.flash('ok', `Sak ${caseNo(item)} er lagret.`);
+    const marked = hl.fromForm(db, req.body, { sourceType: 'sak', sourceId: item.id, defaultTitle: str(req.body.decision) || str(req.body.title) || item.title, userId: req.user.id });
+    req.flash('ok', `Sak ${caseNo(item)} er lagret${marked ? ', og vises på forsiden' : ''}.`);
     res.redirect(`${base}/${m.id}#sak-${item.id}`);
   });
 
@@ -362,7 +374,10 @@ module.exports = function meetingsRouter(type) {
     const { db } = req.ctx;
     const m = loadMeeting(req, res);
     if (!m) return;
-    db.prepare('DELETE FROM meeting_items WHERE id = ? AND meeting_id = ?').run(int(req.params.itemId), m.id);
+    const itemId = int(req.params.itemId);
+    tx(db, () => {
+      if (db.prepare('DELETE FROM meeting_items WHERE id = ? AND meeting_id = ?').run(itemId, m.id).changes) hl.removeForSource(db, 'sak', itemId);
+    });
     res.redirect(`${base}/${m.id}#saker`);
   });
 

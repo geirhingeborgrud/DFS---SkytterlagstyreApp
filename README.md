@@ -6,12 +6,16 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 
 | Område | Innhold |
 |---|---|
-| **Startside** | Lagets navn og logo, månedskalender, styreoversikt med verv og kontaktinfo, hvem som er pålogget nå, mine oppgaver, kommende hendelser, varsel om forfalte oppgaver og lav ammobeholdning |
+| **Startside** | Lagets navn og logo, de viktigste fristene og avtalepunktene, månedskalender, styreoversikt med verv og kontaktinfo, hvem som er pålogget nå, mine oppgaver, kommende hendelser, varsel om forfalte oppgaver og lav ammobeholdning |
 | **Kalender** | Felles kalender for styremøter, årsmøter, treninger, stevner, påmeldingsfrister og oppgavefrister, med filter |
 | **Styremøter** | Egen dokumentmappe per møte, saksliste med løpende saksnummer (1/26, 2/26 …) og vedtak, deltakere (styret inviteres automatisk), oppfølgingspunkter, protokoll for utskrift/PDF, innkalling og protokoll på e-post |
 | **Google Meet** | Meet-lenke per møte, knapp for nytt Meet-rom, «Legg i Google Kalender» med alle deltakerne som gjester, og `.ics`-fil med deltakere for Outlook/Apple |
 | **Fellesmapper** | Større saker · Møtereferat, eksterne · Annet · Økonomi · Lover og vedtekter (admin kan lage flere) |
 | **Årsmøter** | Egen mappe per årsmøte (Årsmøter / Årsmøte 2027), mappe for innkallinger, saksliste og protokoll |
+| **Søk** | Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, og e-post og notater. Alle ordene må finnes; treffene vises med utdrag og lenke |
+| **Avtaler** | Inngåtte avtaler og kontrakter med avtalepart, periode, oppsigelse, beløp, vilkår og avtaledokument |
+| **Notater og e-post** | Korte notater, og e-post fra foreningens innboks (f.eks. Outlook): lim inn teksten, eller last opp meldingene som .eml (avsender, mottaker, dato, emne og tekst hentes ut) |
+| **Frister og avtalepunkter** | Ved lagring av en møtesak (styremøte eller årsmøte), en avtale eller et notat/en e-post kan den markeres som *frist* eller *viktig avtalepunkt*. Punktene vises på forsiden med lenke til kilden til de krysses av |
 | **Dokumenter** | Mappetre, versjonering, søk og tilgangsnivåene Les / Rediger / Eier (se under) |
 | **E-post** | Send til valgte styremedlemmer/medlemmer med valgte dokumenter som vedlegg eller som lenker, med logg over utsendelser |
 | **Styret og medlemmer** | Medlemsregister med import fra MittDFS (CSV), eksport, flere verv per medlem (styreleder, nestleder, sekretær, kasserer, ungdomsleder, våpenansvarlig, baneansvarlig m.fl.), invitasjon til innlogging |

@@ -41,6 +41,7 @@
                 <div><label for="r-<%= it.id %>">Ansvarlig for oppfølging (valgfritt)</label><input id="r-<%= it.id %>" name="responsible" type="text" value="<%= it.responsible || '' %>" list="people-list"></div>
                 <div><label for="f-<%= it.id %>">Frist (valgfritt)</label><input id="f-<%= it.id %>" name="due_date" type="date" value="<%= it.due_date || '' %>"></div>
               </div>
+              <%- include('../partials/highlight-fields', { hlId: 'sak-' + it.id, hlHint: 'Tomt = vedtaket (eller tittelen) brukes' }) %>
               <div class="form-actions"><button class="small">Lagre sak</button></div>
             </form>
             <form method="post" action="<%= base %>/<%= meeting.id %>/saker/<%= it.id %>/slett" data-confirm="Slette saken?"><%- include('../partials/csrf') %><button class="link danger small">Slett sak</button></form>
@@ -49,6 +50,7 @@
           <% if (it.description) { %><p class="pre small"><%= it.description %></p><% } %>
           <%- include('auto', { it }) %>
           <% if (it.decision) { %><div class="decision"><strong>Vedtak:</strong> <%= it.decision %><% if (it.responsible) { %><br><span class="small">Ansvarlig: <%= it.responsible %><%= it.due_date ? ' · frist ' + fmtDate(it.due_date) : '' %></span><% } %></div><% } %>
+          <% if (locals.hlByItem && hlByItem[it.id]) { %><%- include('../partials/highlight-list', { hls: hlByItem[it.id], back: base + '/' + meeting.id + '#sak-' + it.id }) %><% } %>
         </div>
       <% }) %>
       <% if (canWrite) { %>
@@ -60,6 +62,7 @@
           <div><label for="new-kind">Type</label><select id="new-kind" name="kind"><% Object.entries(KINDS).filter(([k]) => k !== 'eventuelt').forEach(([k, v]) => { %><option value="<%= k %>" <%= k === 'vedtak' ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
         </div>
         <label for="new-desc">Saksfremstilling (valgfritt)</label><textarea id="new-desc" name="description"></textarea>
+        <%- include('../partials/highlight-fields', { hlId: 'ny-sak' }) %>
         <div class="form-actions"><button>Legg til sak</button></div>
         <% if (items.some(i => i.kind === 'eventuelt')) { %><p class="small muted">Saken legges inn foran «Eventuelt».</p><% } %>
       </form>

@@ -397,3 +397,27 @@ fieldset.step { border: 0; padding: 0; margin: 0; min-width: 0; }
 .step-progress { text-align: center; color: var(--muted); margin: 0 0 .75rem; }
 .step-nav { display: flex; gap: .6rem; margin-top: 1rem; }
 .step-nav button { flex: 1; margin-top: 0 !important; }
+
+/* Frister og avtalepunkter, avtaler, notater og søk */
+.overdue { color: var(--err); font-weight: 600; }
+.hl-dash { margin-bottom: 1rem; }
+.hl-items li { align-items: flex-start; }
+.hl-date { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.hl-date.overdue { color: var(--err); }
+.search-hits mark { padding: 0; }
+.hl-hint { margin: 0 0 1rem; }
+.hl-fields { border: 1px dashed var(--border); border-radius: 8px; padding: .5rem .9rem .8rem; margin: 1rem 0 .5rem; }
+.hl-fields legend { font-weight: 600; padding: 0 .3rem; }
+.hl-list { list-style: none; padding: 0; margin: .6rem 0; }
+.hl-list li { padding: .3rem 0; border-top: 1px solid var(--border); }
+.hl-list li:first-child { border-top: 0; }
+.hl-add { margin-top: .8rem; }
+.hl-add summary { cursor: pointer; color: var(--navy); font-size: .92rem; }
+table.kv th { width: 34%; text-transform: none; letter-spacing: 0; font-size: .87rem; }
+.note-body { margin: 1rem 0; line-height: 1.5; max-height: 70vh; overflow: auto; }
+.nav-search { padding: 0 .8rem .6rem; }
+.nav-search input { width: 100%; font-size: .9rem; padding: .4rem .6rem; }
+.search-row { display: flex; gap: .5rem; }
+.search-row input { flex: 1; }
+.search-form .checks { border: 0; padding: 0; margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.search-form .checks legend { width: 100%; margin-bottom: .2rem; }
