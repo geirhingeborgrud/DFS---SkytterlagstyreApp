@@ -13,7 +13,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Fellesmapper** | Større saker · Møtereferat, eksterne · Annet · Økonomi · Lover og vedtekter (admin kan lage flere) |
 | **Årsmøter** | Egen mappe per årsmøte (Årsmøter / Årsmøte 2027), mappe for innkallinger, saksliste og protokoll |
 | **Økonomi** | Saldo på bankkontoer og fond med dato, resultat hittil i året mot i fjor, balanse i store trekk, ubetalte inngående og utgående fakturaer (forfalte i rødt) og hva som forfaller de neste 3 månedene. **Appen samarbeider i dag med Tripletex** og henter tallene derfra automatisk. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene |
-| **Søk** | Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, og e-post og notater. Alle ordene må finnes; treffene vises med utdrag og lenke |
+| **Søk** | Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, e-post og notater, og meldinger (bare i gruppene du er med i, også navn på vedlegg). Alle ordene må finnes; treffene vises med utdrag og lenke |
 | **Avtaler** | Inngåtte avtaler og kontrakter med avtalepart, periode, oppsigelse, beløp, vilkår og avtaledokument |
 | **Notater og e-post** | Korte notater, og e-post fra foreningens innboks (f.eks. Outlook): lim inn teksten, eller last opp meldingene som .eml (avsender, mottaker, dato, emne og tekst hentes ut) |
 | **Frister og avtalepunkter** | Ved lagring av en møtesak (styremøte eller årsmøte), en avtale eller et notat/en e-post kan den markeres som *frist* eller *viktig avtalepunkt*. Punktene vises på forsiden med lenke til kilden til de krysses av |

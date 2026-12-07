@@ -196,3 +196,18 @@ test('faste grupper følger utvalget: nytt medlem og nytt navn; ekstra medlem fo
   await A.post(`/meldinger/grupper/${g}`, { members: [ids.Kari] });
   assert.match((await K.get('/meldinger')).text, /<span>Ungdom og rekruttering<\/span>/);
 });
+
+test('søk i meldinger: bare i grupper man er med i, også vedleggsnavn', async () => {
+  const p = await P.get('/sok?q=kartongene%20bestilte');
+  assert.match(p.text, /<h2>Meldinger <span/);
+  assert.match(p.text, new RegExp(`href="/meldinger/sak/${ids.case}#melding-\\d+"><strong>Faktura fra Norma</strong>`));
+  assert.match(p.text, /Styret · Uavklart · \d+ meldinger/);
+  assert.match(p.text, /<mark>bestilte<\/mark>/);
+  assert.match((await P.get('/sok?q=20871')).text, /\(vedlegg: Faktura <mark>20871<\/mark>\.pdf\)/);
+  // Mona er ikke med i Styret
+  assert.doesNotMatch((await M.get('/sok?q=kartongene')).text, /Faktura fra Norma/);
+  // Bare meldinger
+  const only = await M.get('/sok?q=politiattester&i=meldinger');
+  assert.match(only.text, /Politiattester/);
+  assert.match(only.text, /Ungdom og rekruttering · Uavklart/);
+});

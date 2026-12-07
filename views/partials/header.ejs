@@ -16,7 +16,7 @@
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
       <% if (currentUser && currentUser.role !== 'valg') { %>
-      <form class="nav-search" method="get" action="/sok" role="search"><input type="search" name="q" placeholder="Søk i avtaler, saker, e-post …" aria-label="Søk" value="<%= path === '/sok' && locals.q ? q : '' %>"></form>
+      <form class="nav-search" method="get" action="/sok" role="search"><input type="search" name="q" placeholder="Søk i avtaler, saker, meldinger …" aria-label="Søk" value="<%= path === '/sok' && locals.q ? q : '' %>"></form>
       <% } %>
       <% if (currentUser && currentUser.role !== 'valg') { %><%- include('bell', { cls: 'desktop-bell', withLabel: true }) %><% } %>
       <nav class="nav">

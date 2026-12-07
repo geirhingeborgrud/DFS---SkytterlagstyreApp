@@ -1,10 +1,12 @@
 'use strict';
 /**
- * Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, og notater/e-post.
+ * Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, notater/e-post og meldinger.
+ * Meldinger søkes bare i grupper brukeren er med i.
  * Alle ord må finnes (i vilkårlig rekkefølge), uten hensyn til store og små bokstaver (også æøå).
  */
 const express = require('express');
 const { requireLogin } = require('../auth');
+const msg = require('../messages');
 
 const router = express.Router();
 router.use(requireLogin);
@@ -14,6 +16,7 @@ const SCOPES = {
   styremoter: 'Styremøtesaker og vedtak',
   arsmoter: 'Årsmøtesaker og vedtak',
   epost: 'E-post og notater',
+  meldinger: 'Meldinger',
 };
 const LIMIT = 50;
 
@@ -48,7 +51,7 @@ function snippet(text, ts, width = 220) {
 
 const matches = (fields, ts) => { const hay = lower(fields.filter(Boolean).join('\n')); return ts.every((w) => hay.includes(w)); };
 
-function search(db, q, scopes) {
+function search(db, q, scopes, user = null) {
   const ts = terms(q);
   if (!ts.length) return {};
   const out = {};
@@ -83,6 +86,41 @@ function search(db, q, scopes) {
         parts: snippet(n.body, ts),
       }));
   }
+  if (scopes.includes('meldinger') && user) out.meldinger = searchMessages(db, ts, user);
+  return out;
+}
+
+/** Saker i gruppene brukeren er med i (også arkiverte). Treff i tittel, meldinger og vedleggsnavn. */
+function searchMessages(db, ts, user) {
+  msg.ensureAutoGroups(db);
+  const groups = db.prepare('SELECT * FROM msg_groups').all().filter((g) => msg.isMember(db, g, user.id));
+  if (!groups.length) return [];
+  const names = Object.fromEntries(groups.map((g) => [g.id, g.name]));
+  const ph = groups.map(() => '?').join(',');
+  const cases = db.prepare(`SELECT * FROM msg_cases WHERE group_id IN (${ph}) ORDER BY last_at DESC, id DESC`).all(...groups.map((g) => g.id));
+  if (!cases.length) return [];
+  const byCase = new Map(cases.map((c) => [c.id, []]));
+  const cph = cases.map(() => '?').join(',');
+  for (const m of db.prepare(`SELECT m.id, m.case_id, m.body, m.created_at, u.name AS author,
+                                     (SELECT group_concat(f.original_name, ' ') FROM msg_files f WHERE f.message_id = m.id) AS files
+                              FROM msg_messages m LEFT JOIN users u ON u.id = m.user_id
+                              WHERE m.kind = 'melding' AND m.case_id IN (${cph}) ORDER BY m.id`).all(...cases.map((c) => c.id))) {
+    byCase.get(m.case_id).push(m);
+  }
+  const out = [];
+  for (const c of cases) {
+    const ms = byCase.get(c.id);
+    if (!matches([c.title, ...ms.map((m) => `${m.body}\n${m.files || ''}`)], ts)) continue;
+    // Første melding med treff (eller første melding) gir utdraget og lenken
+    const hit = ms.find((m) => ts.some((w) => lower(`${m.body} ${m.files || ''}`).includes(w))) || ms[0];
+    out.push({
+      href: `/meldinger/sak/${c.id}${hit ? `#melding-${hit.id}` : ''}`,
+      title: c.title,
+      meta: [names[c.group_id], msg.STATUS[c.status], `${ms.length} ${ms.length === 1 ? 'melding' : 'meldinger'}`, c.last_at.slice(0, 10)].join(' · '),
+      parts: hit ? snippet(`${hit.author || 'Slettet bruker'}: ${hit.body}${hit.files ? ` (vedlegg: ${hit.files})` : ''}`, ts) : [],
+    });
+    if (out.length >= LIMIT) break;
+  }
   return out;
 }
 
@@ -90,7 +128,7 @@ router.get('/', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 200);
   let scopes = [].concat(req.query.i || []).filter((s) => SCOPES[s]);
   if (!scopes.length) scopes = Object.keys(SCOPES);
-  const results = q ? search(req.ctx.db, q, scopes) : {};
+  const results = q ? search(req.ctx.db, q, scopes, req.user) : {};
   const total = Object.values(results).reduce((n, r) => n + r.length, 0);
   res.render('search', { title: q ? `Søk: ${q}` : 'Søk', q, scopes, SCOPES, results, total, LIMIT });
 });

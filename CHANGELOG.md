@@ -25,6 +25,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 - Xcode-prosjekt for en egen iPhone- og iPad-app (`ios/`). Se `ios/README.md`.
 - Kommentarer på oppgaver: hvem som skrev, verv og tidspunkt. Ansvarlig, oppretter og tidligere kommentatorer får varsel, og man kan velge flere. Utvalgsmedlemmer med lesetilgang kan også kommentere.
+- Søket tar med meldinger, bare i gruppene du er med i. Treff i sakens tittel, meldingene og navn på vedlegg.
 - Meldinger: grupper med saker (tittel, tråd, vedlegg, «Uavklart»/«Avklart», gjør til oppgave). Faste grupper for styret og hvert utvalg følger vervene. Grupper opprettes av administrator og deladministratorer for styret og utvalgene. Nye meldinger varsles som kommentarer, med ett ulest varsel per sak.
 - Varslinger: bjelle med antall uleste i menyen, egen side «Varslinger», «Nye meldinger» øverst på forsiden, og merke med antallet på appikonet (iOS-appen og hjemskjerm-app).
 - Økonomi: saldo på bankkontoer og fond (Driftskonto DNB og Fond DNB som utgangspunkt) med dato, resultat hittil i året mot samme tid i fjor, balanse (eiendeler, gjeld, egenkapital), ubetalte inngående og utgående fakturaer med forfalte i rødt, og forfall de neste 3 månedene. Appen samarbeider i dag med Tripletex og henter tallene derfra (hver tredje time eller med «Hent nå»); nøkkelen lagres kryptert. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene.
