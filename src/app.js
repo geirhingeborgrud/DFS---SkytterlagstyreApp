@@ -60,6 +60,16 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
     res.set('Cache-Control', 'private, max-age=900').type('text/calendar; charset=utf-8')
       .send(feedIcs(db, { name: getSetting(db, 'club_name', org.name), baseUrl: base, from: addDays(now, -60), to: addDays(now, 400) }));
   });
+  // Antall uleste varsler for appmerket i iOS-appen. Nøkkelen gir bare antallet, ikke innhold,
+  // og berører ikke innloggingen (så automatisk utlogging virker som før).
+  app.get('/app/uleste/:orgId/:token', (req, res) => {
+    const org = platform.org(Number(req.params.orgId));
+    const db = org && org.status === 'aktiv' ? platform.orgDb(org.id) : null;
+    const n = db ? require('./notifications').countForBadgeToken(db, req.params.token) : null;
+    res.set('Cache-Control', 'no-store');
+    if (n === null) return res.status(404).json({ error: 'ukjent' });
+    res.json({ unread: n });
+  });
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(express.json({ limit: '100kb' })); // passkeys
 
@@ -145,6 +155,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       ADDONS: platform.ADDONS,
       HIGHLIGHT_KINDS: require('./highlights').KINDS,
       canWrite: auth.canWrite(req.user),
+      unreadNotifications: req.user && cdb ? require('./notifications').unreadCount(cdb, req.user.id) : 0,
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),
       clubName: cdb ? getSetting(cdb, 'club_name', helpers.orgWords(req.ctx.useShooterId, getSetting(cdb, 'org_noun', 'forening')).Def) : 'StyreAppen',
       hasLogo: !!(cdb && getSetting(cdb, 'logo_file')),
@@ -261,6 +272,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   app.use('/arsdokumenter', require('./routes/yearly'));
   app.use('/arshjul', require('./routes/annual'));
   app.use('/oppgaver', require('./routes/tasks'));
+  app.use('/varsler', require('./routes/notifications'));
   app.use('/arbeidslogg', require('./routes/worklog'));
   app.use('/paminnelser', require('./routes/reminders'));
   app.use('/epost', require('./routes/email'));

@@ -78,3 +78,17 @@ document.addEventListener('focusin', (e) => {
 if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
   document.querySelectorAll('details[data-mobile-collapse]').forEach((d) => { d.open = false; });
 }
+
+// Antall uleste varsler som merke på appikonet.
+// - iOS-appen (StyreAppen) får antallet via en meldingskanal og setter merket selv.
+// - Nettleser-app lagt til på hjemskjermen bruker Badging API der det finnes.
+document.addEventListener('DOMContentLoaded', () => {
+  const raw = document.body.dataset.unread;
+  const loggedIn = raw !== undefined && raw !== '';
+  const unread = loggedIn ? Number(raw) || 0 : 0;
+  const ios = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.styreapp;
+  if (ios) ios.postMessage({ unread, loggedIn });
+  if (loggedIn && 'setAppBadge' in navigator) {
+    (unread ? navigator.setAppBadge(unread) : navigator.clearAppBadge()).catch(() => {});
+  }
+});

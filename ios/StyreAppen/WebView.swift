@@ -27,6 +27,8 @@ struct WebView: UIViewRepresentable {
         )
         config.userContentController.addUserScript(printBridge)
         config.userContentController.add(WeakMessageHandler(context.coordinator), name: "print")
+        // Sidene sender antall uleste varsler hit (se public/app.js på serveren).
+        config.userContentController.add(WeakMessageHandler(context.coordinator), name: "styreapp")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -56,6 +58,7 @@ struct WebView: UIViewRepresentable {
         private var observations: [NSKeyValueObservation] = []
         private var downloads: [ObjectIdentifier: URL] = [:]
         private var previewSource: PreviewSource?
+        private var fetchingBadgeKey = false
 
         init(state: WebState) {
             self.state = state
@@ -217,7 +220,42 @@ struct WebView: UIViewRepresentable {
         // MARK: Utskrift
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "print", let webView = state.webView else { return }
+            switch message.name {
+            case "print": printPage()
+            case "styreapp": updateBadge(from: message.body)
+            default: break
+            }
+        }
+
+        // MARK: Merke på appikonet
+
+        private func updateBadge(from body: Any) {
+            guard let info = body as? [String: Any], let webView = state.webView else { return }
+            let loggedIn = (info["loggedIn"] as? NSNumber)?.boolValue ?? false
+            guard loggedIn else {
+                if webView.url?.path.hasPrefix("/logg-inn") == true { Badge.signedOut() }
+                return
+            }
+            Badge.requestPermission()
+            Badge.set((info["unread"] as? NSNumber)?.intValue ?? 0)
+            guard Badge.countURL == nil, !fetchingBadgeKey else { return }
+            fetchingBadgeKey = true
+            let script = """
+            const r = await fetch('/varsler/app-nokkel', { headers: { 'X-StyreAppen': 'ios' }, credentials: 'same-origin' });
+            if (!r.ok) return null;
+            const j = await r.json();
+            return j.url || null;
+            """
+            webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { [weak self] result in
+                self?.fetchingBadgeKey = false
+                if case .success(let value) = result, let text = value as? String, let url = URL(string: text) {
+                    Badge.countURL = url
+                }
+            }
+        }
+
+        private func printPage() {
+            guard let webView = state.webView else { return }
             let info = UIPrintInfo(dictionary: nil)
             info.jobName = webView.title ?? "StyreAppen"
             info.outputType = .general

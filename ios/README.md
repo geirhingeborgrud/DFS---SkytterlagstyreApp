@@ -6,7 +6,8 @@ på serveren, så nye funksjoner kommer i appen uten at appen må oppdateres.
 
 ## Dette gjør appen
 
-- Åpner StyreAppen på serverens adresse. Innloggingen huskes til man logger ut.
+- Åpner StyreAppen på serverens adresse. Innloggingen huskes like lenge som i nettleseren: man logges ut etter 8 timer uten bruk (`SESSION_IDLE_HOURS`), og senest etter 30 dager.
+- **Merke på appikonet** med antall uleste varsler (kommentarer på oppgaver). Første gang spør iOS om appen får vise merker.
 - Appen har eget ikon, mørkeblå oppstartsskjerm og fungerer i stående og liggende format.
 - Man kan dra ned for å laste siden på nytt, og sveipe fra venstre kant for å gå tilbake.
 - Lenker til andre nettsteder (mittdfs.no, Google Meet, Google Kalender) åpnes i Safari eller i egen app.
@@ -45,7 +46,7 @@ TestFlight og intern distribusjon er de sikreste veiene for et styre.
 ## Kjente begrensninger
 
 - **Passkeys virker ikke i appen ennå.** Logg inn med passord og kode fra autentiseringsappen. Passkeys krever en «Associated Domains»-innstilling i appen og en fil på serveren (`/.well-known/apple-app-site-association`) med foreningens Apple Team ID. Det kan legges til senere.
-- **Ingen push-varsler ennå.** Påminnelser kommer fortsatt på e-post.
+- **Merket oppdateres ikke med en gang når appen er lukket.** Mens appen er åpen, er tallet alltid riktig. Når den ligger i bakgrunnen, henter iOS tallet innimellom, typisk noen ganger i timen eller døgnet, avhengig av hvor mye appen brukes og batteriet. Det skjer med en egen nøkkel som bare gir antallet, ikke innhold, og som ikke holder innloggingen i live. Med push-varsler (APNs) kommer merket med en gang og kan vise en melding på låseskjermen. Det krever Apple Developer Program og en nøkkel fra Apple på serveren, og kan legges til senere.
 - Prosjektet er laget uten tilgang til en Mac og er ikke bygget i Xcode ennå. Gi beskjed hvis Xcode viser feil.
 
 ## Filer
@@ -56,5 +57,6 @@ TestFlight og intern distribusjon er de sikreste veiene for et styre.
 | `StyreAppen/StyreAppenApp.swift` | Oppstart av appen |
 | `StyreAppen/ContentView.swift` | Skjermen: nettvisning, fremdriftslinje og melding når nettet er borte |
 | `StyreAppen/WebView.swift` | Nettvisningen: lenker, nedlastinger, dialoger og utskrift |
+| `StyreAppen/Badge.swift` | Merket på appikonet med antall uleste varsler |
 | `StyreAppen/Assets.xcassets` | Appikon og farger |
-| `Info.plist` | Farge på oppstartsskjermen. Resten av innstillingene ligger i prosjektet. |
+| `Info.plist` | Farge på oppstartsskjermen og tillatelse til å hente antall uleste i bakgrunnen. Resten av innstillingene ligger i prosjektet. |

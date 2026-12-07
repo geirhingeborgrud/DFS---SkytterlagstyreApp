@@ -36,6 +36,7 @@
         <% if (t.description) { %><div class="small muted pre"><%= t.description %></div><% } %>
         <% if (t.meeting_title) { %><div class="small muted">Fra møte: <%= t.meeting_title %></div><% } %>
         <div class="small muted">
+          <a href="/oppgaver/<%= t.id %>#kommentarer">💬 <%= commentCounts[t.id] ? commentCounts[t.id] + (commentCounts[t.id] === 1 ? ' kommentar' : ' kommentarer') : 'Kommenter' %></a> ·
           <% if (t.category_name) { %><%= t.category_name %> · <% } %>
           <% if (t.log_count) { %><a href="/arbeidslogg?oppgave=<%= t.id %>">Arbeidslogg (<%= t.log_count %>)</a><% } %>
           <% if (canWrite) { %><%= t.log_count ? ' · ' : '' %><a href="/arbeidslogg?oppgave=<%= t.id %>&amp;ny=1">Før inn arbeid</a><% } %>

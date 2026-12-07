@@ -1,0 +1,13 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Varslinger</h1>
+  <% if (items.some(i => !i.read_at)) { %>
+  <form method="post" action="/varsler/les-alle"><%- include('partials/csrf') %><button class="secondary small">Merk alle som lest</button></form>
+  <% } %>
+</div>
+<p class="muted small">Du får varsel når noen kommenterer en oppgave du er ansvarlig for, har opprettet eller har kommentert, og når noen velger å varsle deg. Uleste er merket med blå strek.</p>
+<div class="card">
+  <% if (!items.length) { %><p class="empty">Ingen varsler ennå.</p><% } else { %>
+  <ul class="msg-list"><% items.forEach(n => { %><%- include('partials/notification-item', { n }) %><% }) %></ul>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

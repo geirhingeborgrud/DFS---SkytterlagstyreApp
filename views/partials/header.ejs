@@ -1,5 +1,5 @@
 <%- include('head') %>
-<body>
+<body data-unread="<%= currentUser && currentUser.role !== 'valg' ? unreadNotifications : '' %>">
 <%
   const nav = (href, label, exact) => {
     const active = exact ? path === href : (path === href || path.startsWith(href + '/'));
@@ -11,12 +11,14 @@
     <input type="checkbox" id="nav-toggle" class="nav-toggle" hidden>
       <label for="nav-toggle" class="mobile-bar">
         <span class="brand"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt=""><% } %><span><%= clubName %></span></span>
+        <% if (currentUser && currentUser.role !== 'valg') { %><%- include('bell', { cls: 'mobile-bell' }) %><% } %>
         <span class="burger" aria-label="Meny">☰</span>
       </label>
       <a class="brand desktop-brand" href="/"><% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %><span><%= clubName %></span></a>
       <% if (currentUser && currentUser.role !== 'valg') { %>
       <form class="nav-search" method="get" action="/sok" role="search"><input type="search" name="q" placeholder="Søk i avtaler, saker, e-post …" aria-label="Søk" value="<%= path === '/sok' && locals.q ? q : '' %>"></form>
       <% } %>
+      <% if (currentUser && currentUser.role !== 'valg') { %><%- include('bell', { cls: 'desktop-bell', withLabel: true }) %><% } %>
       <nav class="nav">
         <% if (currentUser && reportSections.length) { %>
         <div class="group">Årsberetningen</div>

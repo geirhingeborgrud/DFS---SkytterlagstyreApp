@@ -1,5 +1,6 @@
 'use strict';
 const express = require('express');
+const notifications = require('../notifications');
 const { requireLogin } = require('../auth');
 const { visibleDocuments } = require('../permissions');
 const { eventsBetween, addDays } = require('../calendar');
@@ -42,6 +43,7 @@ router.get('/', requireLogin, (req, res) => {
       COALESCE((SELECT SUM(CASE t.kind WHEN 'kjop' THEN t.quantity WHEN 'salg' THEN -t.quantity ELSE t.quantity END)
                 FROM ammo_transactions t WHERE t.ammo_type_id = a.id), 0) AS stock
       FROM ammo_types a WHERE a.active = 1 AND a.min_stock IS NOT NULL`).all().filter((a) => a.stock < a.min_stock);
+  const newMessages = notifications.list(db, req.user.id, { limit: 5, unreadOnly: true });
   // Hendelser i kalenderen der du er ansvarlig, neste 30 dager
   const myEvents = db.prepare(`SELECT e.* FROM calendar_events e JOIN calendar_event_people p ON p.event_id = e.id
                                WHERE p.user_id = ? AND substr(e.starts_at, 1, 10) BETWEEN ? AND ? ORDER BY e.starts_at`).all(req.user.id, now, addDays(now, 30));
@@ -58,7 +60,7 @@ router.get('/', requireLogin, (req, res) => {
   const showEconomy = myRoles.some((r) => r === 'kasserer' || r === 'styreleder');
   res.render('dashboard', {
     title: 'Oversikt', view, highlights: hl.openItems(db), reminders, soon: yearWheel.upcoming(db, { now, days: 21 }), ringLabel: yearWheel.ringLabel,
-    upcoming, board, online, myTasks, allTasks, myEvents, overdue, annual, docs, lowAmmo, month, year, now,
+    upcoming, board, online, myTasks, newMessages, allTasks, myEvents, overdue, annual, docs, lowAmmo, month, year, now,
     econ: showEconomy ? economy.overview(db, now) : null, kr: economy.kr,
   });
 });

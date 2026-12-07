@@ -592,6 +592,38 @@ CREATE INDEX IF NOT EXISTS idx_feed_events_date ON calendar_feed_events(date);
 
 CREATE INDEX IF NOT EXISTS idx_highlights_open ON highlights(done_at, due_date);
 CREATE INDEX IF NOT EXISTS idx_highlights_source ON highlights(source_type, source_id);
+
+-- Kommentarer på oppgaver, og varsler til dem som følger oppgaven
+CREATE TABLE IF NOT EXISTS task_comments (
+  id         INTEGER PRIMARY KEY,
+  task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_task_comments_task ON task_comments(task_id, id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  actor_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  task_id    INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+  comment_id INTEGER REFERENCES task_comments(id) ON DELETE CASCADE,
+  text       TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  read_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
+
+-- Nøkkel som lar iOS-appen hente antall uleste varsler i bakgrunnen (bare antallet, ingen innhold)
+CREATE TABLE IF NOT EXISTS app_badge_tokens (
+  id           INTEGER PRIMARY KEY,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT
+);
 `;
 
 // Kategorier i arbeidsloggen (kan endres, skjules og utvides under Arbeidslogg → Kategorier)

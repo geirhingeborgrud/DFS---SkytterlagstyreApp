@@ -18,7 +18,7 @@
 <%
   const myReminders = canWrite ? reminders.filter(r => r.mine) : [];
   const otherReminders = canWrite ? (view === 'styret' ? reminders : reminders.filter(r => !r.mine)) : [];
-  const forMe = view === 'meg' ? myReminders.length + myTasks.length + myEvents.length : 0;
+  const forMe = view === 'meg' ? newMessages.length + myReminders.length + myTasks.length + myEvents.length : 0;
   const lateDeadlines = highlights.deadlines.filter(h => h.due_date && h.due_date < now).length;
 %>
 <% const reminderItem = (r) => { %>
@@ -42,6 +42,11 @@
 <details class="dash-sec to-you" open id="til-deg">
   <summary><h2>Til deg</h2><span class="count <%= forMe ? '' : 'zero' %>"><%= forMe %></span></summary>
   <% if (!forMe) { %><p class="empty">Ingenting venter på deg akkurat nå.</p><% } %>
+  <% if (newMessages.length) { %>
+  <h3>Nye meldinger</h3>
+  <ul class="msg-list"><% newMessages.forEach(n => { %><%- include('partials/notification-item', { n }) %><% }) %></ul>
+  <% if (unreadNotifications > newMessages.length) { %><p class="small"><a href="/varsler">Alle varsler (<%= unreadNotifications %> uleste)</a></p><% } %>
+  <% } %>
   <% if (myReminders.length) { %>
   <h3>Påminnelser du har ansvar for</h3>
   <ul class="rem-list"><% myReminders.forEach(reminderItem) %></ul>
