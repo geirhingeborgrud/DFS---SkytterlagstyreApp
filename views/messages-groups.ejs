@@ -1,0 +1,66 @@
+<%- include('partials/header') %>
+<p class="small"><a href="/meldinger">← Meldinger</a></p>
+<div class="page-head"><h1>Grupper</h1></div>
+<p class="muted">«Styret» og én gruppe per utvalg lages automatisk, og medlemmene følger vervene i styret og utvalgene. Du kan legge til flere medlemmer for hånd. Egne grupper opprettes for styret eller et utvalg, og styres av administrator og deladministratorene der.</p>
+
+<div class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Gruppe</th><th>Type</th><th>Område</th><th>Medlemmer</th><th></th></tr></thead>
+    <% groups.forEach(g => { %>
+    <tr class="<%= g.archived_at ? 'muted' : '' %>">
+      <td><% if (!g.archived_at) { %><a href="/meldinger/gruppe/<%= g.id %>"><%= g.name %></a><% } else { %><%= g.name %> <span class="badge">Arkivert</span><% } %></td>
+      <td class="small"><%= g.kind === 'egen' ? 'Egen' : 'Fast' %></td>
+      <td class="small"><%= g.scopeName %></td>
+      <td class="small"><%= g.count %></td>
+      <td><a class="btn small secondary" href="/meldinger/grupper/<%= g.id %>">Endre</a></td>
+    </tr>
+    <% }) %>
+  </table></div>
+</div>
+
+<form class="card" method="post" action="/meldinger/grupper">
+  <%- include('partials/csrf') %>
+  <h2>Ny gruppe</h2>
+  <div class="row">
+    <div><label for="g-navn">Navn</label><input id="g-navn" name="name" type="text" maxlength="80" required placeholder="F.eks. Økonomi"></div>
+    <div><label for="g-omrade">Hører til</label><select id="g-omrade" name="scope"><% scopes.forEach(s => { %><option value="<%= s.key %>"><%= s.name %></option><% }) %></select></div>
+  </div>
+  <label for="g-beskrivelse">Beskrivelse (valgfritt)</label><input id="g-beskrivelse" name="description" type="text">
+  <label>Medlemmer</label>
+  <p class="small muted">Du blir med automatisk.</p>
+  <div class="check-grid">
+    <% users.filter(u => u.id !== currentUser.id).forEach(u => { %><label class="inline"><input type="checkbox" name="members" value="<%= u.id %>"> <%= u.name %></label><% }) %>
+  </div>
+  <div class="form-actions"><button>Opprett gruppe</button></div>
+</form>
+
+<% if (isAdmin) { %>
+<section class="card" id="deladmin">
+  <h2>Deladministratorer</h2>
+  <p class="muted small">Deladministratorer kan opprette grupper for styret eller et utvalg, og endre medlemmene i gruppene der. Styreleder er automatisk deladministrator for styret, og lederen i hvert utvalg for sitt utvalg.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Område</th><th>Deladministratorer</th><th>Legg til</th></tr></thead>
+    <% allScopes.forEach(s => { const list = deladmins[s.key] || []; %>
+    <tr>
+      <td><strong><%= s.name %></strong></td>
+      <td>
+        <% if (!list.length) { %><span class="muted small">Ingen</span><% } %>
+        <% list.forEach(u => { %>
+        <div class="deladmin"><%= u.name %><% if (u.auto) { %> <span class="badge">automatisk</span><% } %>
+          <% if (u.manual) { %><form method="post" action="/meldinger/deladmin" class="inline-form"><%- include('partials/csrf') %><input type="hidden" name="scope" value="<%= s.key %>"><input type="hidden" name="user_id" value="<%= u.id %>"><input type="hidden" name="action" value="fjern"><button class="link small danger">Fjern</button></form><% } %>
+        </div>
+        <% }) %>
+      </td>
+      <td>
+        <form method="post" action="/meldinger/deladmin" class="inline-form"><%- include('partials/csrf') %>
+          <input type="hidden" name="scope" value="<%= s.key %>">
+          <select name="user_id" aria-label="Deladministrator for <%= s.name %>"><option value="">Velg …</option><% users.forEach(u => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+          <button class="small">Legg til</button>
+        </form>
+      </td>
+    </tr>
+    <% }) %>
+  </table></div>
+</section>
+<% } %>
+<%- include('partials/footer') %>

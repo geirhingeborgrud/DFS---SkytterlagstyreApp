@@ -31,6 +31,7 @@ router.get('/:id', (req, res) => {
   const item = n.get(db, req.user.id, int(req.params.id));
   if (!item) return res.redirect('/varsler');
   n.markRead(db, req.user.id, item.id);
+  if (item.case_id) return res.redirect(`/meldinger/sak/${item.case_id}`);
   if (!item.task_id) return res.redirect('/varsler');
   res.redirect(`/oppgaver/${item.task_id}${item.comment_id ? '#kommentar-' + item.comment_id : ''}`);
 });

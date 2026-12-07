@@ -624,6 +624,68 @@ CREATE TABLE IF NOT EXISTS app_badge_tokens (
   created_at   TEXT NOT NULL DEFAULT (datetime('now')),
   last_used_at TEXT
 );
+
+-- Meldinger: grupper med saker. «styret» og «utvalg» er faste grupper som følger styret og utvalgene.
+CREATE TABLE IF NOT EXISTS msg_groups (
+  id           INTEGER PRIMARY KEY,
+  name         TEXT NOT NULL,
+  description  TEXT,
+  kind         TEXT NOT NULL DEFAULT 'egen' CHECK (kind IN ('egen','styret','utvalg')),
+  scope        TEXT,  -- 'styret' eller 'utvalg:<id>': hvilke deladministratorer som styrer gruppen
+  committee_id INTEGER REFERENCES committees(id) ON DELETE SET NULL,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  archived_at  TEXT
+);
+-- Medlemmer lagt til for hånd (faste grupper får i tillegg styret/utvalget automatisk)
+CREATE TABLE IF NOT EXISTS msg_group_members (
+  group_id INTEGER NOT NULL REFERENCES msg_groups(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, user_id)
+);
+-- Deladministratorer: kan opprette og styre grupper for styret ('styret') eller et utvalg ('utvalg:<id>')
+CREATE TABLE IF NOT EXISTS msg_deladmins (
+  scope   TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (scope, user_id)
+);
+CREATE TABLE IF NOT EXISTS msg_cases (
+  id          INTEGER PRIMARY KEY,
+  group_id    INTEGER NOT NULL REFERENCES msg_groups(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'uavklart' CHECK (status IN ('uavklart','avklart')),
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  resolved_at TEXT,
+  last_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  task_id     INTEGER REFERENCES tasks(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_msg_cases_group ON msg_cases(group_id, last_at);
+CREATE TABLE IF NOT EXISTS msg_messages (
+  id         INTEGER PRIMARY KEY,
+  case_id    INTEGER NOT NULL REFERENCES msg_cases(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind       TEXT NOT NULL DEFAULT 'melding' CHECK (kind IN ('melding','system')),
+  body       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_msg_messages_case ON msg_messages(case_id, id);
+CREATE TABLE IF NOT EXISTS msg_files (
+  id            INTEGER PRIMARY KEY,
+  message_id    INTEGER NOT NULL REFERENCES msg_messages(id) ON DELETE CASCADE,
+  stored_name   TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  mime          TEXT,
+  size          INTEGER
+);
+-- Hva hver bruker har lest i hver sak
+CREATE TABLE IF NOT EXISTS msg_reads (
+  case_id      INTEGER NOT NULL REFERENCES msg_cases(id) ON DELETE CASCADE,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_id INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (case_id, user_id)
+);
 `;
 
 // Kategorier i arbeidsloggen (kan endres, skjules og utvides under Arbeidslogg → Kategorier)
@@ -862,6 +924,7 @@ function migrate(db) {
   addCols('meeting_attendees', [['status', "TEXT NOT NULL DEFAULT 'innkalt'"], ['role', 'TEXT']]);
   addCols('meetings', [['chair', 'TEXT'], ['secretary', 'TEXT']]);
   addCols('reminders', [['responsible', 'TEXT']]); // ansvarlige verv, kommaseparert (f.eks. «styreleder,nestleder»)
+  addCols('notifications', [['case_id', 'INTEGER REFERENCES msg_cases(id) ON DELETE CASCADE']]); // varsel om melding i en sak
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
     db.exec('ALTER TABLE tasks ADD COLUMN category_id INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL');

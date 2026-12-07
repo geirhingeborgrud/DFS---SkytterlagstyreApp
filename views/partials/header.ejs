@@ -46,6 +46,7 @@
           const inMore = moreLinks.some(([, links]) => links.some(([href]) => path === href || path.startsWith(href + '/')));
         %>
         <%- nav('/', 'Oversikt', true) %>
+        <%- nav('/meldinger', 'Meldinger') %>
         <%- nav('/kalender', 'Kalender') %>
         <%- nav('/moter', 'Styremøter') %>
         <%- nav('/okonomi', 'Økonomi') %>

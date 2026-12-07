@@ -76,8 +76,10 @@ function unreadCount(db, userId) {
 }
 
 function list(db, userId, { limit = 100, unreadOnly = false } = {}) {
-  return db.prepare(`SELECT n.*, a.name AS actor_name, a.member_id AS actor_member_id, t.title AS task_title
+  return db.prepare(`SELECT n.*, a.name AS actor_name, a.member_id AS actor_member_id, t.title AS task_title,
+                            mc.title AS case_title, mg.name AS group_name
                      FROM notifications n LEFT JOIN users a ON a.id = n.actor_id LEFT JOIN tasks t ON t.id = n.task_id
+                     LEFT JOIN msg_cases mc ON mc.id = n.case_id LEFT JOIN msg_groups mg ON mg.id = mc.group_id
                      WHERE n.user_id = ? ${unreadOnly ? 'AND n.read_at IS NULL' : ''}
                      ORDER BY n.id DESC LIMIT ?`).all(userId, limit)
     .map((n) => ({ ...n, actor_verv: vervOf(db, n.actor_member_id) }));

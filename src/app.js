@@ -273,6 +273,7 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   app.use('/arshjul', require('./routes/annual'));
   app.use('/oppgaver', require('./routes/tasks'));
   app.use('/varsler', require('./routes/notifications'));
+  app.use('/meldinger', require('./routes/messages'));
   app.use('/arbeidslogg', require('./routes/worklog'));
   app.use('/paminnelser', require('./routes/reminders'));
   app.use('/epost', require('./routes/email'));
