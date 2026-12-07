@@ -37,10 +37,15 @@ const app = createApp({
 
 // Påminnelser for faste oppgaver i årshjulet (3 uker og 1 uke før frist): sjekkes hver time
 const annual = require('./annual');
+const events = require('./events');
 const remind = async () => {
   for (const o of platform.orgs()) {
     await annual.runReminders({ db: platform.orgDb(o.id), mailer, baseUrl: process.env.BASE_URL })
       .catch((e) => console.error(`Påminnelser for årshjulet feilet (${o.name}):`, e.message));
+    // Kalender: hent abonnerte kalendere (Outlook/Google), og påminn ansvarlige for hendelser 3 uker og 1 uke før
+    await events.syncAll(platform.orgDb(o.id)).catch((e) => console.error(`Henting av kalendere feilet (${o.name}):`, e.message));
+    await events.runReminders({ db: platform.orgDb(o.id), mailer, baseUrl: process.env.BASE_URL })
+      .catch((e) => console.error(`Påminnelser for hendelser feilet (${o.name}):`, e.message));
   }
 };
 setTimeout(remind, 60 * 1000).unref();

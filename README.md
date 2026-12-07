@@ -7,7 +7,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | Område | Innhold |
 |---|---|
 | **Startside** | Lagets navn og logo, de viktigste fristene og avtalepunktene, månedskalender, styreoversikt med verv og kontaktinfo, hvem som er pålogget nå, mine oppgaver, kommende hendelser, varsel om forfalte oppgaver og lav ammobeholdning |
-| **Kalender** | Felles kalender for styremøter, årsmøter, treninger, stevner, påmeldingsfrister og oppgavefrister, med filter |
+| **Kalender** | Felles kalender for styremøter, årsmøter, treninger, stevner, påmeldingsfrister, oppgavefrister og egne hendelser med ansvarlige (e-post ved ny/endret/avlyst og 3 uker og 1 uke før). Henter hendelser fra Outlook eller Google (publisert ICS-lenke, hver time), og kan abonneres på i Google Kalender, Outlook og på telefonen |
 | **Styremøter** | Egen dokumentmappe per møte, saksliste med løpende saksnummer (1/26, 2/26 …) og vedtak, deltakere (styret inviteres automatisk), oppfølgingspunkter, protokoll for utskrift/PDF, innkalling og protokoll på e-post |
 | **Google Meet** | Meet-lenke per møte, knapp for nytt Meet-rom, «Legg i Google Kalender» med alle deltakerne som gjester, og `.ics`-fil med deltakere for Outlook/Apple |
 | **Fellesmapper** | Større saker · Møtereferat, eksterne · Annet · Økonomi · Lover og vedtekter (admin kan lage flere) |

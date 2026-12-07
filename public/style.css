@@ -12,14 +12,14 @@
   --err-bg: #fdecea; --err: #a3191f;
   --warn-bg: #fff6dc; --warn: #7a5a00;
   --radius: 8px;
-  --ev-mote: #1d2f8f; --ev-arsmote: #7b2cbf; --ev-trening: #1e7a46; --ev-stevne: #d8232a; --ev-frist: #b07800; --ev-kurs: #0b7a8a;
+  --ev-mote: #1d2f8f; --ev-arsmote: #7b2cbf; --ev-trening: #1e7a46; --ev-stevne: #d8232a; --ev-frist: #b07800; --ev-kurs: #0b7a8a; --ev-hendelse: #b5446e; --ev-outlook: #52637a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #12141c; --card: #1b1f2c; --text: #e6e8ef; --muted: #a0a6b8; --border: #2e3446;
     --navy: #6f86ff; --navy-dark: #0f1630; --red: #ff6b6f;
     --ok-bg: #173523; --ok: #8fe0a8; --err-bg: #3b1517; --err: #ffb3b6; --warn-bg: #3a2f10; --warn: #ffd97a;
-    --ev-mote: #6f86ff; --ev-arsmote: #c18cff; --ev-trening: #5fd08f; --ev-stevne: #ff6b6f; --ev-frist: #f0b840; --ev-kurs: #4fc7d6;
+    --ev-mote: #6f86ff; --ev-arsmote: #c18cff; --ev-trening: #5fd08f; --ev-stevne: #ff6b6f; --ev-frist: #f0b840; --ev-kurs: #4fc7d6; --ev-hendelse: #f08ab0; --ev-outlook: #9fb0c6;
   }
 }
 * { box-sizing: border-box; }
@@ -426,3 +426,16 @@ table.kv th { width: 34%; text-transform: none; letter-spacing: 0; font-size: .8
 .rem-roles { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .rem-roles legend { float: left; margin-right: .5rem; }
 .rem-roles label.check { margin: .2rem 0; }
+
+/* Kalender: egne hendelser, Outlook/Google og abonnement */
+.ev-hendelse { background: var(--ev-hendelse); }
+.ev-outlook { background: var(--ev-outlook); }
+.lg-hendelse::before { background: var(--ev-hendelse); } .lg-outlook::before { background: var(--ev-outlook); }
+.cal-links { margin: -.4rem 0 1rem; }
+.people-pick { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .9rem .7rem; margin: 1rem 0 .5rem; }
+.people-pick legend { font-weight: 600; padding: 0 .3rem; }
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0 1rem; }
+.people-grid label.check { margin: .3rem 0; }
+.sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1rem; }
+.sub-grid h2 { font-size: 1.05rem; }
+.grow-3 { flex: 3; }

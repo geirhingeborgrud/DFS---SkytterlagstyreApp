@@ -47,6 +47,19 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
   });
 
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+  // Kalenderen som abonnement (Google, Outlook, telefon): /ics/<org>/<hemmelig nøkkel>.ics – uten innlogging
+  app.get('/ics/:orgId/:token.ics', (req, res) => {
+    const org = platform.org(Number(req.params.orgId));
+    const db = org && org.status === 'aktiv' ? platform.orgDb(org.id) : null;
+    const want = db ? getSetting(db, 'calendar_ics_token', '') : '';
+    const got = String(req.params.token || '');
+    if (!want || want.length !== got.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(got))) return res.status(404).type('text/plain').send('Fant ikke kalenderen.');
+    const { feedIcs, addDays } = require('./calendar');
+    const now = helpers.today();
+    const base = (baseUrl || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    res.set('Cache-Control', 'private, max-age=900').type('text/calendar; charset=utf-8')
+      .send(feedIcs(db, { name: getSetting(db, 'club_name', org.name), baseUrl: base, from: addDays(now, -60), to: addDays(now, 400) }));
+  });
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(express.json({ limit: '100kb' })); // passkeys
 

@@ -509,6 +509,61 @@ CREATE TABLE IF NOT EXISTS highlights (
   created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Egne hendelser i kalenderen (som i Google Kalender), med ansvarlige som får e-post
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id          INTEGER PRIMARY KEY,
+  title       TEXT NOT NULL,
+  starts_at   TEXT NOT NULL,            -- YYYY-MM-DD eller YYYY-MM-DDTHH:MM (norsk tid)
+  ends_at     TEXT,
+  all_day     INTEGER NOT NULL DEFAULT 0,
+  location    TEXT,
+  description TEXT,
+  meet_url    TEXT,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_start ON calendar_events(starts_at);
+CREATE TABLE IF NOT EXISTS calendar_event_people (
+  event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS calendar_event_reminders_sent (
+  event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+  start_date TEXT NOT NULL,
+  kind     TEXT NOT NULL,                -- 3u / 1u
+  recipients TEXT,
+  sent_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (event_id, start_date, kind)
+);
+-- Abonnerte kalendere (Outlook, Google m.fl.) via publisert ICS-lenke, og hendelsene derfra
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  url         TEXT NOT NULL,
+  active      INTEGER NOT NULL DEFAULT 1,
+  last_sync_at TEXT,
+  last_error  TEXT,
+  event_count INTEGER,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS calendar_feed_events (
+  id          INTEGER PRIMARY KEY,
+  feed_id     INTEGER NOT NULL REFERENCES calendar_feeds(id) ON DELETE CASCADE,
+  uid         TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  date        TEXT NOT NULL,
+  time        TEXT,
+  end_date    TEXT,
+  end_time    TEXT,
+  all_day     INTEGER NOT NULL DEFAULT 0,
+  location    TEXT,
+  description TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_feed_events_date ON calendar_feed_events(date);
+
 CREATE INDEX IF NOT EXISTS idx_highlights_open ON highlights(done_at, due_date);
 CREATE INDEX IF NOT EXISTS idx_highlights_source ON highlights(source_type, source_id);
 `;

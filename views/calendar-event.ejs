@@ -1,0 +1,30 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1><%= e.title %></h1><% if (canWrite) { %><a class="btn secondary" href="/kalender/hendelse/<%= e.id %>/rediger">Rediger</a><% } %></div>
+<p class="muted"><a href="/kalender?ar=<%= e.starts_at.slice(0, 4) %>&mnd=<%= Number(e.starts_at.slice(5, 7)) %>">← Kalender</a> · <span class="badge">Hendelse</span></p>
+<div class="grid grid-2">
+  <div class="card">
+    <table class="kv">
+      <tr><th>Når</th><td><strong><%= when %></strong></td></tr>
+      <% if (e.location) { %><tr><th>Sted</th><td><%= e.location %></td></tr><% } %>
+      <% if (e.meet_url) { %><tr><th>Videomøte</th><td><a href="<%= e.meet_url %>" target="_blank" rel="noopener">Bli med</a></td></tr><% } %>
+      <tr><th>Ansvarlige</th><td><%= who.length ? who.map(p => p.name).join(', ') : '–' %></td></tr>
+    </table>
+    <% if (e.description) { %><p class="pre"><%= e.description %></p><% } %>
+    <p class="actions small"><a href="/kalender/hendelse/<%= e.id %>/hendelse.ics">Last ned til Outlook/Apple (.ics)</a> · <a href="<%= gcal %>" target="_blank" rel="noopener">Legg i Google Kalender</a></p>
+    <p class="small muted">Lagt inn av <%= e.created_name || 'ukjent' %> <%= fmtDate(e.created_at) %><%= e.updated_at ? ' · endret ' + fmtDate(e.updated_at) : '' %></p>
+  </div>
+  <div class="card">
+    <h2>E-post til ansvarlige</h2>
+    <p class="small muted">Påminnelse sendes 3 uker og 1 uke før hendelsen.</p>
+    <% if (!sent.length) { %><p class="empty">Ingen påminnelser sendt ennå.</p><% } else { %>
+    <ul class="list"><% sent.forEach(s => { %><li><span><%= s.kind === '3u' ? '3 uker før' : '1 uke før' %> · <%= fmtDate(s.sent_at) %></span><span class="small muted"><%= s.recipients %></span></li><% }) %></ul>
+    <% } %>
+  </div>
+</div>
+<% if (canWrite) { %>
+<form class="card" method="post" action="/kalender/hendelse/<%= e.id %>/slett" data-confirm="Slette «<%= e.title %>» fra kalenderen?"><%- include('partials/csrf') %>
+  <% if (who.length) { %><label class="check small"><input type="checkbox" name="notify" value="1" checked> Gi beskjed på e-post til de ansvarlige om at hendelsen er avlyst</label><% } %>
+  <button class="danger small">Slett hendelse</button>
+</form>
+<% } %>
+<%- include('partials/footer') %>

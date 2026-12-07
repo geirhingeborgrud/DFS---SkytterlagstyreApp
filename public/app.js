@@ -68,3 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
     show(current);
   });
 });
+
+// Marker hele teksten i skrivebeskyttede lenkefelt ved klikk (lett å kopiere)
+document.addEventListener('focusin', (e) => {
+  if (e.target.matches && e.target.matches('[data-select-all]')) e.target.select();
+});
