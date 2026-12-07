@@ -38,6 +38,7 @@ const BOARD_ROLES = {
   vapenansvarlig: 'Våpenansvarlig',
   ammunisjonsansvarlig: 'Ammunisjonsansvarlig',
   baneansvarlig: 'Baneansvarlig',
+  kommunikasjonsansvarlig: 'Kommunikasjonsansvarlig',
   styremedlem: 'Styremedlem',
   varamedlem: 'Varamedlem',
   revisor: 'Revisor',

@@ -421,3 +421,8 @@ table.kv th { width: 34%; text-transform: none; letter-spacing: 0; font-size: .8
 .search-row input { flex: 1; }
 .search-form .checks { border: 0; padding: 0; margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
 .search-form .checks legend { width: 100%; margin-bottom: .2rem; }
+.rem-who { color: var(--text); margin-top: .15rem; }
+.rem-mine .rem-text strong { color: var(--navy); }
+.rem-roles { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.rem-roles legend { float: left; margin-right: .5rem; }
+.rem-roles label.check { margin: .2rem 0; }

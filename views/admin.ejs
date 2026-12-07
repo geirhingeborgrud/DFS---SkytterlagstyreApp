@@ -105,7 +105,7 @@
 </div>
 <div class="card" id="paminnelser">
   <h2>Påminnelser på forsiden</h2>
-  <p class="small muted">Påminnelsene vises på forsiden for tillitsvalgte. Velg «Vises» eller «Skjult» for hver av dem. Når noen trykker «Sjekket», lagres dato og navn, og det føres i arbeidsloggen under valgt kategori.</p>
+  <p class="small muted">Påminnelsene vises på forsiden for tillitsvalgte. Velg «Vises» eller «Skjult» for hver av dem. Velg hvilke verv som er ansvarlige; på forsiden står vervet med navnet på den som har det, og de ansvarlige ser «Ditt ansvar». Når noen trykker «Sjekket», lagres dato og navn, og det føres i arbeidsloggen under valgt kategori.</p>
   <% reminders.forEach(r => { %>
   <form method="post" action="/paminnelser/<%= r.id %>" class="rem-row"><%- include('partials/csrf') %>
     <input name="sort" type="number" value="<%= r.sort %>" aria-label="Rekkefølge">
@@ -114,6 +114,7 @@
     <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>" <%= c.id === r.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
     <select name="active" aria-label="Vises på forsiden"><option value="1" <%= r.active ? 'selected' : '' %>>Vises</option><option value="0" <%= r.active ? '' : 'selected' %>>Skjult</option></select>
     <button class="small secondary">Lagre</button>
+    <%- include('partials/responsible-roles', { selected: String(r.responsible || '').split(',') }) %>
   </form>
   <div class="rem-meta small muted"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDateTime(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %>
     · <form method="post" action="/paminnelser/<%= r.id %>/slett" data-confirm="Slette påminnelsen? Vil du bare ta den bort fra forsiden, velg «Skjult» i stedet." class="inline-form"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form></div>
@@ -125,6 +126,7 @@
     <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
     <span></span>
     <button class="small">Legg til</button>
+    <%- include('partials/responsible-roles', { selected: [] }) %>
   </form>
 </div>
 <div class="card"><h2>Aktivitetslogg</h2>

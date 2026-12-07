@@ -21,6 +21,9 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Påminnelse om regnskapet: «Er Tripletex ajour? Inngående fakturaer? Bokføring gjort av regnskapsfører?» (kasserer).
+- Ansvarlige verv på hver påminnelse, med navnet på den som har vervet. Den ansvarlige ser «Ditt ansvar». Faste ansvarlige: Tripletex – kasserer, MittDFS – styreleder/nestleder, Spond – kommunikasjonsansvarlig/ungdomsleder, e-post- og SMS-grupper – sekretær/styreleder/nestleder. Skytterlagadmin endrer dette under Administrasjon.
+- Nytt verv: Kommunikasjonsansvarlig.
 - Søk (i sidemenyen og på /sok) i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, og e-post og notater. Alle ordene må finnes, uten hensyn til store og små bokstaver. Treffene vises gruppert, med utdrag, markerte ord og lenke, og søket kan avgrenses til én eller flere kilder.
 - Avtaler: inngåtte avtaler og kontrakter med avtalepart, type, inngått-dato, periode, oppsigelse, beløp, vilkår og avtaledokument (fra Dokumenter). Aktive og avsluttede avtaler.
 - Notater og e-post: korte notater, og e-post fra foreningens innboks (f.eks. Outlook) ved å lime inn teksten eller laste opp én eller flere meldinger som .eml. Avsender, mottakere, dato, emne og tekst hentes ut (også HTML-e-post og æøå). Outlook-filer i .msg-format kan ikke leses ennå.

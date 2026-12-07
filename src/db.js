@@ -525,6 +525,16 @@ const DEFAULT_WORK_LOG_CATEGORIES = [
   ['Annet og diverse', 'Det som ikke passer i noen annen kategori.'],
 ];
 // Påminnelser på forsiden: [tekst, forklaring, kategori i arbeidsloggen]
+// Ansvarlige verv for de faste påminnelsene (kommaseparerte nøkler fra BOARD_ROLES)
+const REMINDER_RESPONSIBLE = {
+  'Er Tripletex ajour? Inngående fakturaer? Bokføring gjort av regnskapsfører?': 'kasserer',
+  'Er MittDFS oppdatert? Nye medlemssøknader?': 'styreleder,nestleder',
+  'Har alle medlemmer tilgang til lagets Spond?': 'kommunikasjonsansvarlig,ungdomsleder',
+  'Er e-post- og SMS-grupper oppdatert med nye medlemmer?': 'sekretar,styreleder,nestleder',
+};
+const TRIPLETEX_REMINDER = ['Er Tripletex ajour? Inngående fakturaer? Bokføring gjort av regnskapsfører?',
+  'Sjekk at inngående fakturaer er registrert og betalt eller godkjent i Tripletex, og at regnskapsfører har bokført bilagene.', 'Økonomi og regnskap'];
+
 const DEFAULT_REMINDERS = [
   ['Har alle medlemmer tilgang til lagets Spond?', 'Sjekk at nye medlemmer er invitert, og at de som har sluttet, er fjernet.', 'Medlemmer'],
   ['Er MittDFS oppdatert? Nye medlemssøknader?', 'Behandle nye medlemssøknader i MittDFS, og les inn oppdatert medlemsliste under Medlemmer.', 'Medlemmer'],
@@ -738,6 +748,7 @@ function migrate(db) {
   addCols('meeting_items', [['kind', "TEXT NOT NULL DEFAULT 'vedtak'"], ['auto', 'TEXT'], ['responsible', 'TEXT'], ['due_date', 'TEXT'], ['followed_up_at', 'TEXT']]);
   addCols('meeting_attendees', [['status', "TEXT NOT NULL DEFAULT 'innkalt'"], ['role', 'TEXT']]);
   addCols('meetings', [['chair', 'TEXT'], ['secretary', 'TEXT']]);
+  addCols('reminders', [['responsible', 'TEXT']]); // ansvarlige verv, kommaseparert (f.eks. «styreleder,nestleder»)
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
     db.exec('ALTER TABLE tasks ADD COLUMN category_id INTEGER REFERENCES work_log_categories(id) ON DELETE SET NULL');
@@ -798,6 +809,21 @@ function seed(db) {
         db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)').run(text, details, (i + 1) * 10, c ? c.id : null);
       });
       setSetting(db, 'seed_paminnelser_v1', '1');
+    });
+  }
+  // v2: påminnelse om regnskapet (Tripletex) først, og ansvarlige verv på de faste påminnelsene
+  if (!getSetting(db, 'seed_paminnelser_v2')) {
+    tx(db, () => {
+      const [text, details, cat] = TRIPLETEX_REMINDER;
+      if (!db.prepare("SELECT 1 FROM reminders WHERE text LIKE '%Tripletex%'").get()) {
+        const c = db.prepare('SELECT id FROM work_log_categories WHERE name = ?').get(cat);
+        const first = db.prepare('SELECT COALESCE(MIN(sort), 10) AS n FROM reminders').get().n;
+        db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)').run(text, details, first - 5, c ? c.id : null);
+      }
+      for (const [t, roles] of Object.entries(REMINDER_RESPONSIBLE)) {
+        db.prepare('UPDATE reminders SET responsible = ? WHERE text = ? AND responsible IS NULL').run(roles, t);
+      }
+      setSetting(db, 'seed_paminnelser_v2', '1');
     });
   }
   if (!getSetting(db, 'seed_instrukser_v1')) {

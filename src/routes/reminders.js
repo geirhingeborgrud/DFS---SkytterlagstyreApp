@@ -6,12 +6,15 @@
  */
 const express = require('express');
 const { requireLogin, requireRole } = require('../auth');
-const { str, int, today } = require('../helpers');
+const { str, int, today, asArray, BOARD_ROLES } = require('../helpers');
 const { logActivity } = require('../db');
 const workLog = require('../work-log');
 
 const router = express.Router();
 router.use(requireLogin);
+
+/** Ansvarlige verv fra avkrysningsboksene, lagret kommaseparert. */
+const responsible = (v) => asArray(v).filter((k) => BOARD_ROLES[k]).join(',') || null;
 
 function categoryId(db, v) {
   const id = int(v);
@@ -40,8 +43,8 @@ router.post('/', requireRole('admin'), (req, res) => {
   const text = str(req.body.text);
   if (!text) { req.flash('error', 'Skriv teksten i påminnelsen.'); return res.redirect('/admin#paminnelser'); }
   const sort = int(req.body.sort) ?? db.prepare('SELECT COALESCE(MAX(sort), 0) + 10 AS n FROM reminders').get().n;
-  db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)')
-    .run(text, str(req.body.details), sort, categoryId(db, req.body.category_id));
+  db.prepare('INSERT INTO reminders (text, details, sort, category_id, responsible) VALUES (?, ?, ?, ?, ?)')
+    .run(text, str(req.body.details), sort, categoryId(db, req.body.category_id), responsible(req.body.responsible));
   logActivity(db, req.user.id, 'paminnelse-ny', text);
   req.flash('ok', 'Påminnelsen er lagt til og vises på forsiden.');
   res.redirect('/admin#paminnelser');
@@ -51,9 +54,9 @@ router.post('/:id', requireRole('admin'), (req, res) => {
   const { db } = req.ctx;
   const r = db.prepare('SELECT * FROM reminders WHERE id = ?').get(int(req.params.id));
   if (!r) return res.redirect('/admin#paminnelser');
-  db.prepare('UPDATE reminders SET text = ?, details = ?, sort = ?, category_id = ?, active = ? WHERE id = ?')
+  db.prepare('UPDATE reminders SET text = ?, details = ?, sort = ?, category_id = ?, active = ?, responsible = ? WHERE id = ?')
     .run(str(req.body.text) || r.text, str(req.body.details), int(req.body.sort) ?? r.sort, categoryId(db, req.body.category_id),
-      req.body.active === '1' ? 1 : 0, r.id);
+      req.body.active === '1' ? 1 : 0, responsible(req.body.responsible), r.id);
   req.flash('ok', req.body.active === '1' ? 'Påminnelsen er lagret og vises på forsiden.' : 'Påminnelsen er lagret og vises ikke på forsiden.');
   res.redirect('/admin#paminnelser');
 });

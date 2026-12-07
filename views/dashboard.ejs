@@ -38,10 +38,11 @@
   <div class="page-head"><h2>Påminnelser</h2><% if (currentUser.role === 'admin') { %><a class="small" href="/admin#paminnelser">Velg påminnelser</a><% } %></div>
   <ul class="rem-list">
   <% reminders.forEach(r => { %>
-    <li>
+    <li class="<%= r.mine ? 'rem-mine' : '' %>">
       <div class="rem-text">
-        <strong><%= r.text %></strong>
+        <strong><%= r.text %></strong><% if (r.mine) { %> <span class="badge navy">Ditt ansvar</span><% } %>
         <% if (r.details) { %><div class="small muted"><%= r.details %></div><% } %>
+        <% if (r.who.length) { %><div class="small rem-who">Ansvarlig: <%= r.who.map(w => w.label + (w.names.length ? ' (' + w.names.join(', ') + ')' : '')).join(' / ') %></div><% } %>
         <div class="small <%= r.last_checked_at ? 'muted' : 'warn-text' %>"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDate(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %></div>
       </div>
       <% if (canWrite) { %>

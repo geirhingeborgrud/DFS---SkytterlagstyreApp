@@ -1200,14 +1200,18 @@ test('arbeidslogg: ferdige oppgaver føres inn, arbeid skrives inn direkte, ford
 test('påminnelser: vises på forsiden, sjekkes av styret og velges inn eller bort av Skytterlagadmin', async () => {
   const db = app.db;
   const rows = db.prepare('SELECT * FROM reminders ORDER BY sort').all();
-  assert.deepEqual(rows.map((r) => r.text), ['Har alle medlemmer tilgang til lagets Spond?', 'Er MittDFS oppdatert? Nye medlemssøknader?',
+  assert.deepEqual(rows.map((r) => r.text), ['Er Tripletex ajour? Inngående fakturaer? Bokføring gjort av regnskapsfører?',
+    'Har alle medlemmer tilgang til lagets Spond?', 'Er MittDFS oppdatert? Nye medlemssøknader?',
     'Er e-post- og SMS-grupper oppdatert med nye medlemmer?']);
-  const spond = rows[0];
+  assert.deepEqual(rows.map((r) => r.responsible), ['kasserer', 'kommunikasjonsansvarlig,ungdomsleder', 'styreleder,nestleder', 'sekretar,styreleder,nestleder']);
+  const spond = rows[1];
   const kari = await loginAs('kari@example.com');
   const home = await kari.get('/');
   assert.match(home.text, /Påminnelser/);
   assert.match(home.text, /lagets Spond/);
   assert.match(home.text, /Ikke sjekket ennå/);
+  assert.match(home.text, /Ansvarlig: Kasserer/);
+  assert.match(home.text, /Ansvarlig: Kommunikasjonsansvarlig \/ Ungdomsleder/);
   assert.doesNotMatch(home.text, /Velg påminnelser/);
 
   // «Sjekket» lagrer dato og navn og føres i arbeidsloggen under Medlemmer
@@ -1237,8 +1241,18 @@ test('påminnelser: vises på forsiden, sjekkes av styret og velges inn eller bo
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM work_log WHERE content LIKE 'Påminnelse sjekket: Har alle%'").get().n, 1);
   await A.post(`/paminnelser/${spond.id}`, { text: spond.text, details: spond.details, sort: spond.sort, category_id: spond.category_id, active: '1' });
   assert.match((await kari.get('/')).text, /lagets Spond/);
-  await A.post('/paminnelser', { text: 'Er nøkkellisten oppdatert?' });
+  await A.post('/paminnelser', { text: 'Er nøkkellisten oppdatert?', responsible: ['baneansvarlig', 'ukjent'] });
   assert.match((await kari.get('/')).text, /nøkkellisten/);
+  assert.equal(db.prepare("SELECT responsible FROM reminders WHERE text = 'Er nøkkellisten oppdatert?'").get().responsible, 'baneansvarlig');
+  // Den som har vervet, ser «Ditt ansvar» med navnet sitt
+  const kariMember = db.prepare("SELECT member_id FROM users WHERE email = 'kari@example.com'").get().member_id;
+  if (kariMember) {
+    db.prepare("INSERT OR IGNORE INTO member_roles (member_id, role) VALUES (?, 'baneansvarlig')").run(kariMember);
+    const mine = (await kari.get('/')).text;
+    assert.match(mine, /Ditt ansvar/);
+    assert.match(mine, /Ansvarlig: Baneansvarlig \(/);
+    db.prepare("DELETE FROM member_roles WHERE member_id = ? AND role = 'baneansvarlig'").run(kariMember);
+  }
   const key = db.prepare("SELECT id FROM reminders WHERE text = 'Er nøkkellisten oppdatert?'").get();
   await A.post(`/paminnelser/${key.id}/slett`, {});
   assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(key.id), undefined);
