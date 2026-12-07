@@ -15,6 +15,7 @@ const { beretningBlocks } = require('./yearly');
 const { currentFiscalYear } = require('../fiscal');
 const appVersion = require('../version');
 
+const accounting = require('../accounting');
 const router = express.Router();
 router.use(requireLogin, requireRole('admin'));
 
@@ -29,7 +30,7 @@ router.get('/', (req, res) => {
   const lastBackup = getSetting(db, 'last_backup');
   const reminders = db.prepare('SELECT * FROM reminders ORDER BY sort, id').all();
   const workLogCategories = require('../work-log').categories(db);
-  res.render('admin', { title: 'Administrasjon', folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, addons: req.ctx.platform.addons(req.ctx.org.id), ADDONS: req.ctx.platform.ADDONS, ADDON_STATUS: req.ctx.platform.ADDON_STATUS, addonApproval: req.ctx.platform.addonApproval, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
+  res.render('admin', { title: 'Administrasjon', accountingSystem: accounting.system(db), ACCOUNTING_SYSTEMS: accounting.SYSTEMS, folders, log, reminders, workLogCategories, lastBackup: lastBackup ? JSON.parse(lastBackup) : null, addons: req.ctx.platform.addons(req.ctx.org.id), ADDONS: req.ctx.platform.ADDONS, ADDON_STATUS: req.ctx.platform.ADDON_STATUS, addonApproval: req.ctx.platform.addonApproval, FISCAL_OPTIONS, fiscalStart: fiscalStart(db), smtp: mailer.configured, mailFrom: mailer.from });
 });
 
 // Innloggingslogg: forsøk for kontoer som er med i denne organisasjonen (siste 90 dager)
@@ -61,6 +62,7 @@ router.post('/innstillinger', (req, res) => {
   }
   if (ORG_NOUNS[req.body.org_noun]) setSetting(db, 'org_noun', req.body.org_noun);
   if (FISCAL_OPTIONS[req.body.fiscal_start]) setSetting(db, 'fiscal_start_month', String(Number(req.body.fiscal_start)));
+  if (req.body.accounting_system) accounting.setSystem(db, req.body.accounting_system, req.body.accounting_other);
   logActivity(db, req.user.id, 'innstillinger', club);
   req.flash('ok', 'Innstillingene er lagret.');
   res.redirect('/admin');

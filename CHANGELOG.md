@@ -21,6 +21,7 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- Regnskapsprogram velges under Administrasjon → Organisasjonen (Tripletex er standard; også Fiken, Visma eAccounting, PowerOffice Go, Conta, 24SevenOffice, Uni Micro eller annet). Påminnelsen om regnskapet bruker navnet på programmet. Appen samarbeider i dag med Tripletex; ønsker dere et annet økonomisystem, ta kontakt.
 - Kalender: egne hendelser som i Google Kalender (tittel, tid eller hele dagen, sted, videomøte, beskrivelse) med ansvarlige. De ansvarlige får e-post med kalenderfil når de settes på, når hendelsen endres eller avlyses, og påminnelse 3 uker og 1 uke før – samme regel som for frister og faste oppgaver.
 - Kalender fra Outlook (og Google): lim inn den publiserte ICS-lenken, så vises hendelsene i kalenderen og på forsiden. Gjentakende hendelser, unntak og flyttede møter tas med. Kalenderne hentes hver time, eller med «Hent nå».
 - Kalenderen i Google, Outlook og på telefonen: hemmelig abonnementslenke med alle møter, treninger, stevner, kurs, frister og hendelser. Én knapp for Google Kalender og iPhone/Mac, og veiledning for Outlook. Administratoren kan lage ny lenke hvis den kommer på avveie.

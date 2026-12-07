@@ -18,6 +18,12 @@
       <label for="fiscal_start">Regnskapsår</label>
       <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
       <p class="small muted">Styrer årsmelding, årsberetning, revisjonsberetning, ammunisjonsregnskap og all årsstatistikk. Regnskapsåret får navn etter året det slutter i, f.eks. 2025/26.</p>
+      <div class="row">
+        <div><label for="accounting_system">Regnskapsprogram</label>
+          <select id="accounting_system" name="accounting_system"><% Object.entries(ACCOUNTING_SYSTEMS).forEach(([k, v]) => { %><option value="<%= k %>" <%= accountingSystem.key === k ? 'selected' : '' %>><%= v.name || 'Annet (f.eks. Excel)' %></option><% }) %></select></div>
+        <div><label for="accounting_other">Navn hvis «Annet»</label><input id="accounting_other" name="accounting_other" type="text" maxlength="60" value="<%= accountingSystem.key === 'annet' && accountingSystem.name !== 'regnskapet' ? accountingSystem.name : '' %>" placeholder="Tomt = «regnskapet»"></div>
+      </div>
+      <p class="small muted">Brukes i påminnelsen om regnskapet. Appen samarbeider i dag med Tripletex, og kan hente økonomitallene derfra. Bruker dere et annet program og ønsker samme løsning, ta kontakt.</p>
       <div class="form-actions"><button>Lagre</button></div>
     </form>
     <form class="card" method="post" action="/admin/logo" enctype="multipart/form-data"><%- include('partials/csrf') %>

@@ -1256,6 +1256,15 @@ test('påminnelser: vises på forsiden, sjekkes av styret og velges inn eller bo
   const key = db.prepare("SELECT id FROM reminders WHERE text = 'Er nøkkellisten oppdatert?'").get();
   await A.post(`/paminnelser/${key.id}/slett`, {});
   assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(key.id), undefined);
+
+  // Regnskapsprogrammet velges under Organisasjonen, og navnet i påminnelsen følger med
+  assert.match((await A.get('/admin')).text, /samarbeider i dag med Tripletex/);
+  await A.post('/admin/innstillinger', { accounting_system: 'fiken' });
+  assert.match(db.prepare('SELECT text FROM reminders ORDER BY sort LIMIT 1').get().text, /^Er Fiken ajour\?/);
+  await A.post('/admin/innstillinger', { accounting_system: 'annet', accounting_other: '' });
+  assert.match(db.prepare('SELECT text FROM reminders ORDER BY sort LIMIT 1').get().text, /^Er regnskapet ajour\?/);
+  await A.post('/admin/innstillinger', { accounting_system: 'tripletex' });
+  assert.match(db.prepare('SELECT details FROM reminders ORDER BY sort LIMIT 1').get().details, /i Tripletex/);
 });
 
 test('årshjul: ringer per verv og styret, hjul med 12 måneder, påminnelse 3 uker og 1 uke før frist', async () => {
