@@ -12,7 +12,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Google Meet** | Meet-lenke per møte, knapp for nytt Meet-rom, «Legg i Google Kalender» med alle deltakerne som gjester, og `.ics`-fil med deltakere for Outlook/Apple |
 | **Fellesmapper** | Større saker · Møtereferat, eksterne · Annet · Økonomi · Lover og vedtekter (admin kan lage flere) |
 | **Årsmøter** | Egen mappe per årsmøte (Årsmøter / Årsmøte 2027), mappe for innkallinger, saksliste og protokoll |
-| **Økonomi** | Saldo på bankkontoer og fond med dato, resultat hittil i året mot i fjor, balanse i store trekk, ubetalte inngående og utgående fakturaer (forfalte i rødt) og hva som forfaller de neste 3 månedene. **Appen samarbeider i dag med Tripletex** og henter tallene derfra automatisk. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene |
+| **Økonomi** | Saldo på bankkontoer og fond med dato, resultat hittil i året mot i fjor, balanse i store trekk, ubetalte inngående og utgående fakturaer (forfalte i rødt) og hva som forfaller de neste 3 månedene. **Appen samarbeider i dag med Tripletex** og henter tallene derfra automatisk. Ønsker dere et annet økonomisystem, ta kontakt. Uten kobling fører kasserer inn tallene. **Budsjett** per regnskapsår (fane under Økonomi): poster knyttet til kontonumre, budsjett mot regnskap per post med hva som er igjen og andel brukt, strek for hvor langt året er kommet (jevn fordeling), varsel om poster over budsjett, og hver post måned for måned mot i fjor med prognose. Lages fra mal, fjorårets budsjett eller fjorårets regnskap, markeres som vedtatt på årsmøtet, og endringer etter vedtak logges. Alle ser budsjettet; kasserer, styreleder og administrator endrer det |
 | **Søk** | Søk i inngåtte avtaler, styremøtesaker og vedtak, årsmøtesaker og vedtak, e-post og notater, og meldinger (bare i gruppene du er med i, også navn på vedlegg). Alle ordene må finnes; treffene vises med utdrag og lenke |
 | **Avtaler** | Inngåtte avtaler og kontrakter med avtalepart, periode, oppsigelse, beløp, vilkår og avtaledokument |
 | **Notater og e-post** | Korte notater, og e-post fra foreningens innboks (f.eks. Outlook): lim inn teksten, eller last opp meldingene som .eml (avsender, mottaker, dato, emne og tekst hentes ut) |
@@ -112,7 +112,7 @@ Appen henter økonomitallene fra Tripletex (API v2) med integrasjonens *consumer
 - `TRIPLETEX_CONSUMER_TOKEN` – integrasjonens nøkkel fra Tripletex (settes på serveren).
 - `TRIPLETEX_API_BASE` – valgfri, f.eks. `https://api-test.tripletex.tech` for testmiljøet.
 
-Kasserer limer inn employee token under Økonomi → Før inn tall. Nøkkelen lagres kryptert. Appen leser saldobalansen (`/balanceSheet`) og åpne poster på 1500 og 2400 (`/ledger/posting/openPost`), og henter på nytt hver tredje time.
+Kasserer limer inn employee token under Økonomi → Før inn tall. Nøkkelen lagres kryptert. Appen leser saldobalansen (`/balanceSheet`) og åpne poster på 1500 og 2400 (`/ledger/posting/openPost`), og henter på nytt hver tredje time. Til budsjettet hentes også saldobalansen måned for måned for regnskapsåret (og fjoråret én gang i uken).
 
 ### MittDFS
 

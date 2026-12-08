@@ -5,6 +5,7 @@
     <% if (hasBoardRole('kasserer', 'styreleder')) { %><a class="btn" href="/okonomi/rediger">Før inn tall</a><% } %>
   </span>
 </div>
+<%- include('partials/econ-tabs', { active: 'oversikt' }) %>
 <%- include('partials/econ-tiles', { o, kr }) %>
 <div class="grid grid-2">
   <div class="card" id="saldo">

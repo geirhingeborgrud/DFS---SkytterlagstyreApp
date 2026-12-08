@@ -15,6 +15,7 @@ const { today } = require('./helpers');
 const { addDays } = require('./calendar');
 const { fiscalPeriod, fiscalYearOf } = require('./fiscal');
 const economy = require('./economy');
+const budget = require('./budget');
 
 const TIMEOUT_MS = 30_000;
 const apiBase = () => (process.env.TRIPLETEX_API_BASE || 'https://tripletex.no').replace(/\/$/, '');
@@ -119,6 +120,17 @@ async function sync(db, key, { now = today() } = {}) {
       openInvoices(auth, 1500, now), openInvoices(auth, 2400, now),
     ]);
     const f = figures(cur); const p = figures(prev);
+    // Bevegelse per konto per måned, til budsjettet: dette regnskapsåret, og fjoråret én gang i uken
+    const prevYear = fiscalPeriod(db, fiscalYearOf(db, now) - 1);
+    const lastPrev = Date.parse(getSetting(db, 'tripletex_prev_months_sync', '') || 0) || 0;
+    const ranges = budget.monthRanges(fy.from, now < fy.to ? now : fy.to)
+      .concat(Date.now() - lastPrev > 7 * 24 * 3600 * 1000 ? budget.monthRanges(prevYear.from, prevYear.to) : []);
+    const byMonth = {};
+    for (let i = 0; i < ranges.length; i += 4) {
+      const part = ranges.slice(i, i + 4);
+      const res = await Promise.all(part.map((r) => balanceSheet(auth, r.from, r.to)));
+      part.forEach((r, k) => { byMonth[r.month] = res[k]; });
+    }
     tx(db, () => {
       for (const a of db.prepare('SELECT * FROM econ_accounts WHERE ledger_number IS NOT NULL').all()) {
         const row = cur.find((r) => r.account && r.account.number === a.ledger_number);
@@ -130,6 +142,8 @@ async function sync(db, key, { now = today() } = {}) {
       for (const i of leverandorer) ins.run('inn', i.party, i.number, i.description, -i.amount, i.invoice_date, i.due_date);
       economy.saveSummary(db, { asOf: now, source: 'tripletex', period: { from: fy.from, name: fy.name }, ...f,
         prev: { income: p.income, costs: p.costs, result: p.result, to: prevTo } });
+      budget.saveLedgerMonths(db, byMonth);
+      if (ranges.some((r) => r.month === prevYear.to.slice(0, 7))) setSetting(db, 'tripletex_prev_months_sync', new Date().toISOString());
       setSetting(db, 'tripletex_last_sync', new Date().toISOString());
       setSetting(db, 'tripletex_error', '');
     });

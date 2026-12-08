@@ -23,6 +23,8 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- **Budsjett under Økonomi.** Ny fane «Budsjett» med budsjett per regnskapsår. Hver post knyttes til kontonumre (f.eks. «3200, 3400-3440»), og regnskapet per post hentes fra Tripletex (bevegelse per konto per måned) eller føres inn for hånd. Viser budsjett, regnskap, igjen/mangler og andel brukt per post, med strek for hvor langt året er kommet (jevn fordeling), fjorårets tall, summer for inntekter, kostnader og resultat, og varsel om poster over budsjett. Kontoer med bevegelse som ingen post dekker, vises som «Ikke i budsjettet». Hver post har egen side med diagram måned for måned mot budsjett og i fjor, snitt per måned og prognose. Budsjettet lages fra en mal med vanlige poster for skytterlag, fra fjorårets budsjett eller fra fjorårets regnskap, kan markeres som vedtatt med dato, og endrede beløp etter vedtak logges. Alle ser budsjettet; kasserer, styreleder og administrator endrer det.
+
 - Xcode-prosjekt for en egen iPhone- og iPad-app (`ios/`). Se `ios/README.md`.
 - Kommentarer på oppgaver: hvem som skrev, verv og tidspunkt. Ansvarlig, oppretter og tidligere kommentatorer får varsel, og man kan velge flere. Utvalgsmedlemmer med lesetilgang kan også kommentere.
 - Søket tar med meldinger, bare i gruppene du er med i. Treff i sakens tittel, meldingene og navn på vedlegg.

@@ -535,6 +535,45 @@ CREATE TABLE IF NOT EXISTS econ_invoices (
 );
 CREATE INDEX IF NOT EXISTS idx_econ_invoices_due ON econ_invoices(paid_at, due_date);
 
+-- Budsjett per regnskapsår, med poster som knyttes til kontonumre i regnskapet
+CREATE TABLE IF NOT EXISTS budgets (
+  id           INTEGER PRIMARY KEY,
+  year         INTEGER NOT NULL UNIQUE,   -- regnskapsåret (navngitt etter året det slutter i)
+  status       TEXT NOT NULL DEFAULT 'utkast' CHECK (status IN ('utkast','vedtatt')),
+  approved_on  TEXT,                      -- dato vedtatt på årsmøtet
+  actual_as_of TEXT,                      -- dato for regnskapstall ført for hånd
+  note         TEXT,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS budget_lines (
+  id            INTEGER PRIMARY KEY,
+  budget_id     INTEGER NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL CHECK (kind IN ('inntekt','kostnad')),
+  name          TEXT NOT NULL,
+  accounts      TEXT,                     -- f.eks. «3200, 3400-3440»
+  amount        REAL NOT NULL DEFAULT 0,
+  actual_manual REAL,                     -- regnskap hittil ført for hånd (uten Tripletex)
+  note          TEXT,
+  sort          INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_budget_lines ON budget_lines(budget_id, kind, sort);
+CREATE TABLE IF NOT EXISTS budget_changes (
+  id         INTEGER PRIMARY KEY,
+  budget_id  INTEGER NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Bevegelse per konto per måned fra Tripletex (rå verdi: inntekter er negative)
+CREATE TABLE IF NOT EXISTS econ_ledger_months (
+  account INTEGER NOT NULL,
+  month   TEXT NOT NULL,                  -- YYYY-MM
+  name    TEXT,
+  amount  REAL NOT NULL,
+  PRIMARY KEY (account, month)
+);
+
 -- Egne hendelser i kalenderen (som i Google Kalender), med ansvarlige som får e-post
 CREATE TABLE IF NOT EXISTS calendar_events (
   id          INTEGER PRIMARY KEY,
