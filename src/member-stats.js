@@ -114,7 +114,7 @@ function stats(db, now = today()) {
 }
 
 /**
- * Stevnedeltakelse per år og disiplin: antall starter (deltakelser) og antall ulike skyttere.
+ * Stevnedeltakelse per år og disiplin: antall stevner (deltakelser) og antall ulike skyttere.
  * Stevner uten disiplin gjettes ut fra navnet, ellers «Ikke angitt».
  */
 function competitionStats(db) {
@@ -134,7 +134,7 @@ function competitionStats(db) {
   const used = keys.filter((k) => totals[k] > 0);
   const list = [...years.values()].sort((a, b) => b.year - a.year)
     .map((Y) => ({ year: Y.year, starts: Y.starts, total: Y.total, shooters: Y.shooters.size, competitions: Y.comps.size }));
-  // Mest aktive skyttere (antall starter) siste fem år
+  // Mest aktive skyttere (antall stevner) siste fem år
   const fromYear = (list[0] ? list[0].year : Number(today().slice(0, 4))) - 4;
   const top = db.prepare(`SELECT m.id, m.first_name, m.last_name, COUNT(*) AS n FROM competition_participants p
                           JOIN competitions c ON c.id = p.competition_id JOIN members m ON m.id = p.member_id

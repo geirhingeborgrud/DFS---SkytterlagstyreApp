@@ -1,13 +1,13 @@
 <%- include('../partials/header') %>
 <div class="crumbs"><a href="/medlemmer">Medlemmer</a></div>
 <div class="page-head"><h1>Stevnedeltakelse</h1><span class="actions"><a class="btn secondary" href="/medlemmer/oversikt">Medlemsoversikt</a><a class="btn secondary" href="/stevner">Stevner</a></span></div>
-<p class="muted">Antall starter per år, fordelt på disiplinene. En start er én skytter på ett stevne. Disiplinen settes på stevnet; mangler den, gjettes den ut fra navnet.</p>
+<p class="muted">Antall stevner per år, fordelt på disiplinene. Hver skytter teller med ett stevne for hvert stevne de har deltatt på. Disiplinen settes på stevnet; mangler den, gjettes den ut fra navnet.</p>
 <% if (!cs.years.length) { %>
 <div class="card"><p class="empty">Ingen stevnedeltakelse registrert ennå. Legg inn stevner og deltakere under <a href="/stevner">Stevner</a>.</p></div>
 <% } else { %>
 <section class="card">
-  <h2>Starter per år</h2>
-  <div class="comp-bars" role="img" aria-label="Starter per år fordelt på disipliner">
+  <h2>Stevner per år</h2>
+  <div class="comp-bars" role="img" aria-label="Stevner per år fordelt på disipliner">
     <% cs.years.forEach(y => { let x = 0; %>
     <div class="cb-row">
       <span class="cb-label"><%= y.year %></span>
@@ -25,7 +25,7 @@
 <section class="card">
   <h2>Tabell</h2>
   <div class="table-wrap"><table class="money">
-    <tr><th>År</th><% cs.disciplines.forEach(d => { %><th class="num"><%= d.label %></th><% }) %><th class="num">Starter</th><th class="num">Skyttere</th><th class="num">Stevner</th></tr>
+    <tr><th>År</th><% cs.disciplines.forEach(d => { %><th class="num"><%= d.label %></th><% }) %><th class="num">Stevner</th><th class="num">Skyttere</th><th class="num">Ulike stevner</th></tr>
     <% cs.years.forEach(y => { %>
     <tr><td><%= y.year %></td><% cs.disciplines.forEach(d => { %><td class="num"><%= y.starts[d.key] || '–' %></td><% }) %><td class="num"><strong><%= y.total %></strong></td><td class="num"><%= y.shooters %></td><td class="num"><%= y.competitions %></td></tr>
     <% }) %>
@@ -34,9 +34,9 @@
 </section>
 <% if (cs.top.length) { %>
 <section class="card">
-  <h2>Flest starter siden <%= cs.fromYear %></h2>
+  <h2>Flest stevner siden <%= cs.fromYear %></h2>
   <ol class="small">
-    <% cs.top.forEach(m => { %><li><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a> – <%= m.n %> starter</li><% }) %>
+    <% cs.top.forEach(m => { %><li><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a> – <%= m.n %> stevner</li><% }) %>
   </ol>
 </section>
 <% } %>
