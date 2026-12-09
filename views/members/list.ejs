@@ -10,16 +10,17 @@
     <a class="btn secondary" href="/medlemmer/stevner">Stevnedeltakelse</a>
     <% if (canWrite) { %><a class="btn secondary" href="/medlemmer/import">Importer fra MittDFS</a><% } %>
     <a class="btn secondary" href="/medlemmer/eksport.csv">Eksporter</a>
-    <% if (canWrite) { %><a class="btn" href="/medlemmer/ny">Nytt medlem</a><% } %>
+    <% if (canWrite && !useShooterId) { %><a class="btn" href="/medlemmer/ny">Nytt medlem</a><% } %>
   </div>
 </div>
+<% if (useShooterId) { %><p class="small muted">Medlemsregisteret og kontingent hentes i sin helhet fra MittDFS. Nye medlemmer og endringer legges inn i MittDFS og hentes hit med «Importer fra MittDFS».</p><% } %>
 <div class="card">
-  <% if (!members.length) { %><p class="empty">Ingen medlemmer. Importer medlemslisten fra MittDFS, eller legg inn manuelt.</p><% } %>
+  <% if (!members.length) { %><p class="empty">Ingen medlemmer. Importer medlemslisten fra MittDFS<%= useShooterId ? '' : ', eller legg inn manuelt' %>.</p><% } %>
   <div class="table-wrap"><table>
-    <thead><tr><% if (canWrite) { %><th><span class="sr-only">Velg</span></th><% } %><th>Navn</th><% if (useShooterId) { %><th>Skytter-ID</th><% } %><th>Alder</th><th>Klasse</th><th>Betalt</th><th>Kontakt</th><th>Verv</th></tr></thead>
+    <thead><tr><% if (canWrite && !useShooterId) { %><th><span class="sr-only">Velg</span></th><% } %><th>Navn</th><% if (useShooterId) { %><th>Skytter-ID</th><% } %><th>Alder</th><th>Klasse</th><th>Betalt</th><th>Kontakt</th><th>Verv</th></tr></thead>
     <% members.forEach(m => { %>
       <tr class="<%= m.active ? '' : 'muted' %>">
-        <% if (canWrite) { %><td><input type="checkbox" name="ids" value="<%= m.id %>" form="betalt-form" aria-label="Velg <%= m.first_name %> <%= m.last_name %>"></td><% } %>
+        <% if (canWrite && !useShooterId) { %><td><input type="checkbox" name="ids" value="<%= m.id %>" form="betalt-form" aria-label="Velg <%= m.first_name %> <%= m.last_name %>"></td><% } %>
         <td><a href="/medlemmer/<%= m.id %>"><%= m.last_name %>, <%= m.first_name %></a><%= m.active ? '' : ' (inaktiv)' %></td>
         <% if (useShooterId) { %><td class="small"><%= m.shooter_id || '' %></td><% } %>
         <td class="small"><%= ageOn(m.birth_date, now) ?? '' %></td>
@@ -30,7 +31,7 @@
       </tr>
     <% }) %>
   </table></div>
-  <% if (canWrite && members.length) { %>
+  <% if (canWrite && !useShooterId && members.length) { %>
   <form id="betalt-form" method="post" action="/medlemmer/betalt" class="actions bulk-paid"><%- include('../partials/csrf') %>
     <label for="paid-year">Merk de avkryssede som betalt for</label>
     <select id="paid-year" name="year"><option value="<%= curYear %>"><%= curYear %></option><option value="<%= curYear - 1 %>"><%= curYear - 1 %></option></select>

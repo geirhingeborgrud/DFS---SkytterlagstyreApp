@@ -16,6 +16,15 @@ const router = express.Router();
 // Alle innloggede (også revisor) kan lese; endringer krever tillitsvalgt eller mer
 router.use(requireLogin, (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : requireRole('styre')(req, res, next)));
 
+// Skytterlag (tilvalget «Skytterlag»): medlemsregisteret hentes i sin helhet fra MittDFS.
+// Da kan medlemmer ikke legges til eller endres her, og kontingent registreres bare ved import.
+const fromMittDfs = (req) => !!req.ctx.useShooterId;
+function notInMittDfsOrgs(req, res, next) {
+  if (!fromMittDfs(req)) return next();
+  req.flash('warn', 'Medlemmer og kontingent hentes fra MittDFS. Endre i MittDFS og importer på nytt.');
+  res.redirect('/medlemmer');
+}
+
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 const FIELDS = ['shooter_id', 'first_name', 'last_name', 'birth_date', 'email', 'phone', 'address', 'postal_code', 'city', 'class', 'notes'];
@@ -59,7 +68,7 @@ router.get('/stevner', (req, res) => {
 });
 
 /** Merk flere medlemmer som betalt for et år (fra medlemslisten). */
-router.post('/betalt', (req, res) => {
+router.post('/betalt', notInMittDfsOrgs, (req, res) => {
   const { db } = req.ctx;
   const year = int(req.body.year);
   const cur = Number(today().slice(0, 4));
@@ -71,11 +80,11 @@ router.post('/betalt', (req, res) => {
   res.redirect(req.body.back === 'oversikt' ? '/medlemmer/oversikt' : '/medlemmer');
 });
 
-router.get('/ny', requireRole('styre'), (req, res) => {
+router.get('/ny', requireRole('styre'), notInMittDfsOrgs, (req, res) => {
   res.render('members/form', { title: 'Nytt medlem', member: { active: 1 }, roles: [] });
 });
 
-router.post('/ny', (req, res) => {
+router.post('/ny', notInMittDfsOrgs, (req, res) => {
   const { db } = req.ctx;
   const m = fromBody(req.body);
   if (!req.ctx.useShooterId) m.shooter_id = null; // Skytter-ID bare med tilvalget «Skytterlag»
@@ -205,7 +214,7 @@ router.get('/:id', (req, res) => {
   res.render('members/show', { title: fullName(member), member, roles, payments, curYear: Number(today().slice(0, 4)), purchases: valg ? [] : purchases, loans: valg ? [] : loans, competitions, courses, committees, linkedUser: user });
 });
 
-router.post('/:id/betalt', (req, res) => {
+router.post('/:id/betalt', (req, res, next) => (fromMittDfs(req) ? res.redirect(`/medlemmer/${int(req.params.id)}`) : next()), (req, res) => {
   const { db } = req.ctx;
   const member = db.prepare('SELECT id FROM members WHERE id = ?').get(int(req.params.id));
   const year = int(req.body.year);
@@ -219,6 +228,16 @@ router.post('/:id', (req, res) => {
   const { db } = req.ctx;
   const existing = db.prepare('SELECT * FROM members WHERE id = ?').get(int(req.params.id));
   if (!existing) return res.redirect('/medlemmer');
+  if (fromMittDfs(req)) {
+    // Opplysningene kommer fra MittDFS. Her lagres bare det som er appens eget: notater og verv.
+    tx(db, () => {
+      db.prepare('UPDATE members SET notes = ? WHERE id = ?').run(str(req.body.notes), existing.id);
+      if (req.user.role === 'admin' && req.body.roles_submitted === '1') setRoles(db, existing.id, asArray(req.body.roles));
+    });
+    logActivity(db, req.user.id, 'medlem-endret', fullName(existing));
+    req.flash('ok', 'Lagret.');
+    return res.redirect(`/medlemmer/${existing.id}`);
+  }
   const m = fromBody(req.body);
   if (!req.ctx.useShooterId) m.shooter_id = existing.shooter_id; // uten tilvalget skjules feltet, men verdien beholdes
   if (!m.first_name || !m.last_name) { req.flash('error', 'Fornavn og etternavn må fylles ut.'); return res.redirect(`/medlemmer/${existing.id}`); }

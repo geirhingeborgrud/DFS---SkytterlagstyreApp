@@ -23,6 +23,8 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- **Skytterlag: medlemsregisteret hentes i sin helhet fra MittDFS.** Med tilvalget «Skytterlag» kan medlemmer ikke legges til eller endres i appen, og kontingent registreres bare ved import. Nye medlemmer og endringer legges inn i MittDFS og hentes med «Importer fra MittDFS». Notater og verv (appens egne opplysninger) kan fortsatt endres. Foreninger uten tilvalget legger inn medlemmer for hånd som før.
+
 - **Medlemsoversikt** (knapp under Medlemmer): antall aktive medlemmer, hvor mange som har betalt kontingent i år, i fjor og ett av de to siste årene, hvor mange som ikke har betalt på to år, og fordeling i skytterklassene (R, ER, J, EJ, 1–5, V55, V65, V73, andre og ikke registrert).
 - **Kontingent per medlem og år.** Hentes fra MittDFS ved import (kolonner som «Betalt», «Sist betalt», «Kontingent» eller «Betalingsdato», eller «Ja» med en «År»-kolonne). Importen kan kjøres som «bare kontingentbetalinger», som ikke endrer medlemsdata eller legger til nye medlemmer. Kan også merkes for hånd på medlemmet eller for flere medlemmer samtidig i medlemslisten. Medlemslisten har en kolonne «Betalt».
 - **Stevnedeltakelse** (knapp under Medlemmer): stevner per år fordelt på disiplinene (bane, felt, felthurtigskyting, stang, skogsløp, innendørs 15 m, annet), med antall skyttere og ulike stevner per år og de mest aktive skytterne de siste fem årene. Stevner har fått feltet «Disiplin»; mangler det, gjettes disiplinen ut fra stevnets navn.

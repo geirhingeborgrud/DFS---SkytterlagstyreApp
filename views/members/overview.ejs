@@ -22,7 +22,7 @@
     <% }) %>
   </div>
   <% } %>
-  <p class="small muted">Kontingentbetalinger hentes fra MittDFS: åpne kontingent- eller medlemslisten for laget, og importer den under «Importer fra MittDFS». Kolonner som «Betalt», «Sist betalt» eller «Kontingent» med år eller dato blir registrert. Enkeltmedlemmer kan også merkes som betalt i medlemslisten eller på medlemmet.</p>
+  <p class="small muted">Kontingentbetalinger hentes fra MittDFS: åpne kontingent- eller medlemslisten for laget, og importer den under «Importer fra MittDFS». Kolonner som «Betalt», «Sist betalt» eller «Kontingent» med år eller dato blir registrert. <% if (!useShooterId) { %>Enkeltmedlemmer kan også merkes som betalt i medlemslisten eller på medlemmet.<% } else { %>Opplysningene her er i sin helhet hentet fra MittDFS.<% } %></p>
   <% if (canWrite) { %><p><a class="btn small" href="/medlemmer/import#kontingent">Hent kontingent fra MittDFS</a></p><% } %>
 </section>
 <%- include('../partials/footer') %>

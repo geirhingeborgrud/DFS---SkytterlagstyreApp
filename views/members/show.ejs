@@ -7,11 +7,25 @@
     <% if (linkedUser) { %><span class="badge"><span class="dot <%= isOnline(linkedUser) ? 'online' : '' %>"></span>Bruker: <%= ROLE_LABELS[linkedUser.role] %></span><% } %></div>
 </div>
 <div class="grid grid-dash">
-  <% if (!canWrite) { %>
+  <% if (!canWrite || useShooterId) { %>
   <div class="card">
     <p><% if (useShooterId) { %>Skytter-ID: <%= member.shooter_id || '–' %><br><% } %>Fødselsdato: <%= fmtDate(member.birth_date) || '–' %><br>Klasse: <%= member.class || '–' %></p>
     <p>E-post: <%= member.email || '–' %><br>Mobil: <%= member.phone || '–' %><br>Adresse: <%= [member.address, [member.postal_code, member.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '–' %></p>
+    <% if (useShooterId) { %><p class="small muted">Hentet fra MittDFS. Endringer gjøres i MittDFS og hentes hit med «Importer fra MittDFS».<%= member.active ? '' : ' Medlemmet er ikke med i siste import.' %></p><% } %>
+    <% if (!canWrite) { %>
     <% if (member.notes) { %><p class="pre"><%= member.notes %></p><% } %>
+    <% } else { %>
+    <form method="post" action="/medlemmer/<%= member.id %>"><%- include('../partials/csrf') %>
+      <label for="notes">Notater (bare i appen)</label><textarea id="notes" name="notes"><%= member.notes || '' %></textarea>
+      <% if (currentUser.role === 'admin') { %>
+      <fieldset><legend>Verv (et medlem kan ha flere)</legend>
+        <input type="hidden" name="roles_submitted" value="1">
+        <% Object.entries(BOARD_ROLES).forEach(([k, v]) => { %><label class="inline"><input type="checkbox" name="roles" value="<%= k %>" <%= roles.includes(k) ? 'checked' : '' %>> <%= v %></label><% }) %>
+      </fieldset>
+      <% } %>
+      <div class="form-actions"><button>Lagre</button></div>
+    </form>
+    <% } %>
   </div>
   <% } else { %>
   <form class="card" method="post" action="/medlemmer/<%= member.id %>">
@@ -33,7 +47,7 @@
       <ul class="list">
         <% [curYear, curYear - 1].forEach(y => { const p = payments.find(x => x.year === y); %>
         <li><span><%= y %>: <% if (p) { %><span class="badge ok">betalt</span> <span class="small muted"><%= p.paid_on ? fmtDate(p.paid_on) : '' %><%= p.source === 'import' ? ' · fra import' : '' %></span><% } else { %><span class="badge warn">ikke registrert</span><% } %></span>
-          <% if (canWrite) { %><form method="post" action="/medlemmer/<%= member.id %>/betalt" class="inline-form"><%- include('../partials/csrf') %><input type="hidden" name="year" value="<%= y %>"><input type="hidden" name="paid" value="<%= p ? '0' : '1' %>"><button class="small <%= p ? 'link' : 'secondary' %>"><%= p ? 'Angre' : 'Merk som betalt' %></button></form><% } %>
+          <% if (canWrite && !useShooterId) { %><form method="post" action="/medlemmer/<%= member.id %>/betalt" class="inline-form"><%- include('../partials/csrf') %><input type="hidden" name="year" value="<%= y %>"><input type="hidden" name="paid" value="<%= p ? '0' : '1' %>"><button class="small <%= p ? 'link' : 'secondary' %>"><%= p ? 'Angre' : 'Merk som betalt' %></button></form><% } %>
         </li>
         <% }) %>
       </ul>

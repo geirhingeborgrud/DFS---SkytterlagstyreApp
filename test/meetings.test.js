@@ -228,7 +228,8 @@ test('tilvalg Skytterlag: Skytter-ID bare når tilvalget er valgt og godkjent', 
   await A.post('/plattform/organisasjoner/1/tilvalg/skytterlag', { decision: 'godkjenn' });
   assert.equal(app.platform.hasAddon(1, 'skytterlag'), true);
   assert.equal((await A.get('/skytter-id')).status, 200);
-  assert.match((await A.get('/medlemmer/ny')).text, /Skytter-ID \(MittDFS\)/);
+  assert.match((await A.get('/medlemmer')).text, /<th>Skytter-ID<\/th>/);
+  assert.equal((await A.get('/medlemmer/ny')).location, '/medlemmer', 'medlemmer hentes fra MittDFS');
   assert.match((await A.get('/plattform')).text, /Tilvalg: Skytterlag \(DFS\)/);
 
   // Plattformadministrator slår av tilvalget: Skytter-ID skjules igjen

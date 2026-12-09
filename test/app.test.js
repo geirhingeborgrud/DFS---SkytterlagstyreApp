@@ -37,7 +37,8 @@ before(async () => {
   assert.equal((await A.get('/medlemmer')).location, '/skytter-id');
   await A.get('/skytter-id');
   assert.equal((await A.post('/skytter-id', { shooter_id: '9001' })).status, 302);
-  assert.match((await A.get('/medlemmer/ny')).text, /Skytter-ID \(MittDFS\)/);
+  assert.match((await A.get('/medlemmer')).text, /<th>Skytter-ID<\/th>/);
+  assert.equal((await A.get('/medlemmer/ny')).location, '/medlemmer', 'medlemmer hentes fra MittDFS');
 });
 after(() => app.close());
 
@@ -166,6 +167,18 @@ test('admin setter flere verv på ett medlem, styreoversikt viser dem', async ()
   await A.submit(`/medlemmer/${ids.bjorn}`, { ...b, active: '1', roles_submitted: '1', roles: ['styreleder'] });
   const roles = app.db.prepare('SELECT role FROM member_roles WHERE member_id = ? ORDER BY role').all(ids.kari).map((r) => r.role);
   assert.deepEqual(roles, ['kasserer', 'vapenansvarlig']);
+  // Skytterlag: opplysningene kommer fra MittDFS og endres ikke her – bare notater og verv lagres
+  const before = app.db.prepare('SELECT first_name, email FROM members WHERE id = ?').get(ids.kari);
+  await A.submit(`/medlemmer/${ids.kari}`, { first_name: 'Endret', email: 'ny@example.com', notes: 'Har nøkkel til klubbhuset', roles_submitted: '1', roles: ['kasserer', 'vapenansvarlig'] });
+  const after = app.db.prepare('SELECT first_name, email, notes FROM members WHERE id = ?').get(ids.kari);
+  assert.equal(after.first_name, before.first_name);
+  assert.equal(after.email, before.email);
+  assert.equal(after.notes, 'Har nøkkel til klubbhuset');
+  const list = (await A.get('/medlemmer')).text;
+  assert.doesNotMatch(list, /href="\/medlemmer\/ny"/);
+  assert.match(list, /hentes i sin helhet fra MittDFS/);
+  assert.equal((await A.submit('/medlemmer/betalt', { ids: [ids.kari], year: new Date().getFullYear() })).status, 200);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM member_payments').get().n, 0, 'kontingent bare fra import');
   const page = await A.get('/styret');
   assert.match(page.text, /Kasserer/);
   assert.match(page.text, /Våpenansvarlig/);
