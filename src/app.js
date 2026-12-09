@@ -154,6 +154,8 @@ function createApp({ platform, mailer, sessionSecret, baseUrl, secureCookies = f
       orgNoun: cdb ? getSetting(cdb, 'org_noun', 'forening') : 'forening',
       ADDONS: platform.ADDONS,
       HIGHLIGHT_KINDS: require('./highlights').KINDS,
+      DISCIPLINES: require('./member-stats').DISCIPLINES,
+      guessDiscipline: require('./member-stats').guessDiscipline,
       canWrite: auth.canWrite(req.user),
       unreadNotifications: req.user && cdb ? require('./notifications').unreadCount(cdb, req.user.id) : 0,
       hasBoardRole: (...roles) => auth.hasBoardRole(req.user, ...roles),

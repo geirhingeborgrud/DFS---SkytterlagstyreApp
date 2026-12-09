@@ -6,7 +6,7 @@
     <%- include('../partials/csrf') %>
     <h2>1. Åpne medlemslisten i MittDFS</h2>
     <p><a class="btn" href="<%= mittdfsUrl %>" target="_blank" rel="noopener">Logg inn og åpne medlemslisten ↗</a></p>
-    <p class="small muted">Siden åpnes i en ny fane. Logg inn med din egen MittDFS-bruker hvis du blir spurt.</p>
+    <p class="small muted">Siden åpnes i en ny fane. Logg inn med din egen MittDFS-bruker hvis du blir spurt. Kontingentbetalingene finner du under laget i MittDFS (VK skytterlag): åpne listen over betalt kontingent og ta den med hit på samme måte.</p>
 
     <h2>2. Ta med listen hit – velg én måte</h2>
     <label for="text">A) Kopier tabellen og lim inn her</label>
@@ -16,14 +16,18 @@
     <p class="small muted">Lagre siden med <em>Ctrl+S / ⌘S</em> («Nettside, bare HTML»), eller bruk «Eksporter» i MittDFS om den finnes (lagre Excel som CSV).</p>
 
     <h2>3. Importer</h2>
-    <label class="inline"><input type="checkbox" name="deactivate" value="1"> Sett medlemmer som ikke finnes i listen som inaktive</label>
+    <fieldset id="kontingent"><legend>Hva inneholder listen?</legend>
+      <label class="inline"><input type="radio" name="only_paid" value="0" checked> Medlemslisten (oppdaterer medlemmer, og kontingent hvis kolonnen finnes)</label>
+      <label class="inline"><input type="radio" name="only_paid" value="1"> Bare kontingentbetalinger (endrer ikke medlemsdata og legger ikke til nye)</label>
+    </fieldset>
+    <label class="inline"><input type="checkbox" name="deactivate" value="1"> Sett medlemmer som ikke finnes i listen som inaktive (bare for medlemslisten)</label>
     <p class="small muted">Medlemmer med verv eller brukerkonto blir aldri deaktivert automatisk.</p>
     <div class="form-actions"><button>Importer medlemmer</button></div>
   </form>
   <div>
     <div class="card">
       <h2>Hva skjer?</h2>
-      <p class="small">Appen finner tabellen med medlemmer og kjenner igjen kolonner som <em><%= useShooterId ? 'Skytter-ID, ' : '' %>Fornavn, Etternavn, Navn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse</em>. Eksisterende medlemmer oppdateres (<%= useShooterId ? 'Skytter-ID først, ellers navn og fødselsdato' : 'navn og fødselsdato' %>), nye legges til – ingen duplikater.</p>
+      <p class="small">Appen finner tabellen med medlemmer og kjenner igjen kolonner som <em><%= useShooterId ? 'Skytter-ID, ' : '' %>Fornavn, Etternavn, Navn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse</em>, og for kontingent <em>Betalt, Sist betalt, Kontingent, Betalingsdato</em> (år, dato eller «Ja» sammen med en kolonne «År»). Eksisterende medlemmer oppdateres (<%= useShooterId ? 'Skytter-ID først, ellers navn og fødselsdato' : 'navn og fødselsdato' %>), nye legges til – ingen duplikater.</p>
       <p class="small muted">Appen logger ikke inn på MittDFS for deg og ser aldri passordet ditt. MittDFS har ikke et åpent grensesnitt, så listen hentes via din egen innlogging i nettleseren.</p>
     </div>
     <% if (currentUser.role === 'admin') { %>

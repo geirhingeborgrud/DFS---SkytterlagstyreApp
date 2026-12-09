@@ -7,13 +7,16 @@ const { str, int, today, asArray } = require('../helpers');
 const router = express.Router();
 router.use(requireLogin);
 
-const FIELDS = ['name', 'date', 'end_date', 'location', 'organizer', 'signup_deadline', 'url', 'notes'];
+const { DISCIPLINES } = require('../member-stats');
+
+const FIELDS = ['name', 'date', 'end_date', 'location', 'organizer', 'signup_deadline', 'url', 'notes', 'discipline'];
 
 function fromBody(body) {
   const c = {};
   for (const f of FIELDS) c[f] = str(body[f]);
   if (c.url && !/^https?:\/\//i.test(c.url)) c.url = `https://${c.url}`;
   c.own_event = body.own_event === '1' ? 1 : 0;
+  if (!DISCIPLINES[c.discipline]) c.discipline = null;
   return c;
 }
 

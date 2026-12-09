@@ -54,6 +54,8 @@ const HEADER_MAP = {
   postal_code: ['postnr', 'postnummer'],
   city: ['poststed', 'sted'],
   class: ['klasse', 'skytterklasse'],
+  paid: ['betalt', 'kontingentbetalt', 'betaltkontingent', 'sistbetalt', 'betaltar', 'kontingentar', 'betalingsdato', 'betaltdato', 'kontingent', 'kontingentstatus', 'innbetalt', 'innbetalingsdato', 'betalingsstatus'],
+  paid_year: ['ar', 'arstall', 'sesong', 'medlemsar'],
 };
 
 function toIsoDate(s) {
@@ -162,6 +164,8 @@ function membersFromRows(rows) {
       postal_code: get(r, 'postal_code'),
       city: get(r, 'city'),
       class: get(r, 'class'),
+      paid: get(r, 'paid'),
+      paid_year: get(r, 'paid_year'),
     });
   }
   return { members, unknownHeaders };

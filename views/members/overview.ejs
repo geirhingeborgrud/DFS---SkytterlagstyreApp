@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="crumbs"><a href="/medlemmer">Medlemmer</a></div>
+<div class="page-head"><h1>Medlemsoversikt</h1><a class="btn secondary" href="/medlemmer/stevner">Stevnedeltakelse</a></div>
+<% const st = stats; const pct = (n) => st.total ? Math.round(n / st.total * 100) + ' %' : '–'; %>
+<section class="card" id="oversikt">
+  <h2>Medlemmer og kontingent</h2>
+  <div class="econ-tiles">
+    <div class="tile"><span class="tile-label">Aktive medlemmer</span><span class="tile-value"><%= st.total %></span><span class="tile-sub">inaktive er ikke med</span></div>
+    <div class="tile"><span class="tile-label">Betalt <%= st.year - 1 %> eller <%= st.year %></span><span class="tile-value"><%= st.either %></span><span class="tile-sub"><%= pct(st.either) %> av medlemmene</span></div>
+    <div class="tile"><span class="tile-label">Betalt <%= st.year %></span><span class="tile-value"><%= st.thisYear %></span><span class="tile-sub"><%= pct(st.thisYear) %> · i fjor <%= st.lastYear %> (<%= pct(st.lastYear) %>)</span></div>
+    <div class="tile <%= st.anyPayments && st.notPaid ? 'tile-warn' : '' %>"><span class="tile-label">Ikke betalt på to år</span><span class="tile-value"><%= st.notPaid %></span><span class="tile-sub"><%= st.anyPayments ? pct(st.notPaid) + ' av medlemmene' : 'ingen betalinger registrert ennå' %></span></div>
+  </div>
+  <h3 class="small muted">Fordeling i skytterklassene</h3>
+  <% if (!st.classes.length) { %><p class="empty">Ingen aktive medlemmer.</p><% } else { %>
+  <div class="class-bars">
+    <% st.classes.forEach(c => { %>
+    <div class="cb-row <%= c.none ? 'muted' : '' %>">
+      <span class="cb-label"><%= c.label %><% if (c.key && !c.label.endsWith(' ' + c.key) && c.key !== c.label) { %> <span class="small muted"><%= c.key %></span><% } %></span>
+      <svg class="cb-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="<%= c.none ? 'bb-year' : 'bb-fill' %>" width="<%= (c.n / st.maxClass * 100).toFixed(1) %>" height="10" rx="1.5"/></svg>
+      <span class="cb-n num"><%= c.n %> <span class="small muted">(<%= pct(c.n) %>)</span></span>
+    </div>
+    <% }) %>
+  </div>
+  <% } %>
+  <p class="small muted">Kontingentbetalinger hentes fra MittDFS: åpne kontingent- eller medlemslisten for laget, og importer den under «Importer fra MittDFS». Kolonner som «Betalt», «Sist betalt» eller «Kontingent» med år eller dato blir registrert. Enkeltmedlemmer kan også merkes som betalt i medlemslisten eller på medlemmet.</p>
+  <% if (canWrite) { %><p><a class="btn small" href="/medlemmer/import#kontingent">Hent kontingent fra MittDFS</a></p><% } %>
+</section>
+<%- include('../partials/footer') %>

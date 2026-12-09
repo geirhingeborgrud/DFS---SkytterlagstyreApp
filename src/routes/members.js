@@ -7,6 +7,7 @@ const { requireLogin, requireRole, verifyCsrf } = require('../auth');
 const { str, int, asArray, BOARD_ROLES, fullName, today } = require('../helpers');
 const { membersFromAny, toIsoDate } = require('../csv');
 const { getSetting, setSetting } = require('../db');
+const memberStats = require('../member-stats');
 
 const DEFAULT_MITTDFS_MEMBERS_URL = 'https://mittdfs.no/hovedside/vkskl/medlemmer/';
 
@@ -44,7 +45,30 @@ router.get('/', (req, res) => {
   }
   sql += ' GROUP BY m.id ORDER BY m.last_name, m.first_name';
   const members = db.prepare(sql).all(...params).map((m) => ({ ...m, roles: m.roles ? m.roles.split(',') : [] }));
-  res.render('members/list', { title: 'Medlemmer', members, q, showInactive, now: today() });
+  const paid = memberStats.paidYears(db);
+  for (const m of members) m.paidYears = paid.has(m.id) ? [...paid.get(m.id)].sort((a, b) => b - a) : [];
+  res.render('members/list', { title: 'Medlemmer', members, q, showInactive, now: today(), curYear: Number(today().slice(0, 4)) });
+});
+
+router.get('/oversikt', (req, res) => {
+  res.render('members/overview', { title: 'Medlemsoversikt', stats: memberStats.stats(req.ctx.db) });
+});
+
+router.get('/stevner', (req, res) => {
+  res.render('members/competitions', { title: 'Stevnedeltakelse', cs: memberStats.competitionStats(req.ctx.db) });
+});
+
+/** Merk flere medlemmer som betalt for et år (fra medlemslisten). */
+router.post('/betalt', (req, res) => {
+  const { db } = req.ctx;
+  const year = int(req.body.year);
+  const cur = Number(today().slice(0, 4));
+  const ids = asArray(req.body.ids).map(int).filter(Boolean);
+  if (!year || year < cur - 1 || year > cur || !ids.length) { req.flash('error', 'Velg medlemmer og år.'); return res.redirect('/medlemmer'); }
+  tx(db, () => { for (const id of ids) if (db.prepare('SELECT 1 FROM members WHERE id = ?').get(id)) memberStats.setPaid(db, id, year, true); });
+  logActivity(db, req.user.id, 'kontingent-betalt', `${ids.length} medlemmer for ${year}`);
+  req.flash('ok', `${ids.length} ${ids.length === 1 ? 'medlem' : 'medlemmer'} merket som betalt for ${year}.`);
+  res.redirect(req.body.back === 'oversikt' ? '/medlemmer/oversikt' : '/medlemmer');
 });
 
 router.get('/ny', requireRole('styre'), (req, res) => {
@@ -94,6 +118,11 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
   const result = { created: 0, updated: 0 };
   const deactivateMissing = req.body.deactivate === '1';
   const seen = new Set();
+  const onlyPaid = req.body.only_paid === '1';
+  const markPaid = (id, v, yearCol) => {
+    const y = memberStats.paidYear(v, today(), yearCol);
+    if (y) { memberStats.setPaid(db, id, y, true, { source: 'import' }); result.paid = (result.paid || 0) + 1; }
+  };
   tx(db, () => {
     for (const m of members) {
       if (!req.ctx.useShooterId) m.shooter_id = null; // Skytter-ID bare med tilvalget «Skytterlag»
@@ -103,20 +132,27 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
         existing = db.prepare(`SELECT * FROM members WHERE lower(first_name) = lower(?) AND lower(last_name) = lower(?)
                                AND (birth_date IS ? OR birth_date IS NULL OR ? IS NULL)`).get(m.first_name, m.last_name, m.birth_date, m.birth_date);
       }
+      if (onlyPaid) {
+        // Bare kontingent: medlemsdata endres ikke, og ingen nye medlemmer legges til
+        if (existing) { markPaid(existing.id, m.paid, m.paid_year); result.updated++; } else result.notFound = (result.notFound || 0) + 1;
+        continue;
+      }
       if (existing) {
         // Oppdater kun felt som har verdi i importen
         const upd = FIELDS.filter((f) => f !== 'notes' && m[f] != null);
         db.prepare(`UPDATE members SET ${upd.map((f) => `${f} = ?`).join(', ')}, active = 1 WHERE id = ?`).run(...upd.map((f) => m[f]), existing.id);
         seen.add(existing.id);
+        markPaid(existing.id, m.paid, m.paid_year);
         result.updated++;
       } else {
         const cols = FIELDS.filter((f) => f !== 'notes');
         const r = db.prepare(`INSERT INTO members (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((f) => m[f]));
         seen.add(Number(r.lastInsertRowid));
+        markPaid(Number(r.lastInsertRowid), m.paid, m.paid_year);
         result.created++;
       }
     }
-    if (deactivateMissing) {
+    if (deactivateMissing && !onlyPaid) {
       const all = db.prepare('SELECT id FROM members WHERE active = 1').all();
       for (const { id } of all) {
         // Medlemmer med verv eller brukerkonto deaktiveres ikke automatisk
@@ -126,11 +162,13 @@ router.post('/import', csvUpload.single('file'), verifyCsrf, (req, res) => {
     }
   });
   logActivity(db, req.user.id, 'medlemsimport', JSON.stringify(result));
-  let msg = `Import fullført: ${result.created} nye, ${result.updated} oppdatert`;
+  let msg = onlyPaid ? `Kontingent hentet: ${result.paid || 0} betalinger registrert` : `Import fullført: ${result.created} nye, ${result.updated} oppdatert`;
+  if (onlyPaid && result.notFound) msg += `, ${result.notFound} i listen fant ikke noe medlem (importer medlemslisten først)`;
   if (result.deactivated) msg += `, ${result.deactivated} satt som inaktive`;
+  if (result.paid && !onlyPaid) msg += `, betalt kontingent registrert for ${result.paid}`;
   if (unknownHeaders.length) msg += `. Ignorerte kolonner: ${unknownHeaders.join(', ')}`;
   req.flash('ok', msg + '.');
-  res.redirect('/medlemmer');
+  res.redirect(onlyPaid ? '/medlemmer/oversikt' : '/medlemmer');
 });
 
 router.get('/eksport.csv', requireRecentAuth, (req, res) => {
@@ -163,7 +201,18 @@ router.get('/:id', (req, res) => {
                                  WHERE cm.member_id = ? ORDER BY c.name`).all(member.id);
   // Valgkomiteen skal ikke se våpen- og ammoregisteret
   const valg = req.user.role === 'valg';
-  res.render('members/show', { title: fullName(member), member, roles, purchases: valg ? [] : purchases, loans: valg ? [] : loans, competitions, courses, committees, linkedUser: user });
+  const payments = db.prepare('SELECT * FROM member_payments WHERE member_id = ? ORDER BY year DESC').all(member.id);
+  res.render('members/show', { title: fullName(member), member, roles, payments, curYear: Number(today().slice(0, 4)), purchases: valg ? [] : purchases, loans: valg ? [] : loans, competitions, courses, committees, linkedUser: user });
+});
+
+router.post('/:id/betalt', (req, res) => {
+  const { db } = req.ctx;
+  const member = db.prepare('SELECT id FROM members WHERE id = ?').get(int(req.params.id));
+  const year = int(req.body.year);
+  const cur = Number(today().slice(0, 4));
+  if (!member || !year || year < cur - 5 || year > cur + 1) return res.redirect('/medlemmer');
+  memberStats.setPaid(db, member.id, year, req.body.paid === '1');
+  res.redirect(`/medlemmer/${member.id}#kontingent`);
 });
 
 router.post('/:id', (req, res) => {

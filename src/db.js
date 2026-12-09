@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS members (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Betalt medlemskontingent per kalenderår (ført for hånd eller fra import av medlemslisten)
+CREATE TABLE IF NOT EXISTS member_payments (
+  member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  year      INTEGER NOT NULL,
+  paid_on   TEXT,
+  source    TEXT NOT NULL DEFAULT 'manuell',
+  PRIMARY KEY (member_id, year)
+);
+
 CREATE TABLE IF NOT EXISTS member_roles (
   member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
   role      TEXT NOT NULL,
@@ -963,6 +972,7 @@ function migrate(db) {
   addCols('meeting_attendees', [['status', "TEXT NOT NULL DEFAULT 'innkalt'"], ['role', 'TEXT']]);
   addCols('meetings', [['chair', 'TEXT'], ['secretary', 'TEXT']]);
   addCols('reminders', [['responsible', 'TEXT']]); // ansvarlige verv, kommaseparert (f.eks. «styreleder,nestleder»)
+  addCols('competitions', [['discipline', 'TEXT']]); // bane, felt, skogslop … (se src/member-stats.js)
   addCols('notifications', [['case_id', 'INTEGER REFERENCES msg_cases(id) ON DELETE CASCADE']]); // varsel om melding i en sak
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {

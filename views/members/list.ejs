@@ -6,6 +6,8 @@
       <input type="search" name="q" value="<%= q || '' %>" placeholder="<%= useShooterId ? 'Navn, skytter-ID, e-post' : 'Navn, e-post' %>">
       <label class="inline"><input type="checkbox" name="alle" value="1" <%= showInactive ? 'checked' : '' %> data-autosubmit> Vis inaktive</label>
     </form>
+    <a class="btn secondary" href="/medlemmer/oversikt">Medlemsoversikt</a>
+    <a class="btn secondary" href="/medlemmer/stevner">Stevnedeltakelse</a>
     <% if (canWrite) { %><a class="btn secondary" href="/medlemmer/import">Importer fra MittDFS</a><% } %>
     <a class="btn secondary" href="/medlemmer/eksport.csv">Eksporter</a>
     <% if (canWrite) { %><a class="btn" href="/medlemmer/ny">Nytt medlem</a><% } %>
@@ -14,17 +16,26 @@
 <div class="card">
   <% if (!members.length) { %><p class="empty">Ingen medlemmer. Importer medlemslisten fra MittDFS, eller legg inn manuelt.</p><% } %>
   <div class="table-wrap"><table>
-    <thead><tr><th>Navn</th><% if (useShooterId) { %><th>Skytter-ID</th><% } %><th>Alder</th><th>Klasse</th><th>Kontakt</th><th>Verv</th></tr></thead>
+    <thead><tr><% if (canWrite) { %><th><span class="sr-only">Velg</span></th><% } %><th>Navn</th><% if (useShooterId) { %><th>Skytter-ID</th><% } %><th>Alder</th><th>Klasse</th><th>Betalt</th><th>Kontakt</th><th>Verv</th></tr></thead>
     <% members.forEach(m => { %>
       <tr class="<%= m.active ? '' : 'muted' %>">
+        <% if (canWrite) { %><td><input type="checkbox" name="ids" value="<%= m.id %>" form="betalt-form" aria-label="Velg <%= m.first_name %> <%= m.last_name %>"></td><% } %>
         <td><a href="/medlemmer/<%= m.id %>"><%= m.last_name %>, <%= m.first_name %></a><%= m.active ? '' : ' (inaktiv)' %></td>
         <% if (useShooterId) { %><td class="small"><%= m.shooter_id || '' %></td><% } %>
         <td class="small"><%= ageOn(m.birth_date, now) ?? '' %></td>
         <td class="small"><%= m.class || '' %></td>
+        <td class="small nowrap"><% const py = m.paidYears.filter(y => y >= curYear - 1); %><% if (py.length) { %><span class="badge ok"><%= py.join(', ') %></span><% } else if (m.paidYears.length) { %><span class="muted">sist <%= m.paidYears[0] %></span><% } else { %><span class="muted">–</span><% } %></td>
         <td class="small"><%= m.email || '' %><% if (m.phone) { %><br><%= m.phone %><% } %></td>
         <td><% m.roles.forEach(r => { %><span class="badge navy"><%= BOARD_ROLES[r] %></span> <% }) %></td>
       </tr>
     <% }) %>
   </table></div>
+  <% if (canWrite && members.length) { %>
+  <form id="betalt-form" method="post" action="/medlemmer/betalt" class="actions bulk-paid"><%- include('../partials/csrf') %>
+    <label for="paid-year">Merk de avkryssede som betalt for</label>
+    <select id="paid-year" name="year"><option value="<%= curYear %>"><%= curYear %></option><option value="<%= curYear - 1 %>"><%= curYear - 1 %></option></select>
+    <button class="small">Merk som betalt</button>
+  </form>
+  <% } %>
 </div>
 <%- include('../partials/footer') %>

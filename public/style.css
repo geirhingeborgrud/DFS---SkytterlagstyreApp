@@ -667,3 +667,22 @@ table.budget-edit input[name$="_sort"] { width: 4rem; }
   .year-progress { grid-template-columns: minmax(0, 1fr) auto; }
   .year-progress > span:first-child, .year-progress > span:nth-child(3) { display: none; }
 }
+
+/* ---- Medlemsoversikt ---- */
+.class-bars { display: grid; gap: .35rem; margin: .3rem 0 .8rem; max-width: 640px; }
+.cb-row { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 6.5rem; gap: .7rem; align-items: center; }
+.cb-bar { display: block; width: 100%; height: 14px; }
+.cb-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bulk-paid { margin-top: .8rem; align-items: center; }
+.bulk-paid label { margin: 0; font-weight: normal; }
+.bulk-paid select { width: auto; margin: 0; }
+.comp-bars { display: grid; gap: .35rem; margin: .3rem 0 .8rem; }
+.comp-bars .cb-row { grid-template-columns: 4rem minmax(0, 1fr) 4rem; }
+.disc-bane { fill: var(--navy); }
+.disc-felt { fill: #c9a227; }
+.disc-felthurtig { fill: #2f8f6b; }
+.disc-stang { fill: #b5476b; }
+.disc-skogslop { fill: #4f9bd6; }
+.disc-innendors { fill: #8a5cc2; }
+.disc-annet { fill: #8b8f9c; }
+.disc-none { fill: #c4c8d2; }

@@ -28,6 +28,17 @@
   </form>
   <% } %>
   <div>
+    <div class="card" id="kontingent"><h2>Kontingent</h2>
+      <% const paidSet = new Set(payments.map(p => p.year)); %>
+      <ul class="list">
+        <% [curYear, curYear - 1].forEach(y => { const p = payments.find(x => x.year === y); %>
+        <li><span><%= y %>: <% if (p) { %><span class="badge ok">betalt</span> <span class="small muted"><%= p.paid_on ? fmtDate(p.paid_on) : '' %><%= p.source === 'import' ? ' · fra import' : '' %></span><% } else { %><span class="badge warn">ikke registrert</span><% } %></span>
+          <% if (canWrite) { %><form method="post" action="/medlemmer/<%= member.id %>/betalt" class="inline-form"><%- include('../partials/csrf') %><input type="hidden" name="year" value="<%= y %>"><input type="hidden" name="paid" value="<%= p ? '0' : '1' %>"><button class="small <%= p ? 'link' : 'secondary' %>"><%= p ? 'Angre' : 'Merk som betalt' %></button></form><% } %>
+        </li>
+        <% }) %>
+      </ul>
+      <% const older = payments.filter(p => p.year < curYear - 1); if (older.length) { %><p class="small muted">Tidligere år: <%= older.map(p => p.year).join(', ') %></p><% } %>
+    </div>
     <% if (currentUser.role !== 'valg') { %>
     <div class="card"><h2>Utlån</h2>
       <% if (!loans.length) { %><p class="empty">Ingen.</p><% } %>
