@@ -19,7 +19,7 @@ Nettbasert verktøy for styret i et skytterlag tilknyttet Det frivillige Skytter
 | **Frister og avtalepunkter** | Ved lagring av en møtesak (styremøte eller årsmøte), en avtale eller et notat/en e-post kan den markeres som *frist* eller *viktig avtalepunkt*. Punktene vises på forsiden med lenke til kilden til de krysses av |
 | **Dokumenter** | Mappetre, versjonering, søk og tilgangsnivåene Les / Rediger / Eier (se under) |
 | **E-post** | Send til valgte styremedlemmer/medlemmer med valgte dokumenter som vedlegg eller som lenker, med logg over utsendelser |
-| **Styret og medlemmer** | Medlemsregister med import fra MittDFS (CSV), eksport, flere verv per medlem (styreleder, nestleder, sekretær, kasserer, ungdomsleder, våpenansvarlig, baneansvarlig m.fl.), invitasjon til innlogging |
+| **Styret og medlemmer** | Medlemsregister med import fra MittDFS (CSV), eksport, flere verv per medlem (styreleder, nestleder, sekretær, kasserer, ungdomsleder, våpenansvarlig, baneansvarlig m.fl.), invitasjon til innlogging. **Medlemsoversikt** med antall medlemmer, betalt kontingent (i år, i fjor, ett av de to siste årene) og fordeling i skytterklassene; kontingent hentes fra MittDFS ved import eller merkes for hånd. **Stevnedeltakelse** per år fordelt på disiplinene |
 | **Våpen og ammo** | Rifler og våpendeler med serienummer, våpenkortnummer og kopi av våpenkort; ammo-innkjøp, salg til skytter fra medlemsregisteret, beholdning, betalingsstatus og lagerjustering |
 | **Utlånserklæringer** | Redigerbar mal med flettefelt, fylles ut med skytter og våpen, kan redigeres, skrives ut og sendes på e-post (arkiveres automatisk) |
 | **Treninger** | Kalender, enkeltøkter eller ukentlige serier, disiplin og skyteleder |
@@ -122,7 +122,7 @@ MittDFS har ikke et åpent API og krever innlogging, så appen henter ikke data 
 - **Styre og utvalg:** *Styret → Les inn styre og utvalg fra MittDFS*. Lim inn oversikten over tillitsvalgte, kontroller forhåndsvisningen og lagre.
 - **Skytter-ID (tilvalg «Skytterlag»):** når organisasjonen har slått på tilvalget under Administrasjon, blir brukerne bedt om å legge inn sin DFS Skytter-ID etter innlogging, slik at de kobles til riktig medlem. Uten tilvalget brukes ikke Skytter-ID. Innlogging skjer alltid med e-post.
 
-Medlemsimporten kjenner igjen vanlige kolonnenavn (Skytter-ID, Fornavn, Etternavn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse), takler både UTF-8 og Excel-format, og oppdaterer eksisterende medlemmer i stedet for å lage duplikater.
+Medlemsimporten kjenner igjen vanlige kolonnenavn (Skytter-ID, Fornavn, Etternavn, Fødselsdato, E-post, Mobil, Adresse, Postnr, Poststed, Klasse, og Betalt/Sist betalt/Kontingent for kontingent), takler både UTF-8 og Excel-format, og oppdaterer eksisterende medlemmer i stedet for å lage duplikater.
 
 ### Skytterboka-søk
 
