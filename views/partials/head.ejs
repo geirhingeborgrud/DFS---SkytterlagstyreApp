@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= title ? title + ' – ' : '' %><%= clubName %></title>
+<title><%= title ? title + ' – ' : '' %><%= orgRevealed ? clubName : 'StyreAppen' %></title>
 <link rel="stylesheet" href="/static/style.css">
-<% if (hasLogo) { %><link rel="icon" href="/logo?v=<%= logoVersion %>"><% } %>
+<% if (hasLogo && orgRevealed) { %><link rel="icon" href="/logo?v=<%= logoVersion %>"><% } else { %><link rel="icon" href="/static/styreappen.svg" type="image/svg+xml"><% } %>
+<% if (locals.intro) { %><script src="/static/intro.js"></script><% } %>
 <script src="/static/app.js" defer></script>
+<script src="/static/passkey.js" defer></script>
 </head>

@@ -1,0 +1,27 @@
+<%# Automatisk innhold i en sak. Krever it, auto, base, meeting, (canWrite) %>
+<% if (it.auto === 'forrige-protokoll') { %>
+  <div class="auto-box small">
+  <% if (auto.prev) { %>Forrige møte: <a href="<%= base %>/<%= auto.prev.id %>/protokoll"><%= auto.prev.title %> <%= fmtDate(auto.prev.starts_at.slice(0, 10)) %></a> (protokoll)<% } else { %>Ingen tidligere gjennomførte styremøter er registrert.<% } %>
+  </div>
+<% } else if (it.auto === 'oppfolging') { %>
+  <div class="auto-box small">
+  <% if (!auto.openDecisions.length && !auto.openTasks.length) { %>Ingen åpne vedtak eller oppgaver.<% } %>
+  <% if (auto.openDecisions.length) { %>
+    <strong>Vedtak som ikke er fulgt opp</strong>
+    <ul class="tight">
+    <% auto.openDecisions.forEach(d => { %>
+      <li>Sak <%= caseNo(d) %> <%= d.title %> – <%= d.responsible %><%= d.due_date ? ', frist ' + fmtDate(d.due_date) : '' %>
+        <% if (locals.canWrite && !locals.print) { %><form class="inline" method="post" action="<%= base %>/<%= meeting.id %>/vedtak/<%= d.id %>/fulgt-opp"><%- include('../partials/csrf') %><button class="link small">Fulgt opp</button></form><% } %></li>
+    <% }) %>
+    </ul>
+  <% } %>
+  <% if (auto.openTasks.length) { %>
+    <strong>Åpne oppgaver</strong>
+    <ul class="tight">
+    <% auto.openTasks.forEach(t => { %><li><%= t.title %><%= t.assignee_name ? ' – ' + t.assignee_name : '' %><%= t.due_date ? ', frist ' + fmtDate(t.due_date) : '' %></li><% }) %>
+    </ul>
+  <% } %>
+  </div>
+<% } else if (it.auto === 'regnskap') { %>
+  <div class="auto-box small">Perioderegnskapet hentes inn her når regnskapsimporten er på plass. Til da kan kasserer legge regnskapet i møtemappen.</div>
+<% } %>

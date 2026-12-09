@@ -1,0 +1,27 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= n.title %></h1></div>
+<p class="muted"><a href="/notater">← Notater og e-post</a> · <span class="badge <%= n.kind === 'epost' ? 'navy' : '' %>"><%= n.kind === 'epost' ? 'E-post' : 'Notat' %></span></p>
+<div class="grid grid-dash">
+  <div class="card">
+    <% if (n.kind === 'epost') { %>
+    <table class="kv">
+      <tr><th>Fra</th><td><%= n.from_addr || '–' %></td></tr>
+      <tr><th>Til</th><td><%= n.to_addr || '–' %></td></tr>
+      <tr><th>Dato</th><td><%= n.sent_at ? n.sent_at : '–' %></td></tr>
+      <% if (n.file_name) { %><tr><th>Fil</th><td class="small"><%= n.file_name %></td></tr><% } %>
+    </table>
+    <% } %>
+    <% if (n.body) { %><div class="pre note-body"><%= n.body %></div><% } else { %><p class="empty">Ingen tekst.</p><% } %>
+    <p class="small muted">Lagt inn <%= fmtDate(n.created_at) %><%= n.created_name ? ' av ' + n.created_name : '' %></p>
+  </div>
+  <div class="card">
+    <h2>På forsiden</h2>
+    <% if (!hls.length) { %><p class="empty">Ingen frister eller avtalepunkter herfra.</p><% } %>
+    <%- include('../partials/highlight-list', { hls, back: '/notater/' + n.id }) %>
+    <% if (canWrite) { %><%- include('../partials/highlight-add', { sourceType: 'notat', sourceId: n.id, back: '/notater/' + n.id }) %><% } %>
+  </div>
+</div>
+<% if (canWrite) { %>
+<form class="card" method="post" action="/notater/<%= n.id %>/slett" data-confirm="Slette «<%= n.title %>»?"><%- include('../partials/csrf') %><button class="danger small">Slett</button></form>
+<% } %>
+<%- include('../partials/footer') %>

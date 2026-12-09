@@ -5,6 +5,7 @@
   <div class="print-instruction-head">
     <h1>Standplassleder – <%= program.name %></h1>
     <div><%= clubName %> · <%= DISCIPLINES[program.discipline] %><%= program.source ? ' · Kilde: ' + program.source : '' %><%= program.reviewed_at ? ' · Kontrollert ' + fmtDate(program.reviewed_at) : '' %></div>
+    <% if (DISCIPLINE_SCOPE[program.discipline]) { %><div><%= DISCIPLINE_SCOPE[program.discipline] %></div><% } %>
   </div>
   <div class="print-instruction"><%= program.instruction || '' %></div>
 </div>

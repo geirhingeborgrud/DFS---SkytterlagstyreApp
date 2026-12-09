@@ -1,0 +1,30 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Frister og avtalepunkter</h1></div>
+<p class="muted">Punktene markeres når dere lagrer en møtesak, en avtale eller et notat/en e-post: «Vis på forsiden». De åpne vises på forsiden til de krysses av.</p>
+<% const row = (h) => { %>
+  <li class="<%= h.done_at ? 'muted' : '' %>">
+    <span>
+      <span class="badge <%= h.kind === 'frist' ? 'warn' : 'navy' %>"><%= HIGHLIGHT_KINDS[h.kind] %></span>
+      <strong><%= h.title %></strong><% if (h.due_date) { %> · <span class="<%= !h.done_at && h.kind === 'frist' && h.due_date < today() ? 'overdue' : '' %>"><%= fmtDate(h.due_date) %></span><% } %><br>
+      <span class="small muted"><% if (h.source.href) { %><a href="<%= h.source.href %>"><%= h.source.label %></a><% } else { %><%= h.source.label %><% } %><% if (h.done_at) { %> · krysset av <%= fmtDate(h.done_at) %><%= h.done_name ? ' av ' + h.done_name : '' %><% } %></span>
+    </span>
+    <% if (canWrite) { %>
+    <span class="actions">
+      <form method="post" action="/frister/<%= h.id %>/<%= h.done_at ? 'gjenapne' : 'ferdig' %>" class="inline-form"><%- include('partials/csrf') %><button class="small secondary"><%= h.done_at ? 'Åpne igjen' : 'Ferdig' %></button></form>
+      <form method="post" action="/frister/<%= h.id %>/fjern" class="inline-form" data-confirm="Fjerne punktet fra forsiden? Kilden beholdes."><%- include('partials/csrf') %><button class="small link danger">Fjern</button></form>
+    </span>
+    <% } %>
+  </li>
+<% } %>
+<div class="card">
+  <h2>Åpne (<%= open.length %>)</h2>
+  <% if (!open.length) { %><p class="empty">Ingen åpne frister eller avtalepunkter.</p><% } %>
+  <ul class="list"><% open.forEach(row) %></ul>
+</div>
+<% if (done.length) { %>
+<div class="card">
+  <h2>Ferdige (<%= done.length %>)</h2>
+  <ul class="list"><% done.forEach(row) %></ul>
+</div>
+<% } %>
+<%- include('partials/footer') %>

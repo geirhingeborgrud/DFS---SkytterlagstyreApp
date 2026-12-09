@@ -1,5 +1,6 @@
 <%- include('partials/header') %>
-<div class="page-head"><h1>Oppgaver</h1></div>
+<div class="page-head"><h1>Oppgaver</h1><a class="btn secondary small" href="/arbeidslogg">Arbeidslogg</a></div>
+<p class="muted">Når en oppgave settes til «Ferdig», føres den i arbeidsloggen med oppgavenummer, dato og hvem som gjorde den.</p>
 <form class="card actions" method="get" action="/oppgaver">
   <select name="ar" data-autosubmit><option value="">Alle år</option><% years.forEach(y => { %><option value="<%= y %>" <%= y === year ? 'selected' : '' %>><%= y %></option><% }) %></select>
   <label class="inline"><input type="checkbox" name="mine" value="1" <%= mine ? 'checked' : '' %> data-autosubmit> Bare mine</label>
@@ -9,9 +10,10 @@
 <div class="card">
   <% if (!tasks.length) { %><p class="empty">Ingen oppgaver.</p><% } %>
   <div class="table-wrap"><table>
-    <thead><tr><th>Frist</th><th>Oppgave</th><th>Ansvarlig</th><th>Status</th></tr></thead>
+    <thead><tr><th>Nr.</th><th>Frist</th><th>Oppgave</th><th>Ansvarlig</th><th>Status</th></tr></thead>
     <% tasks.forEach(t => { %>
-    <tr>
+    <tr id="oppgave-<%= t.id %>">
+      <td class="nowrap small">#<%= t.id %></td>
       <td class="nowrap"><span class="badge <%= t.status !== 'ferdig' && t.due_date && t.due_date < now ? 'red' : '' %>"><%= t.due_date ? fmtDate(t.due_date) : '–' %></span></td>
       <td>
         <% if (canWrite) { %>
@@ -23,6 +25,7 @@
             <div class="row">
               <div><label>Frist</label><input name="due_date" type="date" value="<%= t.due_date || '' %>"></div>
               <div><label>Ansvarlig</label><select name="assignee_id"><option value="">–</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= u.id === t.assignee_id ? 'selected' : '' %>><%= u.name %></option><% }) %></select></div>
+<div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid (standard)</option><% categories.filter(c => c.active || c.id === t.category_id).forEach(c => { %><option value="<%= c.id %>" <%= c.id === t.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
               <div><label>Status</label><select name="status"><% Object.entries(TASK_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= t.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></div>
             </div>
             <div class="form-actions"><button class="small">Lagre</button></div>
@@ -32,6 +35,12 @@
         <% } else { %><span class="<%= t.status === 'ferdig' ? 'done' : '' %>"><%= t.title %></span><% } %>
         <% if (t.description) { %><div class="small muted pre"><%= t.description %></div><% } %>
         <% if (t.meeting_title) { %><div class="small muted">Fra møte: <%= t.meeting_title %></div><% } %>
+        <div class="small muted">
+          <a href="/oppgaver/<%= t.id %>#kommentarer">💬 <%= commentCounts[t.id] ? commentCounts[t.id] + (commentCounts[t.id] === 1 ? ' kommentar' : ' kommentarer') : 'Kommenter' %></a> ·
+          <% if (t.category_name) { %><%= t.category_name %> · <% } %>
+          <% if (t.log_count) { %><a href="/arbeidslogg?oppgave=<%= t.id %>">Arbeidslogg (<%= t.log_count %>)</a><% } %>
+          <% if (canWrite) { %><%= t.log_count ? ' · ' : '' %><a href="/arbeidslogg?oppgave=<%= t.id %>&amp;ny=1">Før inn arbeid</a><% } %>
+        </div>
       </td>
       <td class="small"><%= t.assignee_name || '–' %></td>
       <td>
@@ -54,6 +63,7 @@
     <div><label>Tittel</label><input name="title" type="text" required></div>
     <div><label>Frist</label><input name="due_date" type="date"></div>
     <div><label>Ansvarlig</label><select name="assignee_id"><option value="">–</option><% users.forEach(u => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select></div>
+    <div><label>Kategori i arbeidsloggen</label><select name="category_id"><option value="">Styrearbeid (standard)</option><% categories.filter(c => c.active || c.id === null).forEach(c => { %><option value="<%= c.id %>" <%= c.id === null ? 'selected' : '' %>><%= c.name %></option><% }) %></select></div>
   </div>
   <label>Beskrivelse</label><textarea name="description"></textarea>
   <div class="form-actions"><button>Legg til</button></div>

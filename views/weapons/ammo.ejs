@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <div class="page-head"><h1>Ammunisjon</h1>
-  <form method="get" action="/vapen/ammo"><select name="ar" data-autosubmit><% for (let y = Number(now.slice(0,4)); y >= Number(now.slice(0,4)) - 5; y--) { %><option <%= y === year ? 'selected' : '' %>><%= y %></option><% } %></select></form></div>
+  <form method="get" action="/vapen/ammo"><select name="ar" data-autosubmit aria-label="Regnskapsår"><% years.forEach(o => { %><option value="<%= o.y %>" <%= o.y === year ? 'selected' : '' %>><%= o.name %></option><% }) %></select></form></div>
 <%- include('tabs') %>
 <div class="card">
   <h2>Status beholdning</h2>
@@ -33,7 +33,7 @@
     <%- include('../partials/csrf') %><input type="hidden" name="kind" value="salg">
     <h2>Registrer salg</h2>
     <label>Kjøper (skytter fra medlemsregisteret)</label>
-    <select name="member_id"><option value="">Velg skytter…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %></select>
+    <select name="member_id"><option value="">Velg skytter…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= useShooterId && m.shooter_id ? ' (' + m.shooter_id + ')' : '' %></option><% }) %></select>
     <label>…eller annen kjøper</label><input name="counterparty" type="text" placeholder="Navn">
     <div class="row">
       <div><label>Type</label><select name="ammo_type_id"><% stock.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> (<%= s.stock %>)</option><% }) %></select></div>
@@ -74,7 +74,8 @@
 <% } %>
 
 <div class="card">
-  <h2>Transaksjoner <%= year %></h2>
+  <h2>Transaksjoner <%= period.name %></h2>
+  <p class="small muted">Regnskapsår <%= period.label %></p>
   <p class="small">Innkjøp: <strong><%= money(totals.kjop) %></strong> · Salg: <strong><%= money(totals.salg) %></strong> · Utestående: <strong><%= money(totals.ubetalt) %></strong></p>
   <% if (!transactions.length) { %><p class="empty">Ingen transaksjoner.</p><% } %>
   <div class="table-wrap"><table>

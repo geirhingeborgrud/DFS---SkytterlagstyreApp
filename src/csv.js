@@ -43,7 +43,7 @@ function norm(h) {
 }
 
 const HEADER_MAP = {
-  shooter_id: ['skytterid', 'skytternr', 'skytternummer', 'medlemsnr', 'medlemsnummer', 'personid', 'id'],
+  shooter_id: ['skytterid', 'skytternr', 'skytternummer', 'skytteridnr', 'medlemsnr', 'medlemsnummer', 'personid', 'id'],
   first_name: ['fornavn'],
   last_name: ['etternavn'],
   name: ['navn', 'fulltnavn'],
@@ -54,6 +54,8 @@ const HEADER_MAP = {
   postal_code: ['postnr', 'postnummer'],
   city: ['poststed', 'sted'],
   class: ['klasse', 'skytterklasse'],
+  paid: ['betalt', 'kontingentbetalt', 'betaltkontingent', 'sistbetalt', 'betaltar', 'kontingentar', 'betalingsdato', 'betaltdato', 'kontingent', 'kontingentstatus', 'innbetalt', 'innbetalingsdato', 'betalingsstatus'],
+  paid_year: ['ar', 'arstall', 'sesong', 'medlemsar'],
 };
 
 function toIsoDate(s) {
@@ -71,7 +73,66 @@ function toIsoDate(s) {
  * Returnerer { members, unknownHeaders }.
  */
 function membersFromCsv(buf) {
-  const rows = parseCsv(decode(buf));
+  return membersFromRows(parseCsv(decode(buf)));
+}
+
+// ---- HTML (lagret side fra MittDFS) ----------------------------------------
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', aelig: 'æ', oslash: 'ø', aring: 'å', AElig: 'Æ', Oslash: 'Ø', Aring: 'Å', eacute: 'é' };
+function htmlText(s) {
+  return s
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n] ?? m)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Alle tabeller i et HTML-dokument som lister av rader. */
+function htmlTables(html) {
+  const clean = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const tables = [];
+  for (const t of clean.match(/<table[\s\S]*?<\/table>/gi) || []) {
+    const rows = [];
+    for (const tr of t.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+      const cells = (tr.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map((c) => htmlText(c.replace(/^<t[hd][^>]*>|<\/t[hd]>$/gi, '')));
+      if (cells.some((c) => c)) rows.push(cells);
+    }
+    if (rows.length) tables.push(rows);
+  }
+  return tables;
+}
+
+/** Hvor mange kolonneoverskrifter i raden appen kjenner igjen. */
+function knownHeaders(row) {
+  return row.map(norm).filter((h) => Object.values(HEADER_MAP).some((list) => list.includes(h))).length;
+}
+
+/**
+ * Leser medlemmer fra CSV, innlimt tabell (fra nettleser) eller lagret HTML-side.
+ * Velger den tabellen som har flest kjente kolonneoverskrifter.
+ */
+function membersFromAny(buf) {
+  const text = decode(buf);
+  if (/<table/i.test(text)) {
+    const tables = htmlTables(text)
+      .map((rows) => {
+        // Overskriften er ikke alltid første rad – bruk raden med flest kjente kolonnenavn blant de første
+        let best = 0;
+        rows.slice(0, 5).forEach((r, i) => { if (knownHeaders(r) > knownHeaders(rows[best])) best = i; });
+        return rows.slice(best);
+      })
+      .filter((rows) => knownHeaders(rows[0]) >= 2)
+      .sort((a, b) => knownHeaders(b[0]) - knownHeaders(a[0]) || b.length - a.length);
+    if (tables.length) return { ...membersFromRows(tables[0]), source: 'html' };
+    return { members: [], unknownHeaders: [], source: 'html' };
+  }
+  return { ...membersFromRows(parseCsv(text)), source: 'tekst' };
+}
+
+function membersFromRows(rows) {
   if (rows.length < 2) return { members: [], unknownHeaders: [] };
   const headers = rows[0].map(norm);
   const col = {};
@@ -103,9 +164,11 @@ function membersFromCsv(buf) {
       postal_code: get(r, 'postal_code'),
       city: get(r, 'city'),
       class: get(r, 'class'),
+      paid: get(r, 'paid'),
+      paid_year: get(r, 'paid_year'),
     });
   }
   return { members, unknownHeaders };
 }
 
-module.exports = { parseCsv, membersFromCsv, toIsoDate, decode };
+module.exports = { parseCsv, membersFromCsv, membersFromAny, htmlTables, toIsoDate, decode };

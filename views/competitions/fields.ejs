@@ -9,5 +9,10 @@
   <div><label>Arrangør</label><input name="organizer" type="text" value="<%= c.organizer || '' %>"></div>
   <div><label>Lenke (terminliste/påmelding)</label><input name="url" type="url" value="<%= c.url || '' %>"></div>
 </div>
+<label for="discipline">Disiplin</label>
+<select id="discipline" name="discipline">
+  <option value="">– velg –</option>
+  <% Object.entries(DISCIPLINES).forEach(([k, v]) => { %><option value="<%= k %>" <%= (c.discipline || guessDiscipline(c.name)) === k ? 'selected' : '' %>><%= v %></option><% }) %>
+</select>
 <label class="inline"><input type="checkbox" name="own_event" value="1" <%= c.own_event ? 'checked' : '' %>> Laget er arrangør</label>
 <label>Notater</label><textarea name="notes"><%= c.notes || '' %></textarea>

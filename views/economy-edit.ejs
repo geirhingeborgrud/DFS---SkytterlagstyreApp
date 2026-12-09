@@ -1,0 +1,112 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Før inn økonomitall</h1><a class="btn secondary" href="/okonomi">Til oversikten</a></div>
+<p class="muted">Med Tripletex koblet til hentes tallene automatisk (hver tredje time, eller med «Hent nå»). Det du fører inn for hånd her, gjelder til neste henting.</p>
+
+<div class="card" id="tripletex">
+  <h2>Tripletex</h2>
+  <% if (!tt.serverReady) { %>
+    <p class="flash warn">Tripletex-koblingen er ikke slått på på serveren ennå. Til den er klar, kan tallene føres inn for hånd under.</p>
+  <% } %>
+  <% if (tt.connected) { %>
+    <p>Koblet til. <%= tt.lastSync ? 'Sist hentet ' + fmtDateTime(tt.lastSync) + '.' : 'Ikke hentet ennå.' %> <% if (tt.error) { %><span class="warn-text">Siste henting feilet: <%= tt.error %></span><% } %></p>
+    <span class="actions">
+      <form method="post" action="/okonomi/tripletex/hent" class="inline-form"><%- include('partials/csrf') %><button class="small">Hent nå</button></form>
+      <form method="post" action="/okonomi/tripletex/koble-fra" class="inline-form" data-confirm="Koble fra Tripletex?"><%- include('partials/csrf') %><button class="small link danger">Koble fra</button></form>
+    </span>
+  <% } else { %>
+  <ol class="small">
+    <li>Logg inn i Tripletex som en med tilgang til regnskapet (f.eks. kasserer).</li>
+    <li>Gå til din profil (navnet ditt øverst til høyre) → <strong>API-tilgang</strong> → <strong>Ny nøkkel</strong>. Velg StyreAppen som applikasjon, og gi den lesetilgang.</li>
+    <li>Kopier nøkkelen (employee token) og lim den inn under.</li>
+  </ol>
+  <% } %>
+  <form method="post" action="/okonomi/tripletex"><%- include('partials/csrf') %>
+    <label for="employee_token"><%= tt.connected ? 'Bytt nøkkel' : 'Employee token fra Tripletex' %></label>
+    <input id="employee_token" name="employee_token" type="password" autocomplete="off" required>
+    <p class="small muted">Nøkkelen lagres kryptert og vises aldri igjen. Appen leser bare: saldo, resultat, balanse og åpne fakturaer.</p>
+    <div class="form-actions"><button class="small"><%= tt.connected ? 'Lagre ny nøkkel' : 'Koble til og hent' %></button></div>
+  </form>
+  <p class="small muted">Appen samarbeider i dag med Tripletex. Bruker dere et annet økonomisystem og ønsker samme løsning, ta kontakt.</p>
+</div>
+
+<form class="card" id="kontoer" method="post" action="/okonomi/kontoer"><%- include('partials/csrf') %>
+  <h2>Bankkontoer og fond</h2>
+  <p class="small muted">Kontonummer i regnskapet (f.eks. 1920 for driftskontoen) brukes når saldoen hentes fra Tripletex. Uten Tripletex skriver du saldoen og datoen fra nettbanken.</p>
+  <div class="table-wrap"><table class="econ-edit">
+    <tr><th>Nr.</th><th>Navn</th><th>Type</th><th>Konto i regnskapet</th><th>Saldo (kr)</th><th>Per dato</th><th>Slett</th></tr>
+    <% o.accounts.forEach(a => { const k = 'a' + a.id + '_'; %>
+    <tr>
+      <td><input name="<%= k %>sort" type="number" value="<%= a.sort %>" aria-label="Rekkefølge" class="w-num"></td>
+      <td><input name="<%= k %>name" type="text" value="<%= a.name %>" required aria-label="Navn"></td>
+      <td><select name="<%= k %>kind" aria-label="Type"><option value="bank" <%= a.kind === 'bank' ? 'selected' : '' %>>Bank</option><option value="fond" <%= a.kind === 'fond' ? 'selected' : '' %>>Fond</option></select></td>
+      <td><input name="<%= k %>ledger" type="number" value="<%= a.ledger_number || '' %>" aria-label="Konto i regnskapet" class="w-num"></td>
+      <td><input name="<%= k %>balance" type="text" inputmode="decimal" value="<%= a.balance == null ? '' : Math.round(a.balance * 100) / 100 %>" aria-label="Saldo"></td>
+      <td><input name="<%= k %>date" type="date" value="<%= a.balance_date || '' %>" aria-label="Dato"></td>
+      <td><input name="<%= k %>delete" type="checkbox" value="1" aria-label="Slett <%= a.name %>"></td>
+    </tr>
+    <% }) %>
+    <tr class="new-row">
+      <td></td>
+      <td><input name="new_name" type="text" placeholder="Ny konto, f.eks. Sparekonto DNB" aria-label="Ny konto"></td>
+      <td><select name="new_kind" aria-label="Type"><option value="bank">Bank</option><option value="fond">Fond</option></select></td>
+      <td><input name="new_ledger" type="number" aria-label="Konto i regnskapet" class="w-num"></td>
+      <td><input name="new_balance" type="text" inputmode="decimal" aria-label="Saldo"></td>
+      <td><input name="new_date" type="date" aria-label="Dato"></td><td></td>
+    </tr>
+  </table></div>
+  <div class="form-actions"><button>Lagre kontoer</button></div>
+</form>
+
+<% const s = o.summary || {}; const v = (x) => x == null ? '' : Math.round(x); %>
+<form class="card" id="tall" method="post" action="/okonomi/tall"><%- include('partials/csrf') %>
+  <h2>Resultat og balanse</h2>
+  <p class="small muted">Fra rapportene i regnskapsprogrammet (resultatregnskap og balanse hittil i år). Hele kroner holder.</p>
+  <div class="row">
+    <div><label for="as_of">Per dato</label><input id="as_of" name="as_of" type="date" value="<%= s.asOf || now %>"></div>
+    <div><label for="income">Inntekter hittil i år</label><input id="income" name="income" type="text" inputmode="decimal" value="<%= v(s.income) %>"></div>
+    <div><label for="costs">Kostnader hittil i år</label><input id="costs" name="costs" type="text" inputmode="decimal" value="<%= v(s.costs) %>"></div>
+  </div>
+  <div class="row">
+    <div><label for="prev_result">Resultat samme tid i fjor (valgfritt)</label><input id="prev_result" name="prev_result" type="text" inputmode="decimal" value="<%= s.prev ? v(s.prev.result) : '' %>"></div>
+    <div><label for="budget_result">Budsjettert resultat for året (valgfritt)</label><input id="budget_result" name="budget_result" type="text" inputmode="decimal" value="<%= s.budget ? v(s.budget.result) : '' %>"></div>
+  </div>
+  <div class="row">
+    <div><label for="assets">Eiendeler</label><input id="assets" name="assets" type="text" inputmode="decimal" value="<%= v(s.assets) %>"></div>
+    <div><label for="liabilities">Gjeld</label><input id="liabilities" name="liabilities" type="text" inputmode="decimal" value="<%= v(s.liabilities) %>"></div>
+  </div>
+  <p class="small muted">Resultat = inntekter − kostnader. Egenkapital = eiendeler − gjeld. Regnes ut automatisk.</p>
+  <div class="form-actions"><button>Lagre</button></div>
+</form>
+
+<div class="card" id="fakturaer">
+  <h2>Fakturaer ført for hånd</h2>
+  <p class="small muted">Fakturaer fra Tripletex kommer automatisk og vises ikke her.</p>
+  <% if (invoices.length) { %>
+  <table class="money">
+    <tr><th>Type</th><th>Fra/til</th><th>Forfall</th><th class="num">Beløp</th><th></th></tr>
+    <% invoices.forEach(i => { %>
+    <tr class="<%= i.paid_at ? 'muted' : '' %>"><td><%= i.direction === 'inn' ? 'Inngående' : 'Utgående' %></td><td><%= i.party || i.description || '–' %><%= i.number ? ' · nr. ' + i.number : '' %></td>
+      <td class="nowrap"><%= i.due_date ? fmtDate(i.due_date) : '–' %></td><td class="num"><%= kr(i.amount) %></td>
+      <td class="nowrap">
+        <form method="post" action="/okonomi/fakturaer/<%= i.id %>/betalt" class="inline-form"><%- include('partials/csrf') %><button class="small secondary"><%= i.paid_at ? 'Ikke betalt' : 'Betalt' %></button></form>
+        <form method="post" action="/okonomi/fakturaer/<%= i.id %>/slett" class="inline-form" data-confirm="Slette fakturaen?"><%- include('partials/csrf') %><button class="small link danger">Slett</button></form>
+      </td></tr>
+    <% }) %>
+  </table>
+  <% } %>
+  <form method="post" action="/okonomi/fakturaer"><%- include('partials/csrf') %>
+    <h3>Ny faktura</h3>
+    <div class="row">
+      <div><label for="direction">Type</label><select id="direction" name="direction"><option value="inn">Inngående (vi betaler)</option><option value="ut">Utgående (vi får betalt)</option></select></div>
+      <div><label for="party">Fra/til</label><input id="party" name="party" type="text" placeholder="f.eks. Bærum kommune"></div>
+      <div><label for="number">Fakturanr.</label><input id="number" name="number" type="text"></div>
+    </div>
+    <div class="row">
+      <div><label for="amount">Beløp (kr)</label><input id="amount" name="amount" type="text" inputmode="decimal" required></div>
+      <div><label for="invoice_date">Fakturadato</label><input id="invoice_date" name="invoice_date" type="date"></div>
+      <div><label for="due_date">Forfall</label><input id="due_date" name="due_date" type="date"></div>
+    </div>
+    <div class="form-actions"><button class="small">Legg til</button></div>
+  </form>
+</div>
+<%- include('partials/footer') %>

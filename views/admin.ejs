@@ -3,17 +3,82 @@
 <div class="grid grid-2">
   <div>
     <form class="card" method="post" action="/admin/innstillinger"><%- include('partials/csrf') %>
-      <h2>Skytterlaget</h2>
+      <h2>Organisasjonen</h2>
       <label>Navn</label><input name="club" type="text" value="<%= clubName %>" required>
+      <fieldset class="noun-choice">
+        <legend>Vi kaller oss</legend>
+        <% if (useShooterId) { %>
+        <p class="small"><strong>Skytterlag</strong> – følger av tilvalget «Skytterlag». Slår dere av tilvalget, brukes valget under igjen.</p>
+        <% } %>
+        <% Object.entries(ORG_NOUNS).forEach(([k, n]) => { %>
+        <label class="inline"><input type="radio" name="org_noun" value="<%= k %>" <%= orgNoun === k ? 'checked' : '' %> <%= useShooterId ? 'disabled' : '' %>> <%= n.name.charAt(0).toUpperCase() + n.name.slice(1) %> <span class="small muted">(<%= n.admin %>)</span></label>
+        <% }) %>
+        <p class="small muted">Brukes i appen, blant annet i navnet på administratornivået.</p>
+      </fieldset>
+      <label for="fiscal_start">Regnskapsår</label>
+      <select id="fiscal_start" name="fiscal_start"><% Object.entries(FISCAL_OPTIONS).forEach(([k, v]) => { %><option value="<%= k %>" <%= Number(k) === fiscalStart ? 'selected' : '' %>><%= v %></option><% }) %></select>
+      <p class="small muted">Styrer årsmelding, årsberetning, revisjonsberetning, ammunisjonsregnskap og all årsstatistikk. Regnskapsåret får navn etter året det slutter i, f.eks. 2025/26.</p>
+      <div class="row">
+        <div><label for="accounting_system">Regnskapsprogram</label>
+          <select id="accounting_system" name="accounting_system"><% Object.entries(ACCOUNTING_SYSTEMS).forEach(([k, v]) => { %><option value="<%= k %>" <%= accountingSystem.key === k ? 'selected' : '' %>><%= v.name || 'Annet (f.eks. Excel)' %></option><% }) %></select></div>
+        <div><label for="accounting_other">Navn hvis «Annet»</label><input id="accounting_other" name="accounting_other" type="text" maxlength="60" value="<%= accountingSystem.key === 'annet' && accountingSystem.name !== 'regnskapet' ? accountingSystem.name : '' %>" placeholder="Tomt = «regnskapet»"></div>
+      </div>
+      <p class="small muted">Brukes i påminnelsen om regnskapet. Appen samarbeider i dag med Tripletex, og kan hente økonomitallene derfra. Bruker dere et annet program og ønsker samme løsning, ta kontakt.</p>
       <div class="form-actions"><button>Lagre</button></div>
     </form>
     <form class="card" method="post" action="/admin/logo" enctype="multipart/form-data"><%- include('partials/csrf') %>
       <h2>Logo</h2>
       <% if (hasLogo) { %><p><img src="/logo?v=<%= logoVersion %>" alt="Logo" class="admin-logo"></p><% } %>
       <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-      <p class="small muted">Vises på innloggingssiden, i menyen og på forsiden. PNG med gjennomsiktig bakgrunn ser best ut.</p>
+      <p class="small muted">Vises på innloggingssiden, i menyen, på forsiden og øverst i innkalling og protokoll. PNG med gjennomsiktig bakgrunn ser best ut.</p>
       <div class="form-actions"><button>Last opp logo</button><% if (hasLogo) { %><button class="secondary" name="remove" value="1" formnovalidate>Fjern logo</button><% } %></div>
     </form>
+    <form class="card" id="hovedorganisasjon" method="post" action="/admin/hovedorganisasjon" enctype="multipart/form-data"><%- include('partials/csrf') %>
+      <h2>Hovedorganisasjon</h2>
+      <p class="small muted">Forbundet eller organisasjonen laget hører til, f.eks. DFS, Norges Volleyballforbund, Norges speiderforbund eller NROF. Navn og logo vises øverst til høyre i innkalling og protokoll.</p>
+      <label for="parent_name">Navn</label>
+      <input id="parent_name" name="parent_name" type="text" value="<%= parentOrg %>" placeholder="Tomt = ingen hovedorganisasjon">
+      <% if (hasParentLogo) { %><p><img src="/logo/hovedorganisasjon?v=<%= parentLogoVersion %>" alt="Logoen til <%= parentOrg %>" class="admin-logo"></p><% } %>
+      <label for="parent_logo">Logo</label>
+      <input id="parent_logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+      <p class="small muted">Last ned logoen fra forbundets egne sider og følg deres retningslinjer for bruk. StyreAppen leverer ikke forbundslogoer.</p>
+      <div class="form-actions"><button>Lagre</button><% if (hasParentLogo) { %><button class="secondary" name="remove" value="1">Fjern logo</button><% } %></div>
+    </form>
+    <div class="card" id="tilvalg"><h2>Tilvalg</h2>
+      <p class="small muted"><%= addonApproval ? 'Tilvalg velges av organisasjonen og godkjennes av plattformadministrator før de tas i bruk.' : 'Tilvalg tas i bruk med en gang de slås på, og kan slås av igjen. Data som er registrert, beholdes.' %></p>
+      <% Object.entries(ADDONS).forEach(([key, a]) => { const st = addons[key] && addons[key].status; %>
+      <form method="post" action="/admin/tilvalg/<%= key %>" class="addon"><%- include('partials/csrf') %>
+        <h3><%= a.name %></h3>
+        <p class="small"><%= a.description %></p>
+        <p class="small muted">Gjelder hele organisasjonen og alle brukerne.</p>
+        <% const label = !st ? 'Ikke valgt' : addonApproval ? ADDON_STATUS[st] : (st === 'godkjent' ? 'På' : 'Av'); %>
+        <p class="small"><strong>Status:</strong> <%= label %><% if (st && addons[key].decided_at) { %> (<%= fmtDate(addons[key].decided_at) %>)<% } else if (st === 'sokt') { %> (søkt <%= fmtDate(addons[key].requested_at) %>)<% } %></p>
+        <div class="form-actions">
+        <% if (!st || st === 'avslatt') { %><button class="secondary"><%= addonApproval ? (st ? 'Søk på nytt' : 'Velg tilvalg') : 'Slå på' %></button><% } %>
+        <% if (st === 'godkjent' && !addonApproval) { %><button class="secondary" name="action" value="av">Slå av</button><% } %>
+        </div>
+      </form>
+      <% }) %>
+    </div>
+    <div class="card" id="sikkerhetskopi"><h2>Sikkerhetskopi</h2>
+      <p class="small muted">Laster ned en zip-fil med databasen (medlemmer, brukere, møter, registre, innstillinger) og opplastede filer. Ta kopi jevnlig, f.eks. etter hvert styremøte, og alltid før større endringer.</p>
+      <p class="small"><strong>Filen inneholder personopplysninger og krypterte passord.</strong> Lagre den trygt, f.eks. i lagets Google Disk med begrenset deling, og slett gamle kopier. Se også <a href="/sikkerhet">Sikkerhet og personvern</a>.</p>
+      <% if (lastBackup) { %><p class="small">Sist tatt <%= fmtDateTime(lastBackup.at) %> av <%= lastBackup.by %> (<%= lastBackup.what || (lastBackup.withUploads ? 'database og vedlegg' : 'bare database') %>, <%= fileSize(lastBackup.bytes) %>).</p>
+      <% } else { %><p class="small"><span class="badge warn">Ingen sikkerhetskopi tatt ennå</span></p><% } %>
+      <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="vedlegg" value="1">
+        <label class="check"><input type="checkbox" name="lesbar" value="1" checked> Ta med lesbar kopi – dokumenter med riktige navn og mapper, Excel-filer og notater som kan åpnes i Word, Excel og Obsidian</label>
+        <div class="actions"><button>Last ned alt (database og vedlegg)</button></div>
+      </form>
+      <div class="actions">
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><input type="hidden" name="type" value="lesbar"><button class="secondary">Bare lesbar kopi</button></form>
+        <form method="post" action="/admin/sikkerhetskopi"><%- include('partials/csrf') %><button class="secondary">Bare databasen</button></form>
+      </div>
+      <p class="small muted">Lesbar kopi: åpne mappen <em>Lesbar</em> etter utpakking. I Obsidian velger du «Open folder as vault» og starter med notatet «Start her». Den lesbare kopien er et arkiv og kan ikke legges tilbake i appen – bruk databasen til det.</p>
+    </div>
+    <div class="card"><h2>Innlogging</h2>
+      <p class="small">Se hvem som har logget inn, og mislykkede forsøk, med enhet og IP-adresse.</p>
+      <a class="btn secondary" href="/admin/innlogginger">Innloggingslogg</a>
+    </div>
     <div class="card"><h2>Versjon</h2>
       <p>Styreappen <strong>v<%= appVersion.version %></strong><% if (appVersion.commit) { %> · commit <code><%= appVersion.commit %></code><% } %><br>
       <span class="small muted">Startet <%= fmtDateTime(appVersion.startedAt) %>. Endringer i hver versjon står i <code>CHANGELOG.md</code>.</span></p>
@@ -43,6 +108,32 @@
       <button class="small">Opprett</button>
     </form>
   </div>
+</div>
+<div class="card" id="paminnelser">
+  <h2>Påminnelser på forsiden</h2>
+  <p class="small muted">Påminnelsene vises på forsiden for tillitsvalgte. Velg «Vises» eller «Skjult» for hver av dem. Velg hvilke verv som er ansvarlige; på forsiden står vervet med navnet på den som har det, og de ansvarlige ser «Ditt ansvar». Når noen trykker «Sjekket», lagres dato og navn, og det føres i arbeidsloggen under valgt kategori.</p>
+  <% reminders.forEach(r => { %>
+  <form method="post" action="/paminnelser/<%= r.id %>" class="rem-row"><%- include('partials/csrf') %>
+    <input name="sort" type="number" value="<%= r.sort %>" aria-label="Rekkefølge">
+    <input name="text" type="text" value="<%= r.text %>" aria-label="Påminnelse" required>
+    <input name="details" type="text" value="<%= r.details || '' %>" aria-label="Forklaring" placeholder="Forklaring (valgfritt)">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>" <%= c.id === r.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+    <select name="active" aria-label="Vises på forsiden"><option value="1" <%= r.active ? 'selected' : '' %>>Vises</option><option value="0" <%= r.active ? '' : 'selected' %>>Skjult</option></select>
+    <button class="small secondary">Lagre</button>
+    <%- include('partials/responsible-roles', { selected: String(r.responsible || '').split(',') }) %>
+  </form>
+  <div class="rem-meta small muted"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDateTime(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %>
+    · <form method="post" action="/paminnelser/<%= r.id %>/slett" data-confirm="Slette påminnelsen? Vil du bare ta den bort fra forsiden, velg «Skjult» i stedet." class="inline-form"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form></div>
+  <% }) %>
+  <form method="post" action="/paminnelser" class="rem-row rem-new"><%- include('partials/csrf') %>
+    <input name="sort" type="number" placeholder="Nr." aria-label="Rekkefølge">
+    <input name="text" type="text" placeholder="Ny påminnelse, f.eks. Er nøkkellisten oppdatert?" aria-label="Ny påminnelse" required>
+    <input name="details" type="text" placeholder="Forklaring (valgfritt)" aria-label="Forklaring">
+    <select name="category_id" aria-label="Kategori i arbeidsloggen"><option value="">Styrearbeid</option><% workLogCategories.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
+    <span></span>
+    <button class="small">Legg til</button>
+    <%- include('partials/responsible-roles', { selected: [] }) %>
+  </form>
 </div>
 <div class="card"><h2>Aktivitetslogg</h2>
   <div class="table-wrap"><table>

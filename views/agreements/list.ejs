@@ -1,0 +1,27 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Avtaler</h1><% if (canWrite) { %><a class="btn" href="/avtaler/ny">Ny avtale</a><% } %></div>
+<p class="muted">Inngåtte avtaler og kontrakter: leie av bane og lokaler, sponsorer, leverandører, samarbeid. Viktige frister og avtalepunkter kan vises på forsiden.</p>
+<p class="actions small">
+  <a href="/avtaler" class="<%= status === 'aktiv' ? 'badge navy' : '' %>">Aktive</a>
+  <a href="/avtaler?status=avsluttet" class="<%= status === 'avsluttet' ? 'badge navy' : '' %>">Avsluttede</a>
+  <a href="/avtaler?status=alle" class="<%= status === 'alle' ? 'badge navy' : '' %>">Alle</a>
+</p>
+<div class="card">
+  <% if (!rows.length) { %><p class="empty">Ingen avtaler<%= status === 'aktiv' ? ' registrert ennå' : '' %>.</p><% } else { %>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Avtale</th><th>Avtalepart</th><th>Periode</th><th>Oppsigelse</th><th></th></tr></thead>
+    <tbody>
+    <% rows.forEach(a => { %>
+      <tr class="<%= a.status === 'avsluttet' ? 'muted' : '' %>">
+        <td><a href="/avtaler/<%= a.id %>"><strong><%= a.title %></strong></a><% if (a.category) { %><div class="small muted"><%= a.category %></div><% } %></td>
+        <td><%= a.counterparty || '' %></td>
+        <td class="small nowrap"><%= a.start_date ? fmtDate(a.start_date) : '' %><%= a.start_date || a.end_date ? '–' : '' %><span class="<%= a.status === 'aktiv' && a.end_date && a.end_date < today() ? 'overdue' : '' %>"><%= a.end_date ? fmtDate(a.end_date) : (a.start_date ? 'løpende' : '') %></span></td>
+        <td class="small"><%= a.notice || '' %></td>
+        <td><% if (a.open_points) { %><span class="badge warn"><%= a.open_points %> på forsiden</span><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

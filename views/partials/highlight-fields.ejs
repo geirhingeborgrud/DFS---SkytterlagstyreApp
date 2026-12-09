@@ -1,0 +1,12 @@
+<%# Markering til forsiden: «Vis på forsiden som frist / viktig avtalepunkt». Parametre: hlId (unik id), hlHint (valgfri tekst) %>
+<fieldset class="hl-fields">
+  <legend>Forsiden</legend>
+  <label class="check"><input type="checkbox" name="hl_on" value="1"> Vis på forsiden</label>
+  <div class="row">
+    <div><label for="hlk-<%= hlId %>">Som</label>
+      <select id="hlk-<%= hlId %>" name="hl_kind"><option value="frist">Frist</option><option value="avtalepunkt">Viktig avtalepunkt</option></select></div>
+    <div><label for="hld-<%= hlId %>">Dato (frist eller gjelder fra)</label><input id="hld-<%= hlId %>" name="hl_date" type="date"></div>
+  </div>
+  <label for="hlt-<%= hlId %>">Kort tekst på forsiden (valgfri)</label>
+  <input id="hlt-<%= hlId %>" name="hl_text" type="text" maxlength="300" placeholder="<%= locals.hlHint || 'Tomt = tittelen brukes' %>">
+</fieldset>

@@ -1,0 +1,5 @@
+<%# Faner under Økonomi. Parameter: active ('oversikt' | 'budsjett') %>
+<nav class="econ-tabs" aria-label="Økonomi">
+  <a href="/okonomi" class="<%= active === 'oversikt' ? 'on' : '' %>" <%- active === 'oversikt' ? 'aria-current="page"' : '' %>>Oversikt</a>
+  <a href="/okonomi/budsjett" class="<%= active === 'budsjett' ? 'on' : '' %>" <%- active === 'budsjett' ? 'aria-current="page"' : '' %>>Budsjett</a>
+</nav>

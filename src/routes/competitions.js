@@ -7,18 +7,21 @@ const { str, int, today, asArray } = require('../helpers');
 const router = express.Router();
 router.use(requireLogin);
 
-const FIELDS = ['name', 'date', 'end_date', 'location', 'organizer', 'signup_deadline', 'url', 'notes'];
+const { DISCIPLINES } = require('../member-stats');
+
+const FIELDS = ['name', 'date', 'end_date', 'location', 'organizer', 'signup_deadline', 'url', 'notes', 'discipline'];
 
 function fromBody(body) {
   const c = {};
   for (const f of FIELDS) c[f] = str(body[f]);
   if (c.url && !/^https?:\/\//i.test(c.url)) c.url = `https://${c.url}`;
   c.own_event = body.own_event === '1' ? 1 : 0;
+  if (!DISCIPLINES[c.discipline]) c.discipline = null;
   return c;
 }
 
 router.get('/', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const now = today();
   const all = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM competition_participants p WHERE p.competition_id = c.id) AS participants
                           FROM competitions c ORDER BY c.date`).all();
@@ -28,7 +31,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = fromBody(req.body);
   if (!c.name || !c.date) { req.flash('error', 'Oppgi navn og dato.'); return res.redirect('/stevner'); }
   const r = db.prepare(`INSERT INTO competitions (${FIELDS.join(', ')}, own_event) VALUES (${FIELDS.map(() => '?').join(', ')}, ?)`)
@@ -38,7 +41,7 @@ router.post('/', requireRole('styre'), (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const c = db.prepare('SELECT * FROM competitions WHERE id = ?').get(int(req.params.id));
   if (!c) return res.status(404).render('error', { title: 'Ikke funnet', message: 'Stevnet finnes ikke.' });
   const participants = db.prepare(`SELECT p.*, m.first_name, m.last_name, m.shooter_id, m.class AS member_class
@@ -51,7 +54,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/:id', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const old = db.prepare('SELECT * FROM competitions WHERE id = ?').get(int(req.params.id));
   if (!old) return res.redirect('/stevner');
   const c = fromBody(req.body);
@@ -63,13 +66,13 @@ router.post('/:id', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/slett', requireRole('styre'), (req, res) => {
-  req.app.locals.ctx.db.prepare('DELETE FROM competitions WHERE id = ?').run(int(req.params.id));
+  req.ctx.db.prepare('DELETE FROM competitions WHERE id = ?').run(int(req.params.id));
   req.flash('ok', 'Stevnet er slettet.');
   res.redirect('/stevner');
 });
 
 router.post('/:id/deltakere', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const id = int(req.params.id);
   for (const mid of asArray(req.body.member_ids).map(Number)) {
     db.prepare('INSERT OR IGNORE INTO competition_participants (competition_id, member_id) SELECT ?, id FROM members WHERE id = ?').run(id, mid);
@@ -78,7 +81,7 @@ router.post('/:id/deltakere', requireRole('styre'), (req, res) => {
 });
 
 router.post('/:id/deltakere/:memberId', requireRole('styre'), (req, res) => {
-  const { db } = req.app.locals.ctx;
+  const { db } = req.ctx;
   const id = int(req.params.id);
   if (req.body.remove === '1') {
     db.prepare('DELETE FROM competition_participants WHERE competition_id = ? AND member_id = ?').run(id, int(req.params.memberId));

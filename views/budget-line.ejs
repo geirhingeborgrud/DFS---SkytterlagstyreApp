@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+<% const l = d.line; const rep = d.rep; const income = l.kind === 'inntekt'; %>
+<div class="page-head"><h1><%= l.name %></h1><a class="btn secondary" href="/okonomi/budsjett/<%= year %>">Til budsjettet</a></div>
+<p class="muted"><%= income ? 'Inntekt' : 'Kostnad' %> · budsjett <%= rep.period.name %> · <%= l.accounts ? 'konto ' + l.accounts : 'ingen konto valgt' %><%= l.note ? ' · ' + l.note : '' %></p>
+
+<div class="card">
+  <% if (chart.cur || chart.prev) { %>
+  <svg class="bchart" viewBox="0 0 <%= chart.W %> <%= chart.H %>" role="img" aria-label="<%= l.name %> akkumulert per måned mot budsjettet">
+    <% chart.grid.forEach(g => { %><line class="bc-grid" x1="<%= chart.L %>" x2="<%= chart.W - chart.R %>" y1="<%= g.y %>" y2="<%= g.y %>"/><text class="bc-txt" x="<%= chart.L - 8 %>" y="<%= g.y + 4 %>" text-anchor="end"><%= g.label %></text><% }) %>
+    <% chart.months.forEach(m => { %><text class="bc-txt" x="<%= m.x %>" y="<%= chart.H - 8 %>" text-anchor="middle"><%= m.label %></text><% }) %>
+    <% if (chart.prev) { %><path class="bc-prev" d="<%= chart.prev.path %>"/><text class="bc-txt" x="<%= chart.prev.x %>" y="<%= chart.prev.y %>"><%= chart.prev.label %></text><% } %>
+    <line class="bc-budget" x1="<%= chart.budget.x1 %>" y1="<%= chart.budget.y1 %>" x2="<%= chart.budget.x2 %>" y2="<%= chart.budget.y2 %>"/>
+    <text class="bc-txt" x="<%= chart.budget.x2 + 6 %>" y="<%= chart.budget.y2 + (chart.prev && Math.abs(chart.prev.y - 4 - chart.budget.y2) < 14 ? -8 : 4) %>"><%= chart.budget.label %></text>
+    <% if (chart.cur) { %><path class="bc-cur" d="<%= chart.cur.path %>"/><circle class="bc-dot <%= chart.cur.over ? 'over' : '' %>" cx="<%= chart.cur.cx %>" cy="<%= chart.cur.cy %>" r="5"/><text class="bc-txt bc-val <%= chart.cur.over ? 'over' : '' %>" x="<%= chart.cur.cx + 8 %>" y="<%= chart.cur.cy - 8 %>"><%= chart.cur.label %></text><% } %>
+  </svg>
+  <p class="legend small muted">
+    <span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><rect class="bb-fill" y="3" width="14" height="4"/></svg> Regnskap <%= rep.period.name %>, akkumulert</span>
+    <span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><line class="bc-budget" x1="0" x2="14" y1="5" y2="5"/></svg> Budsjett, jevnt fordelt</span>
+    <% if (chart.prev) { %><span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><line class="bc-prev" x1="0" x2="14" y1="5" y2="5"/></svg> I fjor</span><% } %>
+  </p>
+  <% } else { %>
+  <p class="empty">Måned for måned vises når regnskapet hentes fra Tripletex.</p>
+  <% } %>
+
+  <div class="bstats">
+    <div><span class="v"><%= l.actual != null ? kr(l.actual) : '–' %></span><span class="k"><%= income ? 'Inntektsført' : 'Brukt' %> hittil<%= l.pct != null ? ' (' + Math.round(l.pct * 100) + ' %)' : '' %></span></div>
+    <div><span class="v <%= !income && l.left < 0 ? 'neg' : '' %>"><%= l.left != null ? kr(l.left) : '–' %></span><span class="k"><%= income ? 'Mangler av' : 'Igjen av' %> <%= kr(l.amount) %></span></div>
+    <div><span class="v"><%= kr(l.expected) %></span><span class="k">Burde være nå (<%= Math.round(rep.frac * 100) %> % av året)</span></div>
+    <% if (l.prev != null) { %><div><span class="v"><%= kr(l.prev) %></span><span class="k">Hele fjoråret</span></div><% } %>
+    <% if (d.prevSameTime != null) { const ps = d.prevSameTime; %><div><span class="v"><%= kr(ps) %></span><span class="k">Samme tid i fjor<%= ps && l.actual != null ? ' (' + (l.actual >= ps ? '+' : '−') + Math.abs(Math.round((l.actual / ps - 1) * 100)) + ' % i år)' : '' %></span></div><% } %>
+    <% if (d.perMonth != null) { %><div><span class="v"><%= kr(d.perMonth) %></span><span class="k">Snitt per måned</span></div><% } %>
+    <% if (d.forecast != null && rep.frac < 1) { %><div><span class="v">ca. <%= kr(Math.round(d.forecast / 100) * 100) %></span><span class="k">Prognose for hele året</span></div><% } %>
+  </div>
+  <% if (l.ledgerAccounts.length) { %><p class="small muted">Kontoer med bevegelse: <%= l.ledgerAccounts.join(', ') %>.</p><% } %>
+</div>
+<%- include('partials/footer') %>

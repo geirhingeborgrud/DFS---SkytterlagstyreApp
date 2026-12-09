@@ -1,0 +1,15 @@
+<%# Punkter på forsiden for én kilde. Parametre: hls (liste), back (adresse å gå tilbake til) %>
+<% if (hls && hls.length) { %>
+<ul class="hl-list">
+  <% hls.forEach(h => { %>
+  <li class="<%= h.done_at ? 'muted' : '' %>">
+    <span class="badge <%= h.kind === 'frist' ? 'warn' : 'navy' %>"><%= HIGHLIGHT_KINDS[h.kind] %></span>
+    <%= h.title %><% if (h.due_date) { %> · <%= fmtDate(h.due_date) %><% } %><% if (h.done_at) { %> · ferdig <%= fmtDate(h.done_at) %><% } %>
+    <% if (canWrite) { %>
+    <form method="post" action="/frister/<%= h.id %>/<%= h.done_at ? 'gjenapne' : 'ferdig' %>" class="inline-form"><%- include('csrf') %><input type="hidden" name="back" value="<%= back %>"><button class="link small"><%= h.done_at ? 'Åpne igjen' : 'Ferdig' %></button></form>
+    <form method="post" action="/frister/<%= h.id %>/fjern" class="inline-form"><%- include('csrf') %><input type="hidden" name="back" value="<%= back %>"><button class="link small danger">Fjern fra forsiden</button></form>
+    <% } %>
+  </li>
+  <% }) %>
+</ul>
+<% } %>

@@ -1,4 +1,5 @@
 <%- include('partials/header') %>
+<%# Forsiden: «Min oversikt» (det som venter på deg først) eller «Styret» (alt for hele styret). Seksjonene kan legges sammen på mobil. %>
 <div class="welcome">
   <% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="Logo"><% } %>
   <div>
@@ -6,69 +7,181 @@
     <div class="muted">Hei <%= currentUser.name.split(' ')[0] %>! I dag er det <%= fmtDate(now) %>.</div>
   </div>
 </div>
+<nav class="view-tabs" aria-label="Visning">
+  <a href="/?vis=meg" class="<%= view === 'meg' ? 'active' : '' %>" <%- view === 'meg' ? 'aria-current="page"' : '' %>>Min oversikt</a>
+  <a href="/?vis=styret" class="<%= view === 'styret' ? 'active' : '' %>" <%- view === 'styret' ? 'aria-current="page"' : '' %>>Styret</a>
+</nav>
 
 <% if (overdue) { %><div class="flash warn"><%= overdue %> oppgave(r) har passert fristen. <a href="/oppgaver">Se oppgaver</a></div><% } %>
 <% lowAmmo.forEach(a => { %><div class="flash warn">Lav beholdning: <%= a.name %> (<%= a.stock %> <%= a.unit %>, minimum <%= a.min_stock %>). <a href="/vapen/ammo">Ammunisjon</a></div><% }) %>
 
-<div class="grid grid-dash">
-  <div>
-    <div class="card">
-      <div class="page-head"><h2><%= MONTHS[month - 1][0].toUpperCase() + MONTHS[month - 1].slice(1) %> <%= year %></h2><a class="btn secondary small" href="/kalender">Full kalender</a></div>
-      <%- include('partials/calendar-grid', { mini: true }) %>
-    </div>
-    <div class="grid grid-2">
-      <div class="card">
-        <h2>Kommende</h2>
-        <% if (!upcoming.length) { %><p class="empty">Ingenting de neste 30 dagene.</p><% } %>
-        <ul class="list">
-        <% upcoming.forEach(e => { %>
-          <li><span><span class="badge"><%= fmtDate(e.date) %><%= e.time ? ' ' + e.time : '' %></span> <a href="<%= e.url %>"><%= e.title %></a></span>
-            <% if (e.meet) { %><a class="small" href="<%= e.meet %>" target="_blank" rel="noopener">Meet</a><% } %></li>
-        <% }) %>
-        </ul>
-      </div>
-      <div class="card">
-        <h2>Mine oppgaver</h2>
-        <% if (!myTasks.length) { %><p class="empty">Ingen åpne oppgaver.</p><% } %>
-        <ul class="list">
-        <% myTasks.forEach(t => { %>
-          <li><span><%= t.title %></span><span class="badge <%= t.due_date && t.due_date < now ? 'red' : '' %>"><%= t.due_date ? fmtDate(t.due_date) : '–' %></span></li>
-        <% }) %>
-        </ul>
-        <p class="small"><a href="/oppgaver?mine=1">Alle mine oppgaver</a></p>
+<%
+  const myReminders = canWrite ? reminders.filter(r => r.mine) : [];
+  const otherReminders = canWrite ? (view === 'styret' ? reminders : reminders.filter(r => !r.mine)) : [];
+  const forMe = view === 'meg' ? newMessages.length + myReminders.length + myTasks.length + myEvents.length : 0;
+  const lateDeadlines = highlights.deadlines.filter(h => h.due_date && h.due_date < now).length;
+%>
+<% const reminderItem = (r) => { %>
+  <li class="<%= r.mine ? 'rem-mine' : '' %>">
+    <div class="rem-text">
+      <strong><%= r.text %></strong><% if (r.mine) { %> <span class="badge navy">Ditt ansvar</span><% } %>
+      <% if (r.details) { %><div class="small muted"><%= r.details %></div><% } %>
+      <div class="small">
+        <% if (r.who.length) { %><span class="rem-who">Ansvarlig: <%= r.who.map(w => w.label + (w.names.length ? ' (' + w.names.join(', ') + ')' : '')).join(' / ') %></span> · <% } %>
+        <span class="<%= r.last_checked_at ? 'muted' : 'warn-text' %>"><%= r.last_checked_at ? 'Sist sjekket ' + fmtDate(r.last_checked_at) + ' av ' + (r.last_checked_name || 'ukjent') : 'Ikke sjekket ennå' %></span>
       </div>
     </div>
-    <div class="card">
-      <h2>Sist oppdaterte dokumenter</h2>
-      <%- include('partials/doc-table', { docs }) %>
-    </div>
-  </div>
+    <form method="post" action="/paminnelser/<%= r.id %>/sjekket" class="rem-check"><%- include('partials/csrf') %>
+      <details class="rem-note"><summary class="small">Kommentar</summary><input name="note" type="text" placeholder="Kommentar (valgfritt)" aria-label="Kommentar til «<%= r.text %>»"></details>
+      <button class="small">Sjekket</button>
+    </form>
+  </li>
+<% } %>
 
-  <div>
-    <div class="card">
-      <h2>Pålogget nå</h2>
-      <ul class="list">
-      <% online.forEach(u => { %><li><span><span class="dot online"></span><%= u.name %></span><span class="small muted"><%= u.id === currentUser.id ? 'deg' : '' %></span></li><% }) %>
+<% if (view === 'meg') { %>
+<details class="dash-sec to-you" open id="til-deg">
+  <summary><h2>Til deg</h2><span class="count <%= forMe ? '' : 'zero' %>"><%= forMe %></span></summary>
+  <% if (!forMe) { %><p class="empty">Ingenting venter på deg akkurat nå.</p><% } %>
+  <% if (newMessages.length) { %>
+  <h3>Nye meldinger</h3>
+  <ul class="msg-list"><% newMessages.forEach(n => { %><%- include('partials/notification-item', { n }) %><% }) %></ul>
+  <% if (unreadNotifications > newMessages.length) { %><p class="small"><a href="/varsler">Alle varsler (<%= unreadNotifications %> uleste)</a></p><% } %>
+  <% } %>
+  <% if (myReminders.length) { %>
+  <h3>Påminnelser du har ansvar for</h3>
+  <ul class="rem-list"><% myReminders.forEach(reminderItem) %></ul>
+  <% } %>
+  <% if (myTasks.length) { %>
+  <h3>Dine oppgaver</h3>
+  <ul class="list">
+    <% myTasks.forEach(t => { %><li><span><a href="/oppgaver#oppgave-<%= t.id %>"><%= t.title %></a></span><span class="badge <%= t.due_date && t.due_date < now ? 'red' : '' %>"><%= t.due_date ? fmtDate(t.due_date) : 'uten frist' %></span></li><% }) %>
+  </ul>
+  <% } %>
+  <% if (myEvents.length) { %>
+  <h3>Hendelser du er ansvarlig for</h3>
+  <ul class="list">
+    <% myEvents.forEach(e => { %><li><span><a href="/kalender/hendelse/<%= e.id %>"><%= e.title %></a></span><span class="badge"><%= fmtDate(e.starts_at.slice(0, 10)) %><%= e.all_day ? '' : ' ' + e.starts_at.slice(11, 16) %></span></li><% }) %>
+  </ul>
+  <% } %>
+</details>
+<% } %>
+
+<% if (econ) { %>
+<details class="dash-sec" open id="okonomi" data-mobile-collapse>
+  <summary><h2>Økonomi</h2><span class="count-text"><%= kr(econ.total) %></span></summary>
+  <%- include('partials/econ-tiles', { o: econ, kr }) %>
+  <p class="small"><a href="/okonomi">Mer om økonomien</a><% if (!econ.hasData) { %> · <a href="/okonomi/rediger">Før inn tall eller koble til <%= econ.system.name %></a><% } %></p>
+</details>
+<% } %>
+
+<% if (highlights.deadlines.length || highlights.points.length) { %>
+<details class="dash-sec" open id="frister">
+  <summary><h2>Frister og avtalepunkter</h2><span class="count <%= lateDeadlines ? 'late' : '' %>"><%= highlights.deadlines.length + highlights.points.length %></span></summary>
+  <div class="grid grid-2 hl-dash">
+  <% [['deadlines', 'Frister'], ['points', 'Viktige avtalepunkter']].forEach(([key, heading]) => { if (!highlights[key].length) return; %>
+    <div>
+      <h3><%= heading %></h3>
+      <ul class="list hl-items">
+        <% highlights[key].forEach(h => { const late = key === 'deadlines' && h.due_date && h.due_date < now; %>
+        <li>
+          <span>
+            <% if (h.due_date) { %><span class="hl-date <%= late ? 'overdue' : '' %>"><%= fmtDate(h.due_date) %><%= late ? ' · passert' : '' %></span><br><% } %>
+            <strong><%= h.title %></strong><br>
+            <span class="small muted"><% if (h.source.href) { %><a href="<%= h.source.href %>"><%= h.source.label %></a><% } else { %><%= h.source.label %><% } %></span>
+          </span>
+          <% if (canWrite) { %><form method="post" action="/frister/<%= h.id %>/ferdig" class="inline-form"><%- include('partials/csrf') %><input type="hidden" name="back" value="/#frister"><button class="small secondary" title="Kryss av som ferdig">Ferdig</button></form><% } %>
+        </li>
+        <% }) %>
       </ul>
-      <p class="small muted">Aktive siste 5 minutter.</p>
     </div>
-    <div class="card">
-      <div class="page-head"><h2>Styret</h2><a class="small" href="/styret">Alle</a></div>
-      <% if (!board.length) { %><p class="empty">Ingen verv registrert ennå. Sett verv på medlemmene under <a href="/medlemmer">Medlemmer</a>.</p><% } %>
-      <ul class="list">
-      <% board.forEach(m => { %>
-        <li><span><span class="dot <%= isOnline(m) ? 'online' : '' %>" title="<%= isOnline(m) ? 'Pålogget' : 'Ikke pålogget' %>"></span><strong><%= fullName(m) %></strong><br>
-          <span class="small muted"><%= m.roles.map(r => BOARD_ROLES[r]).join(', ') %></span></span>
-          <span class="small right"><% if (m.phone) { %><a href="tel:<%= m.phone %>"><%= m.phone %></a><br><% } %><% if (m.email) { %><a href="mailto:<%= m.email %>">e-post</a><% } %></span></li>
-      <% }) %>
-      </ul>
-    </div>
-    <div class="card">
-      <h2>Årshjul – <%= MONTHS[month - 1] %></h2>
-      <% if (!annual.length) { %><p class="empty">Ingen faste aktiviteter denne måneden.</p><% } %>
+  <% }) %>
+  </div>
+  <p class="small"><a href="/frister">Alle frister og avtalepunkter</a></p>
+</details>
+<% } else if (canWrite && view === 'meg') { %>
+<p class="small muted hl-hint">Frister og viktige avtalepunkter vises her når dere markerer dem ved lagring av en møtesak, en <a href="/avtaler">avtale</a> eller et <a href="/notater">notat eller en e-post</a>.</p>
+<% } %>
+
+<details class="dash-sec" open id="neste" data-mobile-collapse>
+  <summary><h2>Neste 30 dager</h2><span class="count <%= upcoming.length ? '' : 'zero' %>"><%= upcoming.length %></span></summary>
+  <% if (!upcoming.length) { %><p class="empty">Ingenting i kalenderen de neste 30 dagene.</p><% } else { %>
+  <ul class="list upcoming">
+    <% upcoming.forEach(e => { %>
+    <li><span><span class="ev-dot ev-<%= e.type %>" aria-hidden="true"></span><span class="up-date"><%= fmtDate(e.date) %><%= e.time ? ' ' + e.time : '' %></span> <a href="<%= e.url %>"><%= e.title %></a><% if (e.who) { %> <span class="small muted">· <%= e.who %></span><% } %></span>
+      <% if (e.meet) { %><a class="small" href="<%= e.meet %>" target="_blank" rel="noopener">Videomøte</a><% } %></li>
+    <% }) %>
+  </ul>
+  <% } %>
+  <p class="small"><a href="/kalender">Hele kalenderen</a><% if (canWrite) { %> · <a href="/kalender/ny">Ny hendelse</a><% } %></p>
+</details>
+
+<% if (otherReminders.length || (canWrite && soon.length)) { %>
+<details class="dash-sec" open id="paminnelser" data-mobile-collapse>
+  <summary><h2>Påminnelser</h2><span class="count <%= otherReminders.some(r => !r.last_checked_at) ? 'late' : '' %>"><%= otherReminders.length %></span></summary>
+  <% if (currentUser.role === 'admin') { %><p class="small right-link"><a href="/admin#paminnelser">Velg påminnelser</a></p><% } %>
+  <ul class="rem-list"><% otherReminders.forEach(reminderItem) %></ul>
+  <% if (soon.length) { %>
+  <h3 class="soon-h">Faste oppgaver i årshjulet med frist snart</h3>
+  <ul class="list">
+    <% soon.forEach(u => { %>
+    <li><span><a href="<%= u.task ? '/oppgaver#oppgave-' + u.task.id : '/arshjul#m' + u.item.month %>"><%= u.item.title %></a> <span class="small muted"><%= ringLabel(u.ring) %> · <%= u.task && u.task.status === 'pagar' ? 'pågår' : 'ikke startet' %></span></span>
+      <span class="badge <%= u.left <= 7 ? 'red' : 'warn' %>"><%= fmtDate(u.due) %></span></li>
+    <% }) %>
+  </ul>
+  <% } %>
+</details>
+<% } %>
+
+<% if (view === 'styret') { %>
+<details class="dash-sec" open id="oppgaver" data-mobile-collapse>
+  <summary><h2>Åpne oppgaver i styret</h2><span class="count <%= allTasks.length ? '' : 'zero' %>"><%= allTasks.length %></span></summary>
+  <% if (!allTasks.length) { %><p class="empty">Ingen åpne oppgaver.</p><% } else { %>
+  <ul class="list">
+    <% allTasks.forEach(t => { %><li><span><a href="/oppgaver#oppgave-<%= t.id %>"><%= t.title %></a> <span class="small muted">· <%= t.assignee || 'ingen ansvarlig' %></span></span><span class="badge <%= t.due_date && t.due_date < now ? 'red' : '' %>"><%= t.due_date ? fmtDate(t.due_date) : 'uten frist' %></span></li><% }) %>
+  </ul>
+  <% } %>
+  <p class="small"><a href="/oppgaver">Alle oppgaver</a></p>
+</details>
+<div class="grid grid-2">
+  <details class="dash-sec" open data-mobile-collapse>
+    <summary><h2>Styret</h2><span class="count"><%= board.length %></span></summary>
+    <% if (!board.length) { %><p class="empty">Ingen verv registrert ennå. Sett verv på medlemmene under <a href="/medlemmer">Medlemmer</a>.</p><% } %>
+    <ul class="list">
+    <% board.forEach(m => { %>
+      <li><span><span class="dot <%= isOnline(m) ? 'online' : '' %>" title="<%= isOnline(m) ? 'Pålogget' : 'Ikke pålogget' %>"></span><strong><%= fullName(m) %></strong><br>
+        <span class="small muted"><%= m.roles.map(r => BOARD_ROLES[r]).join(', ') %></span></span>
+        <span class="small right"><% if (m.phone) { %><a href="tel:<%= m.phone %>"><%= m.phone %></a><br><% } %><% if (m.email) { %><a href="mailto:<%= m.email %>">e-post</a><% } %></span></li>
+    <% }) %>
+    </ul>
+  </details>
+  <details class="dash-sec" open data-mobile-collapse>
+    <summary><h2>Pålogget nå</h2><span class="count"><%= online.length %></span></summary>
+    <ul class="list">
+    <% online.forEach(u => { %><li><span><span class="dot online"></span><%= u.name %></span><span class="small muted"><%= u.id === currentUser.id ? 'deg' : '' %></span></li><% }) %>
+    </ul>
+    <p class="small muted">Aktive siste 5 minutter.</p>
+  </details>
+</div>
+<% } %>
+
+<% if (annual.length || docs.length) { %>
+<details class="dash-sec more-sec" <%= view === 'styret' ? 'open' : '' %> data-mobile-collapse>
+  <summary><h2>Mer</h2><span class="count-text small">årshjul og dokumenter</span></summary>
+  <div class="grid grid-2">
+    <% if (annual.length) { %>
+    <div>
+      <h3>Årshjul – <%= MONTHS[month - 1] %></h3>
       <ul class="list"><% annual.forEach(a => { %><li><span><%= a.title %><br><span class="small muted"><%= a.responsible || '' %></span></span></li><% }) %></ul>
       <p class="small"><a href="/arshjul">Hele årshjulet</a></p>
     </div>
+    <% } %>
+    <% if (docs.length) { %>
+    <div>
+      <h3>Sist oppdaterte dokumenter</h3>
+      <%- include('partials/doc-table', { docs }) %>
+    </div>
+    <% } %>
   </div>
-</div>
+</details>
+<% } %>
 <%- include('partials/footer') %>

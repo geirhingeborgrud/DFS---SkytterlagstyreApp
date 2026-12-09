@@ -8,6 +8,8 @@ const TYPES = {
   stevne: { label: 'Stevne', cls: 'ev-stevne' },
   kurs: { label: 'Kurs', cls: 'ev-kurs' },
   frist: { label: 'Frist', cls: 'ev-frist' },
+  hendelse: { label: 'Hendelse', cls: 'ev-hendelse' },
+  outlook: { label: 'Outlook', cls: 'ev-outlook' },
 };
 
 /** Alle hendelser mellom from og to (inklusive, YYYY-MM-DD), sortert. */
@@ -57,6 +59,26 @@ function eventsBetween(db, from, to, { types } = {}) {
     for (const t of db.prepare(`SELECT t.*, u.name AS assignee FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
                                 WHERE t.status != 'ferdig' AND t.due_date BETWEEN ? AND ?`).all(from, to)) {
       ev.push({ date: t.due_date, time: null, title: t.title + (t.assignee ? ` (${t.assignee})` : ''), type: 'frist', url: '/oppgaver' });
+    }
+  }
+  if (want('hendelse')) {
+    for (const e of db.prepare(`SELECT e.*, (SELECT group_concat(u.name, ', ') FROM calendar_event_people p JOIN users u ON u.id = p.user_id WHERE p.event_id = e.id) AS who
+                                FROM calendar_events e WHERE substr(e.starts_at, 1, 10) <= ? AND substr(COALESCE(e.ends_at, e.starts_at), 1, 10) >= ?`).all(to, from)) {
+      const start = e.starts_at.slice(0, 10);
+      const end = (e.ends_at || e.starts_at).slice(0, 10);
+      for (let d = start < from ? from : start; d <= (end > to ? to : end); d = addDays(d, 1)) {
+        ev.push({ date: d, time: d === start && !e.all_day ? e.starts_at.slice(11, 16) : null, title: e.title, type: 'hendelse',
+          url: `/kalender/hendelse/${e.id}`, meet: e.meet_url, who: e.who });
+      }
+    }
+  }
+  if (want('outlook')) {
+    for (const e of db.prepare(`SELECT e.*, f.name AS feed FROM calendar_feed_events e JOIN calendar_feeds f ON f.id = e.feed_id
+                                WHERE f.active = 1 AND e.date <= ? AND COALESCE(e.end_date, e.date) >= ?`).all(to, from)) {
+      const end = e.end_date || e.date;
+      for (let d = e.date < from ? from : e.date; d <= (end > to ? to : end); d = addDays(d, 1)) {
+        ev.push({ date: d, time: d === e.date ? e.time : null, title: e.title, type: 'outlook', url: `/kalender/ekstern/${e.id}`, feed: e.feed });
+      }
     }
   }
   return ev.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
@@ -158,10 +180,39 @@ function meetingIcs({ uid, title, startsAt, endsAt, location, details, url, orga
   return lines.map(fold).join('\r\n') + '\r\n';
 }
 
+/**
+ * Hele kalenderen som ICS-abonnement (for Google, Outlook og telefonen). Hendelser fra Outlook tas ikke med,
+ * så de ikke dukker opp to ganger hos den som abonnerer på begge.
+ */
+function feedIcs(db, { name, baseUrl, from, to }) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const types = Object.keys(TYPES).filter((t) => t !== 'outlook');
+  const seen = new Set();
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StyreAppen//NO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsEscape(name)}`, 'X-WR-TIMEZONE:Europe/Oslo', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+  for (const e of eventsBetween(db, from, to, { types })) {
+    const uid = `${e.type}-${e.url.replace(/[^a-z0-9]+/gi, '-')}-${e.date}@styreappen`;
+    if (seen.has(uid)) continue;
+    seen.add(uid);
+    lines.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp}`);
+    if (e.time) {
+      const start = `${e.date}T${e.time}`;
+      lines.push(`DTSTART;TZID=Europe/Oslo:${compact(start)}`, `DTEND;TZID=Europe/Oslo:${compact(defaultEnd(start, null, e.type === 'trening' ? 2 : 1))}`);
+    } else {
+      lines.push(`DTSTART;VALUE=DATE:${e.date.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${addDays(e.date, 1).replace(/-/g, '')}`);
+    }
+    lines.push(`SUMMARY:${icsEscape(`${TYPES[e.type].label}: ${e.title}`)}`);
+    if (baseUrl) lines.push(`URL:${baseUrl}${e.url}`, `DESCRIPTION:${icsEscape(`${e.who ? `Ansvarlige: ${e.who}\n` : ''}${e.meet ? `Videomøte: ${e.meet}\n` : ''}Åpne i styreappen: ${baseUrl}${e.url}`)}`);
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
 function attendeeList(db, meetingId) {
   return db.prepare(`SELECT m.* FROM members m JOIN meeting_attendees a ON a.member_id = m.id
                      WHERE a.meeting_id = ? ORDER BY m.last_name, m.first_name`).all(meetingId)
     .map((m) => ({ ...m, name: fullName(m) }));
 }
 
-module.exports = { TYPES, eventsBetween, monthGrid, addDays, googleCalendarUrl, meetingIcs, defaultEnd, attendeeList };
+module.exports = { TYPES, eventsBetween, monthGrid, addDays, googleCalendarUrl, meetingIcs, defaultEnd, attendeeList, feedIcs };
