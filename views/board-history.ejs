@@ -1,0 +1,102 @@
+<%- include('partials/header') %>
+<% const isAdmin = currentUser.role === 'admin'; const T = st.totals; const yrs = (n) => n == null ? '–' : (Math.round(n * 10) / 10).toString().replace('.', ',') + ' år'; %>
+<div class="crumbs"><a href="/styret">Styret</a></div>
+<div class="page-head"><h1>Verv gjennom årene</h1>
+  <% if (isAdmin) { %><a class="btn secondary" href="#legg-til">Legg inn tidligere verv</a><% } %></div>
+<p class="muted">Hvem som har sittet i styret og hvilke verv de har hatt. Endringer i verv føres inn automatisk. Et år telles med når personen hadde vervet en del av året.</p>
+<% if (!st.hasManual) { %><p class="flash warn">Historikken starter da vervene ble registrert i appen<%= T.firstYear ? ' (' + T.firstYear + ')' : '' %>. <%= isAdmin ? 'Legg inn tidligere år nederst, for eksempel fra årsberetningene, så blir statistikken komplett.' : 'Administrator kan legge inn tidligere år.' %></p><% } %>
+
+<div class="econ-tiles">
+  <div class="tile"><span class="tile-label">I styret nå</span><span class="tile-value"><%= T.currentBoard %></span><span class="tile-sub">personer med styreverv</span></div>
+  <div class="tile"><span class="tile-label">Har sittet i styret</span><span class="tile-value"><%= T.everBoard %></span><span class="tile-sub"><%= T.firstYear ? 'siden ' + T.firstYear : 'ingen registrert' %></span></div>
+  <div class="tile"><span class="tile-label">Snitt tid i styret</span><span class="tile-value"><%= yrs(T.avgYears) %></span><span class="tile-sub">dagens styre: <%= yrs(T.avgCurrent) %></span></div>
+  <div class="tile"><span class="tile-label">Lengst i styret</span><span class="tile-value small-value"><%= T.longest ? T.longest.name : '–' %></span><span class="tile-sub"><%= T.longest ? T.longest.boardYearCount + ' år' : '' %></span></div>
+</div>
+
+<section class="card">
+  <h2>Per verv</h2>
+  <div class="table-wrap"><table class="money">
+    <tr><th>Verv</th><th>Nå</th><th class="num">Personer</th><th class="num">Snitt</th><th>Tidligere</th></tr>
+    <% st.roles.forEach(r => { %>
+    <tr class="<%= r.core ? '' : 'muted' %>">
+      <td><strong><%= r.label %></strong></td>
+      <td><%= r.current.map(h => h.name).join(', ') || '–' %></td>
+      <td class="num"><%= r.count %></td>
+      <td class="num"><%= yrs(r.avg) %></td>
+      <td class="small"><%= r.holders.filter(h => !h.current).map(h => h.name + ' (' + h.span + ')').join(' · ') || '–' %></td>
+    </tr>
+    <% }) %>
+  </table></div>
+  <p class="small muted">Grå rader er verv utenfor styret (revisor, valgkomité o.l.).</p>
+</section>
+
+<section class="card">
+  <h2>Per person</h2>
+  <div class="table-wrap"><table class="money">
+    <tr><th>Navn</th><th>Verv</th><th class="num">År i styret</th><th class="num">Første år</th><th>Nå</th></tr>
+    <% st.persons.forEach(p => { %>
+    <tr>
+      <td><% if (p.member_id) { %><a href="/medlemmer/<%= p.member_id %>"><%= p.name %></a><% } else { %><%= p.name %><% } %></td>
+      <td class="small"><%= p.roles.map(r => r.label + ' ' + r.span).join(' · ') %></td>
+      <td class="num"><%= p.boardYearCount || '–' %></td>
+      <td class="num"><%= p.first %></td>
+      <td class="small"><%= p.isCurrent ? p.current.join(', ') : '' %></td>
+    </tr>
+    <% }) %>
+  </table></div>
+</section>
+
+<% if (st.timeline.length) { %>
+<section class="card">
+  <h2>Styret år for år</h2>
+  <div class="table-wrap"><table class="timeline">
+    <tr><th>År</th><% st.timelineRoles.forEach(r => { %><th><%= BOARD_ROLES[r] %></th><% }) %><th class="num">Antall</th></tr>
+    <% st.timeline.forEach(y => { %>
+    <tr><td><strong><%= y.year %></strong></td><% st.timelineRoles.forEach(r => { %><td class="small"><%= y.cells[r].join(', ') || '–' %></td><% }) %><td class="num"><%= y.size %></td></tr>
+    <% }) %>
+  </table></div>
+</section>
+<% } %>
+
+<% if (isAdmin) { %>
+<form class="card" id="legg-til" method="post" action="/styret/verv"><%- include('partials/csrf') %>
+  <h2>Legg inn tidligere verv</h2>
+  <p class="small muted">For verv før appen ble tatt i bruk. Velg et medlem, eller skriv navnet hvis personen ikke er i medlemsregisteret lenger.</p>
+  <div class="row">
+    <div><label for="member_id">Medlem</label>
+      <select id="member_id" name="member_id"><option value="">– ikke i registeret –</option>
+        <% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.active ? '' : ' (inaktiv)' %></option><% }) %>
+      </select></div>
+    <div><label for="name">…eller navn</label><input id="name" name="name" type="text"></div>
+    <div><label for="role">Verv</label>
+      <select id="role" name="role" required><% Object.entries(BOARD_ROLES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></div>
+  </div>
+  <div class="row">
+    <div><label for="from_year">Fra år</label><input id="from_year" name="from_year" type="number" min="1900" max="2100" required></div>
+    <div><label for="to_year">Til og med år</label><input id="to_year" name="to_year" type="number" min="1900" max="2100" required></div>
+    <div><label for="note">Merknad</label><input id="note" name="note" type="text" placeholder="f.eks. fra årsberetningen 2018"></div>
+  </div>
+  <div class="form-actions"><button>Legg til</button></div>
+</form>
+
+<details class="card" id="historikk"><summary><strong>Alle registrerte verv</strong> <span class="small muted">(<%= terms.length %>) – rett årstall eller slett</span></summary>
+  <div class="table-wrap"><table class="econ-edit">
+    <tr><th>Navn</th><th>Verv</th><th>Fra år</th><th>Til år</th><th>Kilde</th><th></th></tr>
+    <% terms.forEach(t => { %>
+    <tr>
+      <td><%= t.person %></td><td><%= t.label %></td>
+      <td colspan="4">
+        <form method="post" action="/styret/verv/<%= t.id %>" class="inline-form term-form"><%- include('partials/csrf') %>
+          <input name="from_year" type="number" value="<%= t.fromYear || '' %>" class="w-num" aria-label="Fra år" required>
+          <% if (t.current) { %><span class="small">nå</span><% } else { %><input name="to_year" type="number" value="<%= t.toYear %>" class="w-num" aria-label="Til år" required><% } %>
+          <span class="small muted"><%= { auto: 'endring i appen', start: 'registrert ved oppstart', manuell: 'lagt inn for hånd' }[t.source] || t.source %><%= t.note ? ' · ' + t.note : '' %></span>
+          <button class="small secondary" name="action" value="lagre">Lagre</button>
+          <% if (!t.current) { %><button class="small link danger" name="action" value="slett">Slett</button><% } %>
+        </form>
+      </td>
+    </tr>
+    <% }) %>
+  </table></div>
+</details>
+<% } %>
+<%- include('partials/footer') %>

@@ -23,6 +23,8 @@ Alle merkbare endringer i styreappen. Versjonene følger [semantisk versjonering
 
 ### Lagt til
 
+- **Verv gjennom årene** (knapp under Styret): statistikk over styremedlemmer og vervene de har hatt. Viser hvor mange som sitter i styret nå og hvor mange som har sittet tidligere, snitt tid i styret og hvem som har sittet lengst. Per verv: hvem som har det nå, tidligere innehavere med år, og snitt antall år. Per person: alle verv med år, antall år i styret og første år. I tillegg en tabell med styret år for år. Historikken føres automatisk når verv endres (også ved innlesing fra MittDFS), og administrator kan legge inn tidligere år for hånd (også for personer som ikke lenger er i medlemsregisteret), og rette eller slette perioder. Valgkomiteen kan se siden.
+
 - **Skytterlag: medlemsregisteret hentes i sin helhet fra MittDFS.** Med tilvalget «Skytterlag» kan medlemmer ikke legges til eller endres i appen, og kontingent registreres bare ved import. Nye medlemmer og endringer legges inn i MittDFS og hentes med «Importer fra MittDFS». Notater og verv (appens egne opplysninger) kan fortsatt endres. Foreninger uten tilvalget legger inn medlemmer for hånd som før.
 
 - **Medlemsoversikt** (knapp under Medlemmer): antall aktive medlemmer, hvor mange som har betalt kontingent i år, i fjor og ett av de to siste årene, hvor mange som ikke har betalt på to år, og fordeling i skytterklassene (R, ER, J, EJ, 1–5, V55, V65, V73, andre og ikke registrert).

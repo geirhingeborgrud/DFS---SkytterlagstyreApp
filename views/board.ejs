@@ -1,6 +1,7 @@
 <%- include('partials/header') %>
 <div class="page-head"><h1><%= currentUser.role === 'valg' ? 'Styret og utvalg' : 'Styret og tilganger' %></h1>
-  <% if (currentUser.role === 'admin') { %><a class="btn secondary" href="/styret/importer-verv">Les inn styre og utvalg fra MittDFS</a><% } %></div>
+  <span class="actions"><a class="btn secondary" href="/styret/verv">Verv gjennom årene</a>
+  <% if (currentUser.role === 'admin') { %><a class="btn secondary" href="/styret/importer-verv">Les inn styre og utvalg fra MittDFS</a><% } %></span></div>
 <% if (inviteLink) { %>
 <div class="flash <%= inviteLink.sent ? 'ok' : 'warn' %>">
   <% if (inviteLink.sent) { %>Invitasjon sendt til <%= inviteLink.name %>.<% } else { %>E-post ble ikke sendt (SMTP ikke konfigurert). Del lenken med <%= inviteLink.name %> selv:<% } %>

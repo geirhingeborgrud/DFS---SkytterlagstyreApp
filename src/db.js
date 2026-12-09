@@ -42,6 +42,32 @@ CREATE TABLE IF NOT EXISTS member_roles (
   PRIMARY KEY (member_id, role)
 );
 
+-- Vervhistorikk: hvem som har hatt hvilke verv, fra og til dato. Føres automatisk når verv
+-- endres (triggere på member_roles), og administrator kan legge inn tidligere år for hånd.
+CREATE TABLE IF NOT EXISTS role_terms (
+  id        INTEGER PRIMARY KEY,
+  member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+  name      TEXT,                          -- navn når personen ikke er i medlemsregisteret
+  role      TEXT NOT NULL,
+  from_date TEXT,
+  to_date   TEXT,                          -- NULL = har vervet nå
+  source    TEXT NOT NULL DEFAULT 'auto',  -- auto | manuell | start
+  note      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_role_terms ON role_terms(member_id, role, to_date);
+CREATE TRIGGER IF NOT EXISTS trg_role_terms_ins AFTER INSERT ON member_roles BEGIN
+  -- Fjernet og satt på igjen samme dag (f.eks. når verv lagres på nytt): fortsett perioden
+  UPDATE role_terms SET to_date = NULL WHERE member_id = NEW.member_id AND role = NEW.role AND to_date = date('now');
+  INSERT INTO role_terms (member_id, role, from_date, source)
+    SELECT NEW.member_id, NEW.role, date('now'), 'auto'
+    WHERE NOT EXISTS (SELECT 1 FROM role_terms WHERE member_id = NEW.member_id AND role = NEW.role AND to_date IS NULL);
+END;
+CREATE TRIGGER IF NOT EXISTS trg_role_terms_del AFTER DELETE ON member_roles BEGIN
+  UPDATE role_terms SET to_date = date('now') WHERE member_id = OLD.member_id AND role = OLD.role AND to_date IS NULL;
+  -- Satt på og fjernet samme dag: ingen periode
+  DELETE FROM role_terms WHERE member_id = OLD.member_id AND role = OLD.role AND source = 'auto' AND from_date = date('now') AND to_date = date('now');
+END;
+
 CREATE TABLE IF NOT EXISTS users (
   id             INTEGER PRIMARY KEY,
   name           TEXT NOT NULL,
@@ -1034,6 +1060,15 @@ function seed(db) {
         db.prepare('INSERT INTO reminders (text, details, sort, category_id) VALUES (?, ?, ?, ?)').run(text, details, (i + 1) * 10, c ? c.id : null);
       });
       setSetting(db, 'seed_paminnelser_v1', '1');
+    });
+  }
+  // Vervhistorikk: dagens verv blir startpunktet (fra-året kan rettes av administrator)
+  if (!getSetting(db, 'seed_vervhistorikk_v1')) {
+    tx(db, () => {
+      db.prepare(`INSERT INTO role_terms (member_id, role, from_date, source)
+                  SELECT r.member_id, r.role, date('now'), 'start' FROM member_roles r
+                  WHERE NOT EXISTS (SELECT 1 FROM role_terms t WHERE t.member_id = r.member_id AND t.role = r.role AND t.to_date IS NULL)`).run();
+      setSetting(db, 'seed_vervhistorikk_v1', '1');
     });
   }
   // Økonomi: driftskonto og fond i DNB som utgangspunkt (navn og kontonummer kan endres av kasserer)

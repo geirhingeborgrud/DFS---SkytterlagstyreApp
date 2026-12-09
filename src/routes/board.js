@@ -69,6 +69,55 @@ function ensureCommittee(db, name) {
 
 // ---- Utvalg -------------------------------------------------------------------
 
+// ---- Vervhistorikk og statistikk over styremedlemmer ----
+const history = require('../board-history');
+
+router.get('/verv', (req, res) => {
+  const { db } = req.ctx;
+  const members = db.prepare('SELECT id, first_name, last_name, active FROM members ORDER BY active DESC, last_name, first_name').all();
+  res.render('board-history', { title: 'Verv gjennom årene', st: history.stats(db), terms: history.terms(db).reverse(), members });
+});
+
+const yearOk = (v) => (/^\d{4}$/.test(String(v || '').trim()) && Number(v) >= 1900 && Number(v) <= 2100 ? Number(v) : null);
+
+router.post('/verv', requireRole('admin'), (req, res) => {
+  const { db } = req.ctx;
+  const role = BOARD_ROLES[req.body.role] ? req.body.role : null;
+  const from = yearOk(req.body.from_year); const to = yearOk(req.body.to_year);
+  const memberId = int(req.body.member_id) || null;
+  const name = str(req.body.name);
+  if (!role || !from || !to || to < from || (!memberId && !name)) {
+    req.flash('error', 'Velg person (eller skriv navnet), verv, og fra og til år.');
+    return res.redirect('/styret/verv#legg-til');
+  }
+  const m = memberId ? db.prepare('SELECT first_name, last_name FROM members WHERE id = ?').get(memberId) : null;
+  db.prepare("INSERT INTO role_terms (member_id, name, role, from_date, to_date, source, note) VALUES (?, ?, ?, ?, ?, 'manuell', ?)")
+    .run(m ? memberId : null, m ? `${m.first_name} ${m.last_name}` : name, role, `${from}-01-01`, `${to}-12-31`, str(req.body.note));
+  logActivity(db, req.user.id, 'verv-historikk', `${m ? fullName(m) : name}: ${BOARD_ROLES[role]} ${from}–${to}`);
+  req.flash('ok', 'Vervet er lagt til i historikken.');
+  res.redirect('/styret/verv#legg-til');
+});
+
+router.post('/verv/:id', requireRole('admin'), (req, res) => {
+  const { db } = req.ctx;
+  const t = /^\d+$/.test(req.params.id) && db.prepare('SELECT * FROM role_terms WHERE id = ?').get(Number(req.params.id));
+  if (!t) return res.redirect('/styret/verv');
+  if (req.body.action === 'slett') {
+    if (!t.to_date) { req.flash('error', 'Vervet er aktivt. Fjern vervet på medlemmet først.'); return res.redirect('/styret/verv#historikk'); }
+    db.prepare('DELETE FROM role_terms WHERE id = ?').run(t.id);
+    req.flash('ok', 'Slettet fra historikken.');
+    return res.redirect('/styret/verv#historikk');
+  }
+  const from = yearOk(req.body.from_year);
+  const to = t.to_date ? yearOk(req.body.to_year) : null; // aktive verv har ingen sluttdato
+  if (!from || (t.to_date && (!to || to < from))) { req.flash('error', 'Skriv gyldige årstall.'); return res.redirect('/styret/verv#historikk'); }
+  const fromDate = Number(String(t.from_date || '').slice(0, 4)) === from ? t.from_date : `${from}-01-01`;
+  const toDate = t.to_date ? (Number(t.to_date.slice(0, 4)) === to ? t.to_date : `${to}-12-31`) : null;
+  db.prepare('UPDATE role_terms SET from_date = ?, to_date = ? WHERE id = ?').run(fromDate, toDate, t.id);
+  req.flash('ok', 'Lagret.');
+  res.redirect('/styret/verv#historikk');
+});
+
 router.post('/utvalg', requireRole('admin'), (req, res) => {
   const { db } = req.ctx;
   const name = str(req.body.name);

@@ -686,3 +686,6 @@ table.budget-edit input[name$="_sort"] { width: 4rem; }
 .disc-innendors { fill: #8a5cc2; }
 .disc-annet { fill: #8b8f9c; }
 .disc-none { fill: #c4c8d2; }
+table.timeline td, table.timeline th { white-space: nowrap; }
+.term-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.term-form input { margin: 0; }
