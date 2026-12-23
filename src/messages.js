@@ -1,7 +1,9 @@
 'use strict';
-// Meldinger: grupper med saker. Hver sak har en tittel, en tråd og status «Uavklart»/«Avklart».
+// Meldinger: én innboks med saker fra alle gruppene brukeren er med i. Hver sak har en tittel, en tråd
+// og status «Uavklart»/«Avklart», og vises under «Venter på meg», «Uavklart» eller «Alle».
 // Faste grupper: «Styret» og én per utvalg. Medlemmene følger styret og utvalgene automatisk,
-// og flere kan legges til for hånd. Grupper opprettes av administrator og deladministratorer.
+// og flere kan legges til for hånd. Alle i styret (og utvalgsledere) kan opprette egne grupper.
+// Direktemeldinger er en gruppe med to medlemmer (direct = 1).
 const { BOARD_CORE } = require('./helpers');
 
 const BODY_MAX = 8000;
@@ -105,13 +107,30 @@ function managedScopes(db, user) {
   return Object.keys(all).filter((k) => all[k].some((u) => u.id === user.id));
 }
 
+/** Alle i styret kan opprette grupper, i tillegg til deladministratorer. */
 function canCreateGroups(db, user) {
-  return managedScopes(db, user).length > 0;
+  if (!user) return false;
+  return inBoard(db, user) || managedScopes(db, user).length > 0;
+}
+
+/** I styret: administrator, styretilgang eller et verv i styret. */
+function inBoard(db, user) {
+  return user.role === 'admin' || user.role === 'styre' || boardUserIds(db).includes(user.id);
+}
+
+/** Områdene brukeren kan opprette grupper for: alle i styret kan velge alle, andre bare det de styrer. */
+function createScopes(db, user) {
+  if (!canCreateGroups(db, user)) return [];
+  const mine = managedScopes(db, user);
+  const board = inBoard(db, user);
+  return scopes(db).filter((s) => board || mine.includes(s.key));
 }
 
 function canManage(db, user, group) {
   if (!user) return false;
+  if (group.direct) return false;
   if (user.role === 'admin') return true;
+  if (group.kind === 'egen' && group.created_by === user.id) return true;
   return !!group.scope && managedScopes(db, user).includes(group.scope);
 }
 
@@ -122,10 +141,18 @@ function setDeladmin(db, scope, userId, on) {
 
 // ---- Grupper og saker for en bruker ----
 
-/** Gruppene brukeren er med i, med antall saker med uleste meldinger. */
+/** Navnet på gruppen slik brukeren ser den: for direktemeldinger er det navnet på den andre. */
+function displayName(db, group, userId) {
+  if (!group.direct) return group.name;
+  const other = db.prepare('SELECT u.name FROM msg_group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.user_id != ?').get(group.id, userId);
+  return other ? other.name : group.name;
+}
+
+/** Gruppene brukeren er med i, med antall saker med uleste meldinger. Direktemeldinger til slutt. */
 function groupsFor(db, userId) {
-  const groups = db.prepare("SELECT * FROM msg_groups WHERE archived_at IS NULL ORDER BY CASE kind WHEN 'styret' THEN 0 WHEN 'utvalg' THEN 1 ELSE 2 END, name").all();
-  return groups.filter((g) => isMember(db, g, userId)).map((g) => ({ ...g, unread: unreadCases(db, g.id, userId) }));
+  const groups = db.prepare("SELECT * FROM msg_groups WHERE archived_at IS NULL ORDER BY direct, CASE kind WHEN 'styret' THEN 0 WHEN 'utvalg' THEN 1 ELSE 2 END, name").all();
+  return groups.filter((g) => isMember(db, g, userId))
+    .map((g) => ({ ...g, name: displayName(db, g, userId), unread: unreadCases(db, g.id, userId) }));
 }
 
 const UNREAD = `EXISTS (SELECT 1 FROM msg_messages mm WHERE mm.case_id = c.id AND mm.kind = 'melding' AND mm.user_id IS NOT ?
@@ -145,9 +172,63 @@ function cases(db, groupIds, userId, filter = 'alle') {
       (SELECT COUNT(*) FROM msg_messages mm WHERE mm.case_id = c.id AND mm.kind = 'melding') AS count,
       (SELECT u.name FROM msg_messages mm LEFT JOIN users u ON u.id = mm.user_id WHERE mm.case_id = c.id AND mm.kind = 'melding' ORDER BY mm.id DESC LIMIT 1) AS last_name,
       (SELECT mm.body FROM msg_messages mm WHERE mm.case_id = c.id AND mm.kind = 'melding' ORDER BY mm.id DESC LIMIT 1) AS last_body
+    , (SELECT mm.user_id FROM msg_messages mm WHERE mm.case_id = c.id AND mm.kind = 'melding' ORDER BY mm.id DESC LIMIT 1) AS last_user_id,
+      g.direct
     FROM msg_cases c JOIN msg_groups g ON g.id = c.group_id
     WHERE c.group_id IN (${groupIds.map(() => '?').join(',')}) ${where}
     ORDER BY c.last_at DESC, c.id DESC LIMIT 200`).all(...params);
+}
+
+const INBOX_FILTERS = ['venter', 'uavklart', 'alle'];
+
+/** Er brukeren nevnt med @navn (fullt navn eller fornavn) etter sitt eget siste innlegg? */
+function mentionedSince(db, caseId, user) {
+  const first = user.name.split(/\s+/)[0];
+  const rows = db.prepare(`SELECT body FROM msg_messages WHERE case_id = ? AND kind = 'melding' AND user_id IS NOT ?
+                           AND id > COALESCE((SELECT MAX(id) FROM msg_messages WHERE case_id = ? AND user_id = ? AND kind = 'melding'), 0)`)
+    .all(caseId, user.id, caseId, user.id);
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`@(${esc(user.name)}|${esc(first)})(?![\\p{L}\\p{N}])`, 'iu');
+  // «@Kari Hansen» skal ikke treffe Kari Nordmann
+  const others = db.prepare('SELECT name FROM users WHERE id != ?').all(user.id).map((u) => u.name)
+    .filter((n) => n !== user.name && n.toLowerCase().startsWith(`${first.toLowerCase()} `));
+  const other = others.length ? new RegExp(`@(${others.map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
+  return rows.some((r) => re.test(other ? r.body.replace(other, '') : r.body));
+}
+
+/**
+ * Saken venter på brukeren når den er uavklart, noen andre skrev sist, og enten
+ * er noe ulest, brukeren er nevnt med @navn, eller det er en direktemelding.
+ */
+function waitsFor(db, kase, user) {
+  if (kase.status !== 'uavklart' || !kase.last_user_id || kase.last_user_id === user.id) return false;
+  return !!kase.unread || !!kase.direct || mentionedSince(db, kase.id, user);
+}
+
+/** Innboksen: saker fra alle gruppene (eller én), med antall per filter. Saken som er åpen (openId), blir stående i listen. */
+function inbox(db, user, { filter = 'venter', groups, groupIds, openId = null }) {
+  if (!groupIds.length) return { list: [], counts: { venter: 0, uavklart: 0, alle: 0 } };
+  const names = new Map(groups.map((g) => [g.id, g.name]));
+  const count = (status) => db.prepare(`SELECT COUNT(*) AS n FROM msg_cases WHERE group_id IN (${groupIds.map(() => '?').join(',')}) ${status ? "AND status = 'uavklart'" : ''}`).get(...groupIds).n;
+  const open = cases(db, groupIds, user.id, 'uavklart');
+  const waiting = open.filter((c) => waitsFor(db, c, user));
+  const list = filter === 'venter' ? open.filter((c) => waiting.includes(c) || c.id === openId)
+    : filter === 'uavklart' ? open : cases(db, groupIds, user.id, 'alle');
+  return { list: list.map((c) => ({ ...c, group_name: names.get(c.group_id) || c.group_name })), counts: { venter: waiting.length, uavklart: count(true), alle: count(false) } };
+}
+
+/** Direktemelding mellom to personer: samme samtale brukes hver gang. */
+function directGroup(db, userId, otherId) {
+  const found = db.prepare(`SELECT g.* FROM msg_groups g WHERE g.direct = 1
+    AND (SELECT COUNT(*) FROM msg_group_members m WHERE m.group_id = g.id) = 2
+    AND EXISTS (SELECT 1 FROM msg_group_members m WHERE m.group_id = g.id AND m.user_id = ?)
+    AND EXISTS (SELECT 1 FROM msg_group_members m WHERE m.group_id = g.id AND m.user_id = ?)`).get(userId, otherId);
+  if (found) return found;
+  const names = db.prepare('SELECT name FROM users WHERE id IN (?, ?) ORDER BY name').all(userId, otherId).map((u) => u.name);
+  const id = Number(db.prepare("INSERT INTO msg_groups (name, kind, direct, created_by) VALUES (?, 'egen', 1, ?)").run(names.join(' og '), userId).lastInsertRowid);
+  const ins = db.prepare('INSERT INTO msg_group_members (group_id, user_id) VALUES (?, ?)');
+  ins.run(id, userId); ins.run(id, otherId);
+  return db.prepare('SELECT * FROM msg_groups WHERE id = ?').get(id);
 }
 
 function thread(db, caseId) {
@@ -213,6 +294,7 @@ function createCase(db, { group, userId, title, body, files }) {
 module.exports = {
   BODY_MAX, TITLE_MAX, STATUS,
   boardUserIds, committeeUserIds, memberIds, members, isMember, ensureAutoGroups,
-  scopes, deladmins, managedScopes, canCreateGroups, canManage, setDeladmin,
+  scopes, deladmins, managedScopes, canCreateGroups, createScopes, canManage, setDeladmin,
+  displayName, INBOX_FILTERS, inbox, waitsFor, directGroup, excerpt,
   groupsFor, unreadCases, cases, thread, markRead, addMessage, addSystem, createCase,
 };

@@ -536,16 +536,16 @@ table.econ-edit .w-num { width: 5.5rem; min-width: 0; }
 .notify-more summary { cursor: pointer; color: var(--navy); font-size: .9rem; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .3rem 1rem; margin-top: .5rem; }
 
-/* ---- Meldinger: grupper | saker | sak ---- */
-.msgr { display: grid; grid-template-columns: 200px minmax(0, 320px) minmax(0, 1fr); gap: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; min-height: 72vh; overflow: hidden; }
+/* ---- Meldinger: innboks | sak ---- */
+.msgr { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; min-height: 72vh; overflow: hidden; }
 .msgr-col { padding: .9rem 1rem; border-right: 1px solid var(--border); }
 .msgr-col:last-child { border-right: 0; }
-.msgr-groups h1 { font-size: 1.35rem; margin: 0 0 .7rem; }
-.g-list { display: flex; flex-direction: column; margin: 0 -1rem .8rem; }
-.g-link { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 1rem; color: var(--text); text-decoration: none; }
-.g-link:hover { background: var(--bg); }
-.g-link.on { background: color-mix(in srgb, var(--navy) 12%, transparent); box-shadow: inset 3px 0 0 var(--navy); font-weight: 600; }
-.g-link .n, .case-top .n { background: var(--red); color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 700; padding: 0 .45rem; line-height: 1.15rem; }
+.msgr-cases h1 { font-size: 1.35rem; margin: 0; }
+.grp-filter { margin: 0 0 .4rem; }
+.grp-filter > summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
+.grp-filter > summary strong { color: var(--text); }
+.grp-filter .chip span { color: inherit; opacity: 1; }
+.chip .n { background: var(--red); color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 700; padding: 0 .45rem; line-height: 1.15rem; }
 .col-head h2 { margin: .1rem 0 .3rem; font-size: 1.15rem; }
 .col-head .back { display: none; font-size: .9rem; }
 .members summary { cursor: pointer; color: var(--muted); }
@@ -584,18 +584,13 @@ table.econ-edit .w-num { width: 5.5rem; min-width: 0; }
 .th-empty { color: var(--muted); padding: 2rem 1rem; text-align: center; }
 .deladmin { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .inline-form { display: inline-flex; gap: .4rem; align-items: center; margin: 0; }
-@media (max-width: 1100px) { .msgr { grid-template-columns: 180px minmax(0, 280px) minmax(0, 1fr); } }
+@media (max-width: 1100px) { .msgr { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); } }
 /* Mobil og nettbrett: én kolonne om gangen */
 @media (max-width: 860px) {
   .msgr { display: block; border: 0; background: transparent; min-height: 0; }
   .msgr-col { border: 0; padding: 0; }
-  .msgr[data-level="groups"] .msgr-thread { display: none; }
-  .msgr[data-level="cases"] .msgr-groups, .msgr[data-level="cases"] .msgr-thread { display: none; }
-  .msgr[data-level="thread"] .msgr-groups, .msgr[data-level="thread"] .msgr-cases { display: none; }
-  .msgr:not([data-level="groups"]) .col-head .back { display: inline-block; margin-bottom: .2rem; }
-  .g-list { margin: 0 0 .8rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .g-link { padding: .8rem 1rem; border-top: 1px solid var(--border); }
-  .g-link:first-child { border-top: 0; }
+  .msgr[data-level="inbox"] .msgr-thread, .msgr[data-level="thread"] .msgr-cases { display: none; }
+  .msgr .col-head .back { display: inline-block; margin-bottom: .2rem; }
   .case-list { margin: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   .case-list li:first-child .case-row { border-top: 0; }
   .msgr-thread { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem; }

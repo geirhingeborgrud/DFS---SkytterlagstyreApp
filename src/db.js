@@ -999,6 +999,7 @@ function migrate(db) {
   addCols('meetings', [['chair', 'TEXT'], ['secretary', 'TEXT']]);
   addCols('reminders', [['responsible', 'TEXT']]); // ansvarlige verv, kommaseparert (f.eks. «styreleder,nestleder»)
   addCols('competitions', [['discipline', 'TEXT']]); // bane, felt, skogslop … (se src/member-stats.js)
+  addCols('msg_groups', [['direct', 'INTEGER NOT NULL DEFAULT 0']]); // 1 = direktemelding mellom to personer
   addCols('notifications', [['case_id', 'INTEGER REFERENCES msg_cases(id) ON DELETE CASCADE']]); // varsel om melding i en sak
   // v1.12.0: oppgaver kan ha kategori i arbeidsloggen
   if (!db.prepare('PRAGMA table_info(tasks)').all().some((c) => c.name === 'category_id')) {
