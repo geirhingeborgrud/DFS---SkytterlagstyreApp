@@ -20,7 +20,7 @@
     "express": "^5.3.0",
     "express-session": "^1.19.0",
     "multer": "^2.5.0",
-    "nodemailer": "^10.6.0",
+    "nodemailer": "^10.6.8",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "1.5.4"
   }
