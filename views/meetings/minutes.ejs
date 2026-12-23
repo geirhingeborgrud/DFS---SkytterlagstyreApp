@@ -1,22 +1,37 @@
 <%- include('../partials/head') %>
 <body>
-<div class="print-page">
+<div class="print-page minutes">
   <p class="no-print"><a href="<%= base %>/<%= meeting.id %>">← Tilbake</a> · <a href="#" data-print>Skriv ut / lagre som PDF</a></p>
+  <%- include('doc-head') %>
   <h1>Protokoll – <%= meeting.title %></h1>
-  <p><strong><%= clubName %></strong><br>
-  Tid: <%= fmtLocal(meeting.starts_at) %><br>
-  Sted: <%= [meeting.location, meeting.meet_url ? 'Google Meet' : null].filter(Boolean).join(' / ') || '–' %></p>
-  <% if (attendees.length) { %><p>Innkalt: <%= attendees.map(a => a.name).join(', ') %></p><% } %>
+  <table class="minutes-head">
+    <tr><th>Tid</th><td><%= fmtLocal(meeting.starts_at) %><%= meeting.ends_at ? '–' + fmtLocal(meeting.ends_at).split(' ').pop() : '' %></td></tr>
+    <tr><th>Sted</th><td><%= [meeting.location, meeting.meet_url ? 'Google Meet' : null].filter(Boolean).join(' / ') || '–' %></td></tr>
+    <% const who = (list) => list.map(p => p.name + (p.role ? ' (' + p.role + ')' : '')).join(', '); %>
+    <% const presentMembers = people.present.filter(p => !p.guest), presentGuests = people.present.filter(p => p.guest); %>
+    <% if (presentMembers.length) { %><tr><th>Til stede</th><td><%= who(presentMembers) %></td></tr><% } %>
+    <% if (people.absent.length) { %><tr><th>Forfall</th><td><%= who(people.absent) %></td></tr><% } %>
+    <% if (presentGuests.length) { %><tr><th>Andre til stede</th><td><%= who(presentGuests) %></td></tr><% } %>
+    <% if (people.invited.length) { %><tr><th>Innkalt</th><td><%= who(people.invited) %></td></tr><% } %>
+    <% if (meeting.chair) { %><tr><th>Møteleder</th><td><%= meeting.chair %></td></tr><% } %>
+    <% if (meeting.secretary) { %><tr><th>Referent</th><td><%= meeting.secretary %></td></tr><% } %>
+  </table>
   <% if (meeting.notes) { %><p class="pre"><%= meeting.notes %></p><% } %>
   <% items.forEach(it => { %>
     <h3>Sak <%= caseNo(it) %> <%= it.title %></h3>
+    <p class="small muted"><%= KINDS[it.kind] || 'Sak' %></p>
     <% if (it.description) { %><p class="pre"><%= it.description %></p><% } %>
-    <p class="pre"><strong>Vedtak:</strong> <%= it.decision || '' %></p>
+    <%- include('auto', { it }) %>
+    <% if (it.decision || it.kind === 'vedtak' || it.kind === 'fast') { %><p class="pre"><strong>Vedtak:</strong> <%= it.decision || '' %></p><% } %>
+    <% if (it.responsible) { %><p class="small">Ansvarlig: <%= it.responsible %><%= it.due_date ? ' · frist ' + fmtDate(it.due_date) : '' %></p><% } %>
   <% }) %>
   <% if (tasks.length) { %>
   <h3>Oppfølging</h3>
   <ul><% tasks.forEach(t => { %><li><%= t.title %><%= t.assignee_name ? ' – ' + t.assignee_name : '' %><%= t.due_date ? ' (frist ' + fmtDate(t.due_date) + ')' : '' %></li><% }) %></ul>
   <% } %>
-  <p class="sign">Referent: ______________________</p>
+  <div class="sign-row">
+    <div><div class="sign-line"></div><%= meeting.chair || 'Møteleder' %></div>
+    <div><div class="sign-line"></div><%= meeting.secretary || 'Referent' %></div>
+  </div>
 </div>
 </body></html>

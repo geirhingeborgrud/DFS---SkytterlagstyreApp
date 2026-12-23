@@ -8,7 +8,7 @@
     <% if (!participants.length) { %><p class="empty">Ingen påmeldt.</p><% } %>
     <div class="table-wrap"><table>
       <% participants.forEach(p => { %>
-      <tr><td><a href="/medlemmer/<%= p.member_id %>"><%= p.first_name %> <%= p.last_name %></a><div class="small muted"><%= p.shooter_id || '' %></div></td>
+      <tr><td><a href="/medlemmer/<%= p.member_id %>"><%= p.first_name %> <%= p.last_name %></a><% if (useShooterId) { %><div class=\"small muted\"><%= p.shooter_id || '' %></div><% } %></td>
         <td><% if (canWrite) { %><form method="post" action="/stevner/<%= competition.id %>/deltakere/<%= p.member_id %>" class="actions"><%- include('../partials/csrf') %>
           <input name="class" value="<%= p.class || p.member_class || '' %>" placeholder="Klasse" size="5"><input name="result" value="<%= p.result || '' %>" placeholder="Resultat">
           <button class="small">Lagre</button><button class="link small danger" name="remove" value="1">Fjern</button></form>

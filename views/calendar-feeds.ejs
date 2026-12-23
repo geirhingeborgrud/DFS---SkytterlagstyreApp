@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+<h1>Kalendere fra Outlook og Google</h1>
+<p class="muted">Hendelser fra <%= orgWord.defGen %> Outlook-kalender (eller Google/Apple) vises i kalenderen og på forsiden. De hentes hver time, og endres der de ble laget.</p>
+<div class="card">
+  <h2>Slik finner du lenken i Outlook</h2>
+  <ol class="small">
+    <li>Åpne Outlook på nett (outlook.office.com eller outlook.live.com) og logg inn med <%= orgWord.defGen %> konto.</li>
+    <li>Velg Innstillinger (tannhjulet) → <strong>Kalender</strong> → <strong>Delte kalendere</strong>.</li>
+    <li>Under «Publiser en kalender»: velg kalenderen, velg <strong>Kan vise alle detaljer</strong> (eller «Kan vise titler og steder»), og trykk <strong>Publiser</strong>.</li>
+    <li>Kopier <strong>ICS</strong>-lenken (ikke HTML-lenken) og lim den inn under.</li>
+  </ol>
+  <p class="small muted">Google Kalender: Innstillinger for kalenderen → «Hemmelig adresse i iCal-format». Lenken gir lesetilgang til kalenderen – del den ikke med andre.</p>
+  <form method="post" action="/kalender/outlook"><%- include('partials/csrf') %>
+    <div class="row">
+      <div><label for="name">Navn</label><input id="name" name="name" type="text" value="Outlook" maxlength="60"></div>
+      <div class="grow-3"><label for="url">ICS-lenke</label><input id="url" name="url" type="url" required placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics"></div>
+    </div>
+    <div class="form-actions"><button>Legg til og hent</button></div>
+  </form>
+</div>
+<div class="card">
+  <h2>Kalendere</h2>
+  <% if (!feeds.length) { %><p class="empty">Ingen kalendere lagt til ennå.</p><% } %>
+  <ul class="list">
+  <% feeds.forEach(f => { %>
+    <li><span><strong><%= f.name %></strong><%= f.active ? '' : ' (skjult)' %><br>
+      <span class="small <%= f.last_error ? 'warn-text' : 'muted' %>"><%= f.last_error ? 'Feil: ' + f.last_error : (f.last_sync_at ? (f.event_count + ' hendelser · hentet ' + fmtDateTime(f.last_sync_at)) : 'Ikke hentet ennå') %></span></span>
+      <span class="actions">
+        <form method="post" action="/kalender/outlook/<%= f.id %>/hent" class="inline-form"><%- include('partials/csrf') %><button class="small secondary">Hent nå</button></form>
+        <form method="post" action="/kalender/outlook/<%= f.id %>" class="inline-form"><%- include('partials/csrf') %><input type="hidden" name="name" value="<%= f.name %>"><input type="hidden" name="active" value="<%= f.active ? '0' : '1' %>"><button class="small link"><%= f.active ? 'Skjul' : 'Vis' %></button></form>
+        <form method="post" action="/kalender/outlook/<%= f.id %>/slett" class="inline-form" data-confirm="Fjerne «<%= f.name %>»? Hendelsene derfra forsvinner fra kalenderen (ikke fra Outlook)."><%- include('partials/csrf') %><button class="small link danger">Fjern</button></form>
+      </span>
+    </li>
+  <% }) %>
+  </ul>
+</div>
+<%- include('partials/footer') %>

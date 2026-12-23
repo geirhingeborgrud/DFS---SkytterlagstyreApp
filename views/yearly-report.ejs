@@ -1,0 +1,13 @@
+<%- include('partials/head') %>
+<body>
+<div class="print-page">
+  <p class="no-print"><a href="<%= currentUser.role === 'valg' ? '/arsdokumenter/beretning/valgkomite' : '/arsdokumenter?ar=' + year %>">← Tilbake</a> · <a href="#" data-print>Skriv ut / lagre som PDF</a></p>
+  <% blocks.forEach(b => { %>
+    <% if (b.h1) { %><h1><%= b.h1 %></h1>
+    <% } else if (b.h2) { %><h2><%= b.h2 %></h2>
+    <% } else if (b.li) { %><ul class="tight"><li><%= b.li %></li></ul>
+    <% } else if (b.note) { %><p class="small muted"><em><%= b.note %></em></p>
+    <% } else if (b.p != null) { %><p class="letter"><%= b.p %></p><% } %>
+  <% }) %>
+</div>
+</body></html>

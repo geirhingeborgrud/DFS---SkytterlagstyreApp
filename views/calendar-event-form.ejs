@@ -1,0 +1,35 @@
+<%- include('partials/header') %>
+<h1><%= e.id ? 'Rediger hendelse' : 'Ny hendelse' %></h1>
+<% if (locals.error) { %><p class="flash error"><%= error %></p><% } %>
+<form class="card" method="post" action="<%= e.id ? '/kalender/hendelse/' + e.id + '/rediger' : '/kalender/ny' %>">
+  <%- include('partials/csrf') %>
+  <label for="title">Tittel</label>
+  <input id="title" name="title" type="text" required maxlength="200" value="<%= e.title || '' %>" placeholder="f.eks. Dugnad på banen">
+  <label class="check"><input type="checkbox" name="all_day" value="1" id="all_day" <%= e.all_day ? 'checked' : '' %>> Hele dagen</label>
+  <div class="row">
+    <div><label for="start_date">Fra dato</label><input id="start_date" name="start_date" type="date" required value="<%= e.start_date || '' %>"></div>
+    <div><label for="start_time">Klokken</label><input id="start_time" name="start_time" type="time" value="<%= e.start_time || '' %>"></div>
+    <div><label for="end_date">Til dato</label><input id="end_date" name="end_date" type="date" value="<%= e.end_date || '' %>"></div>
+    <div><label for="end_time">Klokken</label><input id="end_time" name="end_time" type="time" value="<%= e.end_time || '' %>"></div>
+  </div>
+  <p class="small muted">Ved «Hele dagen» brukes bare datoene.</p>
+  <div class="row">
+    <div><label for="location">Sted</label><input id="location" name="location" type="text" value="<%= e.location || '' %>" placeholder="f.eks. Klubbhuset"></div>
+    <div><label for="meet_url">Videomøte (valgfritt)</label><input id="meet_url" name="meet_url" type="url" value="<%= e.meet_url || '' %>" placeholder="https://meet.google.com/… eller Teams-lenke"></div>
+  </div>
+  <label for="description">Beskrivelse</label>
+  <textarea id="description" name="description"><%= e.description || '' %></textarea>
+
+  <fieldset class="people-pick">
+    <legend>Ansvarlige</legend>
+    <p class="small muted">De ansvarlige får e-post med kalenderfil når de settes på hendelsen, når den endres eller avlyses, og påminnelse 3 uker og 1 uke før – samme regel som for frister og faste oppgaver.</p>
+    <div class="people-grid">
+    <% users.forEach(u => { %>
+      <label class="check"><input type="checkbox" name="people" value="<%= u.id %>" <%= (e.people || []).includes(u.id) ? 'checked' : '' %>> <%= u.name %><% if (!u.email) { %> <span class="small muted">(ingen e-post)</span><% } %></label>
+    <% }) %>
+    </div>
+  </fieldset>
+  <label class="check"><input type="checkbox" name="notify" value="1" checked> Send e-post til de ansvarlige nå</label>
+  <div class="form-actions"><button>Lagre</button><a class="btn secondary" href="<%= e.id ? '/kalender/hendelse/' + e.id : '/kalender' %>">Avbryt</a></div>
+</form>
+<%- include('partials/footer') %>

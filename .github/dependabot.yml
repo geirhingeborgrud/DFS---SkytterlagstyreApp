@@ -1,0 +1,22 @@
+# Dependabot: varsler og lager pull requests når programbibliotekene har sikkerhetsoppdateringer
+# eller nye versjoner. Sikkerhetsoppdateringer kommer så snart de er kjent; vanlige oppdateringer ukentlig.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Oslo
+    open-pull-requests-limit: 5
+    labels: [avhengigheter]
+    commit-message:
+      prefix: "Avhengigheter"
+    groups:
+      mindre-oppdateringer:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

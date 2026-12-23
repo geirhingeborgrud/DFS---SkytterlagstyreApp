@@ -1,0 +1,28 @@
+<%# Nøkkeltall for økonomien (variant B). Parametre: o (economy.overview), kr %>
+<% const s = o.summary; %>
+<div class="econ-tiles">
+  <a class="tile" href="/okonomi#saldo">
+    <span class="tile-label">Saldo bank og fond</span>
+    <span class="tile-value"><%= kr(o.total) %></span>
+    <span class="tile-sub"><%= o.totalDate ? 'per ' + fmtDate(o.totalDate) : 'ikke registrert' %></span>
+  </a>
+  <a class="tile" href="/okonomi#resultat">
+    <span class="tile-label">Resultat hittil i år</span>
+    <span class="tile-value <%= s && s.result < 0 ? 'neg' : '' %>"><%= s ? kr(s.result) : '–' %></span>
+    <span class="tile-sub"><% if (s && s.prev && s.prev.result != null) { %>i fjor: <%= kr(s.prev.result) %><% } else if (s) { %>per <%= fmtDate(s.asOf) %><% } else { %>ikke registrert<% } %></span>
+  </a>
+  <a class="tile <%= o.overdue.inn.length || o.overdue.ut.length ? 'tile-warn' : '' %>" href="/okonomi#ubetalt">
+    <span class="tile-label">Ubetalte fakturaer</span>
+    <span class="tile-value small-value">Inn <%= kr(o.unpaid.innSum) %><br>Ut <%= kr(o.unpaid.utSum) %></span>
+    <span class="tile-sub"><% if (o.overdue.inn.length || o.overdue.ut.length) { %><span class="overdue"><%= o.overdue.inn.length + o.overdue.ut.length %> forfalt</span><% } else { %>ingen forfalte<% } %></span>
+  </a>
+  <a class="tile" href="/okonomi#forfall">
+    <span class="tile-label">Forfaller neste 3 mnd</span>
+    <span class="tile-value small-value">Inn <%= kr(o.next3.reduce((n, m) => n + m.inn, 0)) %><br>Ut <%= kr(o.next3.reduce((n, m) => n + m.ut, 0)) %></span>
+    <span class="tile-sub"><%= o.next3[0].label %>–<%= o.next3[2].label %></span>
+  </a>
+</div>
+<p class="small muted econ-source">
+  <% if (o.system.integrated && o.lastSync) { %>Hentet fra <%= o.system.name %> <%= fmtDateTime(o.lastSync) %>.<% } else if (o.hasData) { %>Ført inn av kasserer.<% } else { %>Ingen tall ennå.<% } %>
+  <% if (o.syncError) { %><span class="warn-text">Siste henting feilet: <%= o.syncError %></span><% } %>
+</p>

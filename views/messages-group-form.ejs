@@ -1,0 +1,35 @@
+<%- include('partials/header') %>
+<p class="small"><a href="/meldinger/grupper">← Grupper</a></p>
+<div class="page-head"><h1><%= group.name %></h1></div>
+<p class="muted small">Hører til: <%= scopeName %><%= group.kind !== 'egen' ? ' · Fast gruppe' : '' %><%= group.archived_at ? ' · Arkivert' : '' %></p>
+<form class="card" method="post" action="/meldinger/grupper/<%= group.id %>">
+  <%- include('partials/csrf') %>
+  <% if (group.kind === 'egen') { %>
+  <div class="row">
+    <div><label for="g-navn">Navn</label><input id="g-navn" name="name" type="text" maxlength="80" value="<%= group.name %>" required></div>
+    <div><label for="g-beskrivelse">Beskrivelse</label><input id="g-beskrivelse" name="description" type="text" value="<%= group.description || '' %>"></div>
+  </div>
+  <% } else { %>
+  <p><%= group.description %> Navnet følger <%= group.kind === 'styret' ? 'styret' : 'utvalget' %>.</p>
+  <% } %>
+  <h2>Medlemmer</h2>
+  <% const auto = members.filter(m => m.auto); const manual = new Set(members.filter(m => !m.auto).map(m => m.id)); %>
+  <% if (group.kind !== 'egen') { %>
+  <p class="small">Med automatisk (verv i <%= group.kind === 'styret' ? 'styret' : 'utvalget' %>): <%= auto.length ? auto.map(m => m.name).join(', ') : 'ingen' %></p>
+  <p class="small muted">Kryss av for andre som også skal være med:</p>
+  <% } %>
+  <div class="check-grid">
+    <% users.filter(u => !auto.some(a => a.id === u.id)).forEach(u => { %>
+    <label class="inline"><input type="checkbox" name="members" value="<%= u.id %>" <%= manual.has(u.id) ? 'checked' : '' %>> <%= u.name %></label>
+    <% }) %>
+  </div>
+  <div class="form-actions"><button>Lagre</button></div>
+</form>
+<% if (group.kind === 'egen') { %>
+<form class="card" method="post" action="/meldinger/grupper/<%= group.id %>" <%= group.archived_at ? '' : 'data-confirm="Arkivere gruppen? Sakene blir tatt vare på, men gruppen vises ikke lenger."' %>>
+  <%- include('partials/csrf') %><input type="hidden" name="action" value="arkiver">
+  <p class="small muted"><%= group.archived_at ? 'Gruppen er arkivert.' : 'Arkiverte grupper vises ikke under Meldinger. Sakene blir tatt vare på.' %></p>
+  <button class="secondary small"><%= group.archived_at ? 'Ta i bruk igjen' : 'Arkiver gruppen' %></button>
+</form>
+<% } %>
+<%- include('partials/footer') %>

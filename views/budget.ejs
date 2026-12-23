@@ -1,0 +1,123 @@
+<%- include('partials/header') %>
+<% const editor = hasBoardRole('kasserer', 'styreleder'); const pctTxt = (p) => p == null ? '' : Math.round(p * 100) + ' %'; %>
+<div class="page-head"><h1>Økonomi</h1>
+  <span class="actions">
+    <% if (editor && rep) { %><a class="btn" href="/okonomi/budsjett/<%= year %>/rediger">Rediger budsjett</a><% } %>
+  </span>
+</div>
+<%- include('partials/econ-tabs', { active: 'budsjett' }) %>
+
+<div class="budget-head">
+  <h2>Budsjett <%= period.name %></h2>
+  <div class="chips" aria-label="Regnskapsår">
+    <% nav.yearsShown.forEach(y => { %><a class="chip <%= y.year === year ? 'on' : '' %> <%= y.exists ? '' : 'zero' %>" href="/okonomi/budsjett/<%= y.year %>"><%= y.name %></a><% }) %>
+    <% if (!nav.yearsShown.some(y => y.year === nav.cur + 1)) { %><a class="chip zero" href="/okonomi/budsjett/<%= nav.cur + 1 %>">+ <%= period.calendar ? nav.cur + 1 : (nav.cur) + '/' + String(nav.cur + 1).slice(2) %></a><% } %>
+  </div>
+</div>
+
+<% if (!rep) { %>
+<div class="card">
+  <p>Det er ikke laget budsjett for regnskapsåret <%= period.name %> (<%= period.label %>).</p>
+  <% if (editor) { %>
+  <form method="post" action="/okonomi/budsjett/ny"><%- include('partials/csrf') %>
+    <input type="hidden" name="year" value="<%= year %>">
+    <fieldset class="plain"><legend>Start fra</legend>
+      <label class="check"><input type="radio" name="from" value="mal" checked> Vanlige poster for et skytterlag (beløp fylles inn)</label>
+      <% if (prevExists) { %><label class="check"><input type="radio" name="from" value="kopi"> Fjorårets budsjett</label><% } %>
+      <% if (prevLedger) { %><label class="check"><input type="radio" name="from" value="regnskap"> Fjorårets regnskap fra Tripletex (beløp avrundet til nærmeste hundre)</label><% } %>
+    </fieldset>
+    <div class="form-actions"><button>Lag budsjett</button></div>
+  </form>
+  <% } else { %><p class="small muted">Kasserer eller styreleder lager budsjettet.</p><% } %>
+</div>
+<% } else { const b = rep.budget; %>
+
+<p class="budget-meta">
+  <span class="pill <%= b.status === 'vedtatt' ? 'ok' : '' %>"><%= b.status === 'vedtatt' ? 'Vedtatt' + (b.approved_on ? ' ' + fmtDate(b.approved_on) : '') : 'Utkast' %></span>
+  <span class="small muted">
+    <% if (rep.fromLedger) { %>Regnskap fra Tripletex<%= rep.lastSync ? ' ' + fmtDateTime(rep.lastSync) : '' %>.
+    <% } else if (b.actual_as_of) { %>Regnskap ført inn per <%= fmtDate(b.actual_as_of) %>.
+    <% } else { %>Regnskapstall er ikke ført inn ennå.<% } %>
+  </span>
+</p>
+<div class="year-progress">
+  <span class="small muted"><%= fmtDate(period.from) %></span>
+  <svg class="bbar thin" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="bb-track" width="100" height="10" rx="2"/><rect class="bb-year" width="<%= (rep.frac * 100).toFixed(1) %>" height="10" rx="2"/></svg>
+  <span class="small muted"><%= fmtDate(period.to) %></span>
+  <span class="small"><strong><%= Math.round(rep.frac * 100) %> %</strong> av året er gått</span>
+</div>
+
+<div class="econ-tiles">
+  <% [['Inntekter', rep.inn], ['Kostnader', rep.ut]].forEach(([label, g]) => { const p = g.actual != null && g.budget ? g.actual / g.budget : null; %>
+  <div class="tile">
+    <span class="tile-label"><%= label %></span>
+    <span class="tile-value"><%= g.actual != null ? kr(g.actual) : '–' %></span>
+    <span class="tile-sub"><%= p != null ? pctTxt(p) + ' av ' : 'budsjett ' %><%= kr(g.budget) %></span>
+    <%- include('partials/budget-bar', { pct: p, frac: rep.frac, state: label === 'Kostnader' && p > 1 ? 'over' : '' }) %>
+  </div>
+  <% }) %>
+  <div class="tile">
+    <span class="tile-label">Resultat hittil</span>
+    <span class="tile-value <%= rep.result.actual < 0 ? 'neg' : '' %>"><%= rep.result.actual != null ? kr(rep.result.actual, { sign: true }) : '–' %></span>
+    <span class="tile-sub">budsjett for året <%= kr(rep.result.budget, { sign: true }) %></span>
+  </div>
+  <div class="tile <%= rep.leftToSpend < 0 ? 'tile-warn' : '' %>">
+    <span class="tile-label">Igjen å bruke</span>
+    <span class="tile-value <%= rep.leftToSpend < 0 ? 'neg' : '' %>"><%= rep.leftToSpend != null ? kr(rep.leftToSpend) : '–' %></span>
+    <span class="tile-sub">av kostnadsbudsjettet</span>
+  </div>
+</div>
+
+<% if (rep.over.length) { %>
+<p class="flash error"><strong><%= rep.over.length === 1 ? '1 post er' : rep.over.length + ' poster er' %> over budsjett:</strong>
+  <%= rep.over.map(o => o.name + ' (+' + kr(o.actual - o.amount).replace(/\s*kr$/, '') + ' kr)').join(', ') %>.</p>
+<% } %>
+
+<% [rep.inn, rep.ut].forEach(g => { const income = g.kind === 'inntekt'; %>
+<section class="card budget-group">
+  <div class="bg-head"><h2><%= g.label %></h2><span class="small muted num"><%= g.actual != null ? kr(g.actual) + ' av ' : '' %><%= kr(g.budget) %></span></div>
+  <% if (!g.rows.length && !g.other.length) { %><p class="empty">Ingen poster.</p><% } else { %>
+  <div class="brows" role="table" aria-label="<%= g.label %>">
+    <div class="brow bh" role="row"><span role="columnheader">Post</span><span role="columnheader" class="bcell">Brukt av budsjett</span><span role="columnheader" class="v">Budsjett</span><span role="columnheader" class="v">Regnskap</span><span role="columnheader" class="v"><%= income ? 'Mangler' : 'Igjen' %></span><% if (rep.hasPrev) { %><span role="columnheader" class="v prevcol">I fjor</span><% } %></div>
+    <% g.rows.forEach(l => { %>
+    <a class="brow" role="row" href="/okonomi/budsjett/<%= year %>/post/<%= l.id %>">
+      <span role="cell" class="nm"><%= l.name %><span class="acct"><%= l.accounts ? 'Konto ' + l.accounts : 'Ingen konto valgt' %></span></span>
+      <span role="cell" class="bcell"><%- include('partials/budget-bar', { pct: l.pct, frac: rep.frac, state: l.state }) %><span class="bpct <%= l.state %>"><%= pctTxt(l.pct) %></span></span>
+      <span role="cell" class="v num"><%= kr(l.amount).replace(/\s*kr$/, '') %></span>
+      <span role="cell" class="v num"><%= l.actual != null ? kr(l.actual).replace(/\s*kr$/, '') : '–' %></span>
+      <span role="cell" class="v num <%= !income && l.left < 0 ? 'neg' : '' %>"><% if (l.left == null) { %>–<% } else if (income) { %><%= l.left > 0 ? kr(l.left).replace(/\s*kr$/, '') : '+' + kr(-l.left).replace(/\s*kr$/, '') + ' over' %><% } else { %><%= kr(l.left).replace(/\s*kr$/, '') %><% } %></span>
+      <% if (rep.hasPrev) { %><span role="cell" class="v num muted prevcol"><%= l.prev != null ? kr(l.prev).replace(/\s*kr$/, '') : '–' %></span><% } %>
+    </a>
+    <% }) %>
+    <% if (g.other.length) { %>
+    <details class="brow-other">
+      <summary class="brow" role="row"><span role="cell" class="nm">Ikke i budsjettet<span class="acct"><%= g.other.length %> konto<%= g.other.length === 1 ? '' : 'er' %> uten post – vis</span></span><span class="bcell"></span><span class="v"></span><span class="v num"><%= kr(g.otherSum).replace(/\s*kr$/, '') %></span><span class="v"></span><% if (rep.hasPrev) { %><span class="v prevcol"></span><% } %></summary>
+      <ul class="small">
+        <% g.other.forEach(o => { %><li><%= o.account %> <%= o.name || '' %>: <%= kr(o.amount) %></li><% }) %>
+      </ul>
+      <% if (editor) { %><p class="small muted">Legg kontoene til en post under «Rediger budsjett», så telles de der.</p><% } %>
+    </details>
+    <% } %>
+  </div>
+  <% } %>
+</section>
+<% }) %>
+
+<p class="legend small muted">
+  <span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><rect class="bb-fill" width="14" height="10" rx="2"/></svg> Brukt eller inntektsført</span>
+  <span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><rect class="bb-fill over" width="14" height="10" rx="2"/></svg> Over budsjett</span>
+  <span><svg class="sw" viewBox="0 0 14 10" aria-hidden="true"><rect class="bb-fill etter" width="14" height="10" rx="2"/></svg> Inntekt som henger etter</span>
+  <span><svg class="sw" viewBox="0 0 4 10" aria-hidden="true"><rect class="bb-tickfill" width="2" height="10"/></svg> Der posten burde være nå med jevn fordeling (<%= Math.round(rep.frac * 100) %> %)</span>
+</p>
+<p class="small muted">Trykk på en post for å se den måned for måned<%= rep.fromLedger ? '' : ' (krever Tripletex)' %>.</p>
+
+<% if (b.note) { %><div class="card"><h2>Merknad</h2><p class="pre"><%= b.note %></p></div><% } %>
+<% if (changes.length) { %>
+<details class="card"><summary><strong>Endringer etter vedtak</strong> <span class="small muted">(<%= changes.length %>)</span></summary>
+  <ul class="small">
+    <% changes.forEach(c => { %><li><%= fmtDateTime(c.created_at) %> · <%= c.user_name || 'ukjent' %>: <%= c.text %></li><% }) %>
+  </ul>
+</details>
+<% } %>
+<% } %>
+<%- include('partials/footer') %>

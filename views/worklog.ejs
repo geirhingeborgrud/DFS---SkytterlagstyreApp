@@ -1,0 +1,135 @@
+<%- include('partials/header') %>
+<%
+  const qs = (over) => {
+    const p = new URLSearchParams();
+    const v = Object.assign({ ar: f.allYears ? 'alle' : (f.year && f.year !== years[0].y ? f.year : ''), kategori: f.category, person: f.person, oppgave: f.task, sok: f.search }, over);
+    for (const [k, x] of Object.entries(v)) if (x !== null && x !== undefined && x !== '') p.set(k, x);
+    const s = p.toString();
+    return s ? '?' + s : '';
+  };
+  const total = [...byCategory.values()].reduce((a, b) => a + b, 0);
+%>
+<div class="page-head">
+  <h1>Arbeidslogg</h1>
+  <div class="actions">
+    <form method="get" action="/arbeidslogg">
+      <% if (f.category) { %><input type="hidden" name="kategori" value="<%= f.category %>"><% } %>
+      <% if (f.person) { %><input type="hidden" name="person" value="<%= f.person %>"><% } %>
+      <select name="ar" data-autosubmit aria-label="Regnskapsår">
+        <% years.forEach(o => { %><option value="<%= o.y %>" <%= !f.allYears && o.y === f.year ? 'selected' : '' %>>Regnskapsår <%= o.name %></option><% }) %>
+        <option value="alle" <%= f.allYears ? 'selected' : '' %>>Alle år</option>
+      </select>
+      <noscript><button class="small">Vis</button></noscript>
+    </form>
+    <a class="btn secondary small" href="/arbeidslogg/eksport.csv<%= qs({}) %>">Last ned (Excel)</a>
+  </div>
+</div>
+<p class="muted">Utført arbeid med nummer, dato, hvem og hva. Ferdige oppgaver føres inn av seg selv. Annet arbeid, som regnskapsføring og endringer på konto, skrives inn her.<% if (f.period && !f.task) { %> Viser <%= f.period.label %>.<% } %></p>
+
+<% if (canWrite) { %>
+<details class="card" <%= prefillTask || !entries.length ? 'open' : '' %>>
+  <summary><h2 class="inline-h">Før inn arbeid</h2></summary>
+  <form method="post" action="/arbeidslogg">
+    <%- include('partials/csrf') %>
+    <%- include('worklog/fields', { idp: 'ny', e: { done_date: now, performed_by: currentUser.id, task_id: prefillTask, category_id: prefillTask ? (tasks.find(t => t.id === prefillTask) || {}).category_id : null } }) %>
+    <div class="form-actions"><button>Før inn</button></div>
+  </form>
+</details>
+<% } %>
+
+<div class="card">
+  <% if (filterTask || f.task) { %>
+  <p>Viser alt som er logget på <strong>oppgave #<%= f.task %></strong><%= filterTask ? ': ' + filterTask.title : ' (slettet)' %>. <a href="/arbeidslogg">Vis hele loggen</a></p>
+  <% } %>
+  <div class="chips" aria-label="Kategorier">
+    <a class="chip <%= !f.category ? 'on' : '' %>" href="/arbeidslogg<%= qs({ kategori: null }) %>">Alle <span><%= total %></span></a>
+    <% allCategories.filter(c => c.active || byCategory.get(c.id)).forEach(c => { const n = byCategory.get(c.id) || 0; %>
+      <a class="chip <%= f.category === c.id ? 'on' : '' %> <%= n ? '' : 'zero' %>" href="/arbeidslogg<%= qs({ kategori: c.id }) %>" title="<%= c.description || '' %>"><%= c.name %> <span><%= n %></span></a>
+    <% }) %>
+    <% if (byCategory.get(null)) { %><span class="chip zero">Uten kategori <span><%= byCategory.get(null) %></span></span><% } %>
+  </div>
+  <form method="get" action="/arbeidslogg" class="actions filter-row">
+    <input type="hidden" name="ar" value="<%= f.allYears ? 'alle' : f.year %>">
+    <% if (f.category) { %><input type="hidden" name="kategori" value="<%= f.category %>"><% } %>
+    <% if (f.task) { %><input type="hidden" name="oppgave" value="<%= f.task %>"><% } %>
+    <select name="person" data-autosubmit aria-label="Utført av">
+      <option value="">Alle personer</option>
+      <% users.forEach(u => { %><option value="<%= u.id %>" <%= u.id === f.person ? 'selected' : '' %>><%= u.name %></option><% }) %>
+    </select>
+    <input type="search" name="sok" value="<%= f.search || '' %>" placeholder="Søk i innhold, referanse eller nr." aria-label="Søk">
+    <button class="small">Søk</button>
+    <% if (f.search || f.person) { %><a class="small" href="/arbeidslogg<%= qs({ sok: null, person: null }) %>">Nullstill</a><% } %>
+  </form>
+
+  <% if (!entries.length) { %>
+    <p class="empty"><%= total || f.search || f.person ? 'Ingen logglinjer passer med filteret.' : 'Ingen logglinjer i denne perioden ennå. Før inn det første arbeidet over, eller sett en oppgave til «Ferdig».' %></p>
+  <% } else { %>
+  <div class="table-wrap"><table class="worklog">
+    <thead><tr><th>Nr.</th><th>Dato</th><th>Kategori</th><th>Hva ble gjort</th><th>Utført av</th></tr></thead>
+    <% entries.forEach(e => { %>
+    <tr id="logg-<%= e.id %>">
+      <td class="nowrap"><strong>#<%= e.id %></strong></td>
+      <td class="nowrap"><%= fmtDate(e.done_date) %></td>
+      <td class="small"><%= e.category || '–' %></td>
+      <td>
+        <div class="pre"><%= e.content %></div>
+        <div class="small muted meta">
+          <% if (e.task_id) { %><a href="/arbeidslogg?oppgave=<%= e.task_id %>">Oppgave #<%= e.task_id %></a><% if (e.task_title && !e.content.startsWith(e.task_title)) { %> <%= e.task_title %><% } %><% } else if (e.task_title) { %>Oppgave (slettet): <%= e.task_title %><% } %>
+          <% if (e.reference) { %><span>Ref. <%= e.reference %></span><% } %>
+          <% if (e.source === 'oppgave') { %><span class="badge ok">Ferdig oppgave</span><% } %>
+          <span title="Registrert <%= fmtDateTime(e.created_at) %>">Ført inn av <%= e.created_name || 'ukjent' %></span>
+          <% if (e.updated_at) { %><span class="badge warn" title="Tidligere innhold står i aktivitetsloggen">Endret <%= fmtDateTime(e.updated_at) %> av <%= e.updated_name || 'ukjent' %></span><% } %>
+        </div>
+        <% if (canEdit(e)) { %>
+        <details><summary class="small">Endre</summary>
+          <form method="post" action="/arbeidslogg/<%= e.id %>">
+            <%- include('partials/csrf') %>
+            <%- include('worklog/fields', { idp: 'e' + e.id, e }) %>
+            <div class="form-actions"><button class="small">Lagre</button></div>
+          </form>
+          <% if (currentUser.role === 'admin') { %>
+          <form method="post" action="/arbeidslogg/<%= e.id %>/slett" data-confirm="Slette logglinje #<%= e.id %>? Innholdet tas vare på i aktivitetsloggen.">
+            <%- include('partials/csrf') %>
+            <input type="hidden" name="f_ar" value="<%= f.allYears ? 'alle' : (f.year || '') %>">
+            <button class="link small danger">Slett</button>
+          </form>
+          <% } %>
+        </details>
+        <% } %>
+      </td>
+      <td class="small"><%= e.performed_name || '–' %></td>
+    </tr>
+    <% }) %>
+  </table></div>
+  <% } %>
+</div>
+
+<% if (currentUser.role === 'admin') { %>
+<details class="card" id="kategorier">
+  <summary><h2 class="inline-h">Kategorier</h2></summary>
+  <p class="small muted">Rekkefølgen styres av tallet. En skjult kategori kan ikke velges for nye linjer, men gamle linjer beholder den. Oppgaver uten kategori føres under «Styrearbeid».</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rekkefølge</th><th>Navn</th><th>Beskrivelse</th><th>Vises</th><th></th></tr></thead>
+    <% allCategories.forEach(c => { %>
+    <tr><td colspan="5">
+      <form method="post" action="/arbeidslogg/kategorier/<%= c.id %>" class="cat-row">
+        <%- include('partials/csrf') %>
+        <input name="sort" type="number" value="<%= c.sort %>" aria-label="Rekkefølge" class="num">
+        <input name="name" type="text" value="<%= c.name %>" aria-label="Navn" required>
+        <input name="description" type="text" value="<%= c.description || '' %>" aria-label="Beskrivelse">
+        <select name="active" aria-label="Vises"><option value="1" <%= c.active ? 'selected' : '' %>>Ja</option><option value="0" <%= c.active ? '' : 'selected' %>>Skjult</option></select>
+        <button class="small">Lagre</button>
+      </form>
+    </td></tr>
+    <% }) %>
+  </table></div>
+  <form method="post" action="/arbeidslogg/kategorier" class="cat-row">
+    <%- include('partials/csrf') %>
+    <input name="sort" type="number" placeholder="Nr." aria-label="Rekkefølge" class="num">
+    <input name="name" type="text" placeholder="Ny kategori" aria-label="Navn på ny kategori" required>
+    <input name="description" type="text" placeholder="Hva hører hjemme her" aria-label="Beskrivelse">
+    <button class="small">Legg til</button>
+  </form>
+</details>
+<% } %>
+<%- include('partials/footer') %>

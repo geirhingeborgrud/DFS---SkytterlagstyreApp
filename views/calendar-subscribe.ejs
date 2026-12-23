@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+<h1>Kalenderen i Google, Outlook og på telefonen</h1>
+<p class="muted">Abonnér på <%= orgWord.defGen %> kalender, så kommer styremøter, årsmøter, treninger, stevner, kurs, frister og hendelser automatisk inn i din egen kalender. Den oppdateres av seg selv (Google gjør det noen ganger i døgnet, Outlook og iPhone oftere).</p>
+<div class="card">
+  <label for="ics-url">Din abonnementslenke</label>
+  <input id="ics-url" type="text" readonly value="<%= url %>" data-select-all>
+  <p class="small muted">Lenken gir lesetilgang til kalenderen uten innlogging. Del den bare med styret og de som skal ha den.</p>
+  <div class="sub-grid">
+    <div>
+      <h2>Google Kalender</h2>
+      <p><a class="btn" href="<%= google %>" target="_blank" rel="noopener">Legg til i Google Kalender</a></p>
+      <p class="small muted">Eller: Google Kalender på PC → «Andre kalendere» → + → «Fra nettadresse» → lim inn lenken.</p>
+    </div>
+    <div>
+      <h2>Outlook</h2>
+      <p class="small">Outlook på nett: Kalender → <strong>Legg til kalender</strong> → <strong>Abonner fra nettet</strong> → lim inn lenken og gi den et navn.</p>
+      <p class="small muted">Outlook på PC: Hjem → Legg til kalender → Fra Internett.</p>
+    </div>
+    <div>
+      <h2>iPhone og Mac</h2>
+      <p><a class="btn secondary" href="<%= webcal %>">Abonnér på iPhone/Mac</a></p>
+      <p class="small muted">Eller: Innstillinger → Kalender → Kontoer → Legg til konto → Annet → Legg til abonnert kalender.</p>
+    </div>
+  </div>
+</div>
+<div class="card">
+  <h2>Andre veien: hendelser fra Outlook eller Google inn i appen</h2>
+  <p class="small">Kalendere som <%= orgWord.def %> allerede bruker i Outlook eller Google, kan vises i kalenderen her. <% if (currentUser.role === 'admin') { %><a href="/kalender/outlook">Legg til kalender fra Outlook eller Google</a><% } else { %>Administratoren legger dem til.<% } %></p>
+</div>
+<% if (currentUser.role === 'admin') { %>
+<form class="card" method="post" action="/kalender/abonner/ny-lenke" data-confirm="Lage ny lenke? Den gamle slutter å virke, og alle som abonnerer må legge til kalenderen på nytt."><%- include('partials/csrf') %>
+  <p class="small">Har lenken kommet på avveie? Lag en ny – den gamle slutter å virke med en gang.</p>
+  <button class="small secondary">Lag ny lenke</button>
+</form>
+<% } %>
+<%- include('partials/footer') %>

@@ -1,0 +1,27 @@
+<% if (currentUser) { %><%- include('../partials/header') %><% } else { %><%- include('../partials/auth-top') %><% } %>
+<div class="<%= currentUser ? 'card' : '' %> doc-page">
+  <h1>Velg organisasjon</h1>
+  <% if (orgs.length) { %>
+  <p>Du er med i <%= orgs.length === 1 ? 'denne organisasjonen' : orgs.length + ' organisasjoner' %>. Velg hvilken du vil jobbe i. Du kan bytte når som helst fra menyen.</p>
+  <ul class="org-list">
+    <% orgs.forEach((o) => { %>
+    <li>
+      <form method="post" action="/organisasjon/<%= o.id %>"><%- include('../partials/csrf') %>
+        <button class="org-pick<%= currentOrg && currentOrg.id === o.id ? ' current' : '' %>" type="submit">
+          <strong><%= o.name %></strong>
+          <span class="small muted"><%= ORG_TYPES[o.org_type] || o.org_type %><%= currentOrg && currentOrg.id === o.id ? ' · valgt nå' : '' %></span>
+        </button>
+      </form>
+    </li>
+    <% }) %>
+  </ul>
+  <% } else { %>
+  <p>Kontoen din har ikke tilgang til noen organisasjon akkurat nå. Kontakt administrator i laget ditt.</p>
+  <% } %>
+  <p class="small">
+    <% if (currentAccount && currentAccount.platform_admin) { %><a href="/plattform">Plattformadministrasjon</a> · <% } %>
+    <a href="/sikkerhet">Sikkerhet og personvern</a>
+  </p>
+  <form method="post" action="/logg-ut"><%- include('../partials/csrf') %><button class="secondary" type="submit">Logg ut</button></form>
+</div>
+<% if (currentUser) { %><%- include('../partials/footer') %><% } else { %><%- include('../partials/auth-bottom') %><% } %>

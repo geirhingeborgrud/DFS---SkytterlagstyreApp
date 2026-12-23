@@ -10,7 +10,7 @@
     <% if (!participants.length) { %><p class="empty">Ingen påmeldt.</p><% } %>
     <div class="table-wrap"><table>
     <% participants.forEach(p => { %>
-      <tr><td><a href="/medlemmer/<%= p.member_id %>"><%= p.first_name %> <%= p.last_name %></a><div class="small muted"><%= p.shooter_id || '' %></div></td>
+      <tr><td><a href="/medlemmer/<%= p.member_id %>"><%= p.first_name %> <%= p.last_name %></a><% if (useShooterId) { %><div class=\"small muted\"><%= p.shooter_id || '' %></div><% } %></td>
         <td><% if (canWrite) { %>
           <form method="post" action="/skytternorge/kurs/<%= course.id %>/deltakere/<%= p.member_id %>" class="actions"><%- include('../partials/csrf') %>
             <select name="status" data-autosubmit><% Object.entries(PART_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= p.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>

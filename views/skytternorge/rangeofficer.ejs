@@ -4,6 +4,7 @@
 <div class="flash warn">Instruksene skal følge DFS sitt gjeldende regelverk (Skytterboka og DFS sine standplasslederinstrukser). Kontroller teksten mot nyeste utgave hvert år før sesongstart.</div>
 <% groups.forEach(g => { %>
   <h2><%= g.label %></h2>
+  <% if (DISCIPLINE_SCOPE[g.key]) { %><p class="muted"><%= DISCIPLINE_SCOPE[g.key] %></p><% } %>
   <div class="grid grid-3">
   <% g.programs.forEach(p => { %>
     <a class="card program-card" href="/skytternorge/standplassleder/<%= p.id %>">

@@ -1,5 +1,7 @@
 <%- include('partials/header') %>
-<h1>Styret og tilganger</h1>
+<div class="page-head"><h1><%= currentUser.role === 'valg' ? 'Styret og utvalg' : 'Styret og tilganger' %></h1>
+  <span class="actions"><a class="btn secondary" href="/styret/verv">Verv gjennom årene</a>
+  <% if (currentUser.role === 'admin') { %><a class="btn secondary" href="/styret/importer-verv">Les inn styre og utvalg fra MittDFS</a><% } %></span></div>
 <% if (inviteLink) { %>
 <div class="flash <%= inviteLink.sent ? 'ok' : 'warn' %>">
   <% if (inviteLink.sent) { %>Invitasjon sendt til <%= inviteLink.name %>.<% } else { %>E-post ble ikke sendt (SMTP ikke konfigurert). Del lenken med <%= inviteLink.name %> selv:<% } %>
@@ -14,7 +16,7 @@
     <thead><tr><th></th><th>Navn</th><th>Verv</th><th>Kontakt</th><th>Innlogging</th></tr></thead>
     <% board.forEach(m => { %>
       <tr><td><span class="dot <%= isOnline(m) ? 'online' : '' %>" title="<%= isOnline(m) ? 'Pålogget nå' : '' %>"></span></td>
-        <td><% if (canWrite) { %><a href="/medlemmer/<%= m.id %>"><%= fullName(m) %></a><% } else { %><%= fullName(m) %><% } %></td>
+        <td><a href="/medlemmer/<%= m.id %>"><%= fullName(m) %></a></td>
         <td><% m.roles.forEach(r => { %><span class="badge navy"><%= BOARD_ROLES[r] %></span> <% }) %></td>
         <td class="small"><% if (m.email) { %><a href="mailto:<%= m.email %>"><%= m.email %></a><br><% } %><% if (m.phone) { %><a href="tel:<%= m.phone %>"><%= m.phone %></a><% } %></td>
         <td class="small"><%= m.user_id ? (isOnline(m) ? 'Pålogget nå' : 'Har tilgang') : 'Ingen bruker' %></td></tr>
@@ -22,10 +24,47 @@
   </table></div>
 </div>
 
+<div class="card" id="utvalg">
+  <h2>Utvalg</h2>
+  <% if (!committees.length) { %><p class="empty">Ingen utvalg registrert.</p><% } %>
+  <div class="grid grid-3">
+  <% committees.forEach(c => { %>
+    <div class="card">
+      <h3><%= c.name %></h3>
+      <% if (c.description) { %><p class="small muted"><%= c.description %></p><% } %>
+      <% if (!c.members.length) { %><p class="empty small">Ingen medlemmer.</p><% } %>
+      <ul class="list">
+      <% c.members.forEach(m => { %>
+        <li><span><a href="/medlemmer/<%= m.id %>"><%= m.first_name %> <%= m.last_name %></a>
+          <span class="small muted"><%= m.role %></span></span>
+          <% if (currentUser.role === 'admin') { %><form method="post" action="/styret/utvalg/<%= c.id %>"><%- include('partials/csrf') %><input type="hidden" name="remove_member" value="<%= m.id %>"><button class="link small danger" title="Fjern fra utvalget">×</button></form><% } %></li>
+      <% }) %>
+      </ul>
+      <% if (currentUser.role === 'admin') { %>
+      <details><summary class="small">Legg til / endre</summary>
+        <form method="post" action="/styret/utvalg/<%= c.id %>"><%- include('partials/csrf') %>
+          <select name="member_id" aria-label="Medlem"><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %></option><% }) %></select>
+          <input name="role" type="text" value="Medlem" aria-label="Verv i utvalget">
+          <div class="form-actions"><button class="small">Legg til</button></div>
+        </form>
+        <form method="post" action="/styret/utvalg/<%= c.id %>" data-confirm="Slette utvalget «<%= c.name %>»?"><%- include('partials/csrf') %><input type="hidden" name="delete" value="1"><button class="link small danger">Slett utvalget</button></form>
+      </details>
+      <% } %>
+    </div>
+  <% }) %>
+  </div>
+  <% if (currentUser.role === 'admin') { %>
+  <form method="post" action="/styret/utvalg" class="actions"><%- include('partials/csrf') %>
+    <input name="name" type="text" placeholder="Nytt utvalg, f.eks. Stevneutvalg" required aria-label="Navn på utvalg"><button class="small">Opprett utvalg</button>
+  </form>
+  <% } %>
+</div>
+
 <% if (currentUser.role === 'admin') { %>
 <div class="card">
   <h2>Brukere (innlogging)</h2>
-  <p class="small muted"><strong>Administrator</strong>: alt, inkl. brukere, verv og alle dokumenter. <strong>Styremedlem</strong>: lese/skrive i styrefunksjonene, får standardtilgang til dokumenter. <strong>Kun lesetilgang</strong>: f.eks. revisor/valgkomité – ser møter og kalender, og bare dokumenter de får tilgang til. Verv som <em>våpenansvarlig</em> og <em>kasserer</em> gir i tillegg rett til å endre våpen- og ammoregisteret.</p>
+  <div class="small"><% Object.entries(ROLE_LABELS).forEach(([k, v]) => { %><p><strong><%= v %></strong> – <%= ROLE_DESCRIPTIONS[k] %></p><% }) %>
+    <p class="muted">Bare <%= ROLE_LABELS.admin %> kan tildele og endre nivåer. Verv som <em>våpenansvarlig</em> og <em>kasserer</em> gir i tillegg rett til å endre våpen- og ammoregisteret.</p></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Bruker</th><th>Tilgangsnivå</th><th>Koblet medlem</th><th>Status</th><th></th></tr></thead>
     <% users.forEach(u => { %>
@@ -41,6 +80,10 @@
             <span class="dot <%= isOnline(u) ? 'online' : '' %>"></span><%= isOnline(u) ? 'Pålogget nå' : (u.last_seen ? 'Sist sett ' + fmtDateTime(new Date(u.last_seen).toISOString()) : (u.has_password ? 'Aldri innlogget' : 'Ikke akseptert invitasjon')) %></div>
           <div class="actions"><button class="small">Lagre</button></div>
         </form>
+        <span class="small"><%= u.totp_enabled || u.passkeys ? '🔐 ' + [u.totp_enabled ? 'Tofaktor på' : null, u.passkeys ? u.passkeys + ' passkey' + (u.passkeys > 1 ? 's' : '') : null].filter(Boolean).join(', ') : (u.role !== 'les' ? '⚠ Tofaktor ikke satt opp' : 'Tofaktor av') %></span>
+        <% if (u.locked) { %><span class="badge warn">Sperret etter feil forsøk</span>
+        <form method="post" action="/styret/brukere/<%= u.id %>/las-opp" class="inline-form"><%- include('partials/csrf') %><button class="link small">Lås opp</button></form><% } %>
+        <% if ((u.totp_enabled || u.passkeys) && u.id !== currentUser.id) { %><form method="post" action="/styret/brukere/<%= u.id %>/nullstill-tofaktor" data-confirm="Nullstille tofaktor for <%= u.name %>? Brukes når noen har mistet mobilen. De må sette det opp på nytt ved neste innlogging."><%- include('partials/csrf') %><button class="link small">Nullstill tofaktor</button></form><% } %>
         <% if (u.active && u.id !== currentUser.id) { %><form method="post" action="/styret/brukere/<%= u.id %>/inviter"><%- include('partials/csrf') %><button class="link small"><%= u.has_password ? 'Send ny innloggingslenke' : 'Send invitasjon på nytt' %></button></form><% } %>
       </td>
     </tr>
@@ -56,7 +99,7 @@
     <div><label>Velg medlem</label><select name="member_id"><option value="">(eller fyll inn navn/e-post)</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.email ? '' : ' (mangler e-post)' %></option><% }) %></select></div>
     <div><label>Navn</label><input name="name" type="text" placeholder="hentes fra medlem"></div>
     <div><label>E-post</label><input name="email" type="email" placeholder="hentes fra medlem"></div>
-    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Styremedlem</option><option value="les">Kun lesetilgang</option><option value="admin">Administrator</option></select></div>
+    <div><label>Tilgangsnivå</label><select name="role"><option value="styre">Tillitsvalgt</option><option value="les">Revisor</option><option value="valg">Valgkomité</option><option value="admin"><%= ROLE_LABELS.admin %></option></select></div>
   </div>
   <div class="form-actions"><button>Opprett og send invitasjon</button></div>
 </form>

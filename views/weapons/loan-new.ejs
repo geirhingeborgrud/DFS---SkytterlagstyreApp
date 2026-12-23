@@ -5,7 +5,7 @@
   <%- include('../partials/csrf') %>
   <div class="row">
     <div><label>Våpen / våpendel</label><select name="weapon_id" required><option value="">Velg…</option><% weapons.forEach(w => { %><option value="<%= w.id %>" <%= w.id === weaponId ? 'selected' : '' %>><%= weaponLabel(w) %> – <%= w.serial_number || 'uten serienr.' %></option><% }) %></select></div>
-    <div><label>Skytter fra laget</label><select name="member_id" required><option value="">Velg…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= m.shooter_id ? ' (' + m.shooter_id + ')' : '' %><%= m.email ? '' : ' – mangler e-post' %></option><% }) %></select></div>
+    <div><label>Skytter fra laget</label><select name="member_id" required><option value="">Velg…</option><% members.forEach(m => { %><option value="<%= m.id %>"><%= m.last_name %>, <%= m.first_name %><%= useShooterId && m.shooter_id ? ' (' + m.shooter_id + ')' : '' %><%= m.email ? '' : ' – mangler e-post' %></option><% }) %></select></div>
   </div>
   <div class="row">
     <div><label>Fra dato</label><input name="from_date" type="date" value="<%= now %>" required></div>

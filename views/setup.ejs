@@ -1,17 +1,24 @@
 <%- include('partials/auth-top') %>
-<p>Første gangs oppsett. Opprett skytterlaget og din egen administratorkonto.</p>
-<form method="post" action="/oppsett">
+<p>Første gangs oppsett. Opprett foreningen og din egen administratorkonto.</p>
+<form method="post" action="/oppsett" data-steps <%= locals.error ? 'data-start=last' : '' %>>
   <%- include('partials/csrf') %>
-  <label for="club">Skytterlagets navn</label>
-  <input id="club" name="club" type="text" required value="<%= values.club || '' %>" placeholder="f.eks. Østre Bærum Skytterlag">
-  <label for="name">Ditt navn</label>
-  <input id="name" name="name" type="text" required value="<%= values.name || '' %>" autocomplete="name">
-  <label for="email">Din e-post</label>
-  <input id="email" name="email" type="email" required value="<%= values.email || '' %>" autocomplete="email">
-  <label for="password">Passord (minst 10 tegn)</label>
-  <input id="password" name="password" type="password" required minlength="10" autocomplete="new-password">
-  <label for="password2">Gjenta passord</label>
-  <input id="password2" name="password2" type="password" required minlength="10" autocomplete="new-password">
-  <button type="submit">Opprett</button>
+  <fieldset class="step" data-title="Foreningen">
+    <label for="club">Foreningens navn</label>
+    <input id="club" name="club" type="text" required value="<%= values.club || '' %>" placeholder="f.eks. Nordby idrettsforening">
+  </fieldset>
+  <fieldset class="step" data-title="Deg">
+    <label for="name">Ditt navn</label>
+    <input id="name" name="name" type="text" required value="<%= values.name || '' %>" autocomplete="name">
+    <label for="email">Din e-post</label>
+    <input id="email" name="email" type="email" required value="<%= values.email || '' %>" autocomplete="email">
+    <p class="small muted">Er dere et skytterlag? Slå på tilvalget «Skytterlag» under Administrasjon etterpå. Da heter dere skytterlag i appen, og DFS Skytter-ID tas i bruk.</p>
+  </fieldset>
+  <fieldset class="step" data-title="Passord">
+    <label for="password">Passord (minst 12 tegn)</label>
+    <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password">
+    <label for="password2">Gjenta passord</label>
+    <input id="password2" name="password2" type="password" required minlength="12" autocomplete="new-password">
+  </fieldset>
+  <button type="submit" data-steps-submit>Opprett</button>
 </form>
 <%- include('partials/auth-bottom') %>

@@ -1,0 +1,69 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Økonomi</h1>
+  <span class="actions">
+    <% if (hasBoardRole('kasserer', 'styreleder') && tt.connected && o.system.integrated) { %><form method="post" action="/okonomi/tripletex/hent" class="inline-form"><%- include('partials/csrf') %><input type="hidden" name="back" value="okonomi"><button class="secondary">Hent fra Tripletex</button></form><% } %>
+    <% if (hasBoardRole('kasserer', 'styreleder')) { %><a class="btn" href="/okonomi/rediger">Før inn tall</a><% } %>
+  </span>
+</div>
+<%- include('partials/econ-tabs', { active: 'oversikt' }) %>
+<%- include('partials/econ-tiles', { o, kr }) %>
+<div class="grid grid-2">
+  <div class="card" id="saldo">
+    <h2>Bankkontoer og fond</h2>
+    <% if (!o.accounts.length) { %><p class="empty">Ingen kontoer registrert.</p><% } else { %>
+    <table class="money">
+      <% o.accounts.forEach(a => { %>
+      <tr><td><%= a.name %> <span class="small muted"><%= a.kind === 'fond' ? 'fond' : 'bank' %><%= a.ledger_number ? ' · konto ' + a.ledger_number : '' %></span></td>
+        <td class="num"><%= kr(a.balance) %></td><td class="small muted nowrap"><%= a.balance_date ? fmtDate(a.balance_date) : '' %></td></tr>
+      <% }) %>
+      <tr class="sum"><td>Sum</td><td class="num"><%= kr(o.total) %></td><td></td></tr>
+    </table>
+    <% if (o.system.integrated && o.lastSync) { %><p class="small muted">Bokført saldo i <%= o.system.name %>. Det som står i nettbanken kan avvike med det som ikke er bokført ennå.</p><% } %>
+    <% } %>
+  </div>
+  <div class="card" id="resultat">
+    <h2>Resultat og balanse</h2>
+    <% const s = o.summary; if (!s) { %><p class="empty">Ikke registrert.</p><% } else { %>
+    <h3 class="small muted">Resultat <%= s.period ? s.period.name + ' ' : '' %>hittil, per <%= fmtDate(s.asOf) %></h3>
+    <table class="money">
+      <tr><th></th><th class="num">I år</th><% if (s.prev && s.prev.income != null) { %><th class="num">I fjor</th><% } %></tr>
+      <tr><td>Inntekter</td><td class="num"><%= kr(s.income) %></td><% if (s.prev && s.prev.income != null) { %><td class="num muted"><%= kr(s.prev.income) %></td><% } %></tr>
+      <tr><td>Kostnader</td><td class="num"><%= kr(s.costs) %></td><% if (s.prev && s.prev.costs != null) { %><td class="num muted"><%= kr(s.prev.costs) %></td><% } %></tr>
+      <% if (s.finance) { %><tr><td>Finans (renter o.l.)</td><td class="num"><%= kr(s.finance) %></td><% if (s.prev && s.prev.income != null) { %><td></td><% } %></tr><% } %>
+      <tr class="sum"><td>Resultat</td><td class="num <%= s.result < 0 ? 'neg' : '' %>"><%= kr(s.result) %></td><% if (s.prev && s.prev.result != null) { %><td class="num muted"><%= kr(s.prev.result) %></td><% } %></tr>
+      <% if (s.budget && s.budget.result != null) { %><tr><td>Budsjett (resultat for året)</td><td class="num"><%= kr(s.budget.result) %></td></tr><% } %>
+    </table>
+    <h3 class="small muted">Balanse per <%= fmtDate(s.asOf) %></h3>
+    <table class="money">
+      <tr><td>Eiendeler</td><td class="num"><%= kr(s.assets) %></td></tr>
+      <tr><td>Gjeld</td><td class="num"><%= kr(s.liabilities) %></td></tr>
+      <tr class="sum"><td>Egenkapital</td><td class="num"><%= kr(s.equity) %></td></tr>
+    </table>
+    <% } %>
+  </div>
+</div>
+<div class="card" id="forfall">
+  <h2>Forfaller de neste 3 månedene</h2>
+  <table class="money">
+    <tr><th>Måned</th><th class="num">Inngående (vi betaler)</th><th class="num">Utgående (vi får)</th></tr>
+    <% o.next3.forEach(m => { %><tr><td><%= m.label %></td><td class="num"><%= kr(m.inn) %> <span class="small muted">(<%= m.innCount %>)</span></td><td class="num"><%= kr(m.ut) %> <span class="small muted">(<%= m.utCount %>)</span></td></tr><% }) %>
+  </table>
+</div>
+<div class="grid grid-2" id="ubetalt">
+  <% [['inn', 'Ubetalte inngående fakturaer', 'Fra leverandører – vi skal betale'], ['ut', 'Ubetalte utgående fakturaer', 'Til medlemmer og kunder – vi skal ha betalt']].forEach(([d, h, sub]) => { %>
+  <div class="card">
+    <h2><%= h %></h2><p class="small muted"><%= sub %> · sum <%= kr(o.unpaid[d + 'Sum']) %></p>
+    <% if (!o.unpaid[d].length) { %><p class="empty">Ingen.</p><% } else { %>
+    <table class="money">
+      <tr><th>Forfall</th><th>Fra/til</th><th class="num">Beløp</th></tr>
+      <% o.unpaid[d].forEach(i => { const late = i.due_date && i.due_date < now; %>
+      <tr><td class="nowrap <%= late ? 'overdue' : '' %>"><%= i.due_date ? fmtDate(i.due_date) : '–' %><%= late ? ' · forfalt' : '' %></td>
+        <td><%= i.party || i.description || '–' %><% if (i.number) { %> <span class="small muted">nr. <%= i.number %></span><% } %></td><td class="num"><%= kr(i.amount) %></td></tr>
+      <% }) %>
+    </table>
+    <% } %>
+  </div>
+  <% }) %>
+</div>
+<p class="small muted">Appen samarbeider i dag med Tripletex og henter tallene derfra automatisk. Bruker dere et annet økonomisystem og ønsker det samme, ta kontakt. Uten kobling fører kasserer inn tallene under «Før inn tall».</p>
+<%- include('partials/footer') %>

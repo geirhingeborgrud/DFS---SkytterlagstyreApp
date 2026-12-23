@@ -1,0 +1,63 @@
+<%- include('partials/header') %>
+<p class="small no-print"><a href="/oppgaver">← Alle oppgaver</a></p>
+<div class="page-head"><h1><span class="muted">#<%= task.id %></span> <%= task.title %></h1></div>
+<div class="card">
+  <div class="task-facts">
+    <div><span class="label">Status</span>
+      <% if (canWrite || task.assignee_id === currentUser.id) { %>
+      <form method="post" action="/oppgaver/<%= task.id %>/status"><%- include('partials/csrf') %>
+        <select name="status" data-autosubmit aria-label="Status"><% Object.entries(TASK_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= task.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+        <noscript><button class="small">OK</button></noscript>
+      </form>
+      <% } else { %><%= TASK_STATUS[task.status] %><% } %>
+    </div>
+    <div><span class="label">Frist</span><span class="badge <%= task.status !== 'ferdig' && task.due_date && task.due_date < now ? 'red' : '' %>"><%= task.due_date ? fmtDate(task.due_date) : 'uten frist' %></span></div>
+    <div><span class="label">Ansvarlig</span><%= task.assignee_name || '–' %></div>
+    <div><span class="label">Opprettet</span><%= task.created_by_name || '–' %>, <%= fmtDate(task.created_at.slice(0, 10)) %></div>
+  </div>
+  <% if (task.description) { %><p class="pre"><%= task.description %></p><% } %>
+  <% if (task.meeting_title) { %><p class="small muted">Fra møte: <%= task.meeting_title %></p><% } %>
+  <% if (canWrite) { %><p class="small no-print"><a href="/oppgaver#oppgave-<%= task.id %>">Endre oppgaven</a></p><% } %>
+</div>
+
+<section class="card" id="kommentarer">
+  <h2>Kommentarer <span class="count <%= comments.length ? '' : 'zero' %>"><%= comments.length %></span></h2>
+  <% if (!comments.length) { %><p class="empty">Ingen kommentarer ennå. Skriv den første under.</p><% } %>
+  <ol class="comments">
+    <% comments.forEach(c => { const mine = c.user_id === currentUser.id; %>
+    <li id="kommentar-<%= c.id %>" class="comment <%= mine ? 'mine' : '' %>">
+      <span class="avatar" aria-hidden="true"><%= (c.author_name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() %></span>
+      <div class="comment-main">
+        <div class="comment-head">
+          <strong><%= c.author_name || 'Slettet bruker' %></strong><% if (c.author_verv) { %> <span class="muted small">· <%= c.author_verv %></span><% } %>
+          <time class="small muted" datetime="<%= c.created_at %>"><%= fmtDateTime(c.created_at) %></time>
+        </div>
+        <div class="comment-body pre"><%= c.body %></div>
+        <% if (mine || currentUser.role === 'admin') { %>
+        <form method="post" action="/oppgaver/<%= task.id %>/kommentar/<%= c.id %>/slett" data-confirm="Slette kommentaren?"><%- include('partials/csrf') %><button class="link small danger">Slett</button></form>
+        <% } %>
+      </div>
+    </li>
+    <% }) %>
+  </ol>
+
+  <form id="ny-kommentar" class="no-print" method="post" action="/oppgaver/<%= task.id %>/kommentar">
+    <%- include('partials/csrf') %>
+    <label for="kommentar-tekst">Ny kommentar</label>
+    <textarea id="kommentar-tekst" name="body" rows="3" maxlength="<%= bodyMax %>" required placeholder="Skriv en melding til de andre …"></textarea>
+    <% const followers = people.filter(p => p.follows); const others = people.filter(p => !p.follows); %>
+    <p class="small muted">Varsel går til: <%= followers.length ? followers.map(p => p.name).join(', ') : 'ingen ennå. Velg hvem som skal varsles under.' %></p>
+    <% if (others.length) { %>
+    <details class="notify-more" <%= followers.length ? '' : 'open' %>>
+      <summary>Varsle flere</summary>
+      <div class="check-grid">
+        <% others.forEach(p => { %>
+        <label class="inline"><input type="checkbox" name="varsle" value="<%= p.id %>"> <%= p.name %><% if (p.verv) { %> <span class="muted small">(<%= p.verv %>)</span><% } %></label>
+        <% }) %>
+      </div>
+    </details>
+    <% } %>
+    <div class="form-actions"><button>Send kommentar</button></div>
+  </form>
+</section>
+<%- include('partials/footer') %>

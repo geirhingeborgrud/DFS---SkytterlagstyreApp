@@ -1,0 +1,29 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1><%= a.title %></h1>
+  <% if (canWrite) { %><a class="btn secondary" href="/avtaler/<%= a.id %>/rediger">Rediger</a><% } %></div>
+<p class="muted"><a href="/avtaler">← Avtaler</a><% if (a.status === 'avsluttet') { %> · <span class="badge">Avsluttet</span><% } %></p>
+<div class="grid grid-2">
+  <div class="card">
+    <table class="kv">
+      <tr><th>Avtalepart</th><td><%= a.counterparty || '–' %></td></tr>
+      <tr><th>Type</th><td><%= a.category || '–' %></td></tr>
+      <tr><th>Inngått</th><td><%= a.signed_date ? fmtDate(a.signed_date) : '–' %></td></tr>
+      <tr><th>Periode</th><td><%= a.start_date ? fmtDate(a.start_date) : '–' %> – <%= a.end_date ? fmtDate(a.end_date) : 'løpende' %></td></tr>
+      <tr><th>Oppsigelse</th><td><%= a.notice || '–' %></td></tr>
+      <tr><th>Beløp</th><td><%= a.value || '–' %></td></tr>
+      <tr><th>Avtaledokument</th><td><% if (doc) { %><a href="/dokumenter/<%= doc.id %>"><%= doc.title %></a><% } else { %>–<% } %></td></tr>
+    </table>
+    <% if (a.description) { %><h2>Vilkår og avtalepunkter</h2><p class="pre"><%= a.description %></p><% } %>
+    <p class="small muted">Registrert <%= fmtDate(a.created_at) %><%= a.created_name ? ' av ' + a.created_name : '' %><%= a.updated_at ? ' · endret ' + fmtDate(a.updated_at) : '' %></p>
+  </div>
+  <div class="card">
+    <h2>På forsiden</h2>
+    <% if (!hls.length) { %><p class="empty">Ingen frister eller avtalepunkter fra denne avtalen.</p><% } %>
+    <%- include('../partials/highlight-list', { hls, back: '/avtaler/' + a.id }) %>
+    <% if (canWrite) { %><%- include('../partials/highlight-add', { sourceType: 'avtale', sourceId: a.id, back: '/avtaler/' + a.id }) %><% } %>
+  </div>
+</div>
+<% if (currentUser.role === 'admin') { %>
+<form class="card" method="post" action="/avtaler/<%= a.id %>/slett" data-confirm="Slette avtalen «<%= a.title %>»? Avtaledokumentet beholdes."><%- include('../partials/csrf') %><button class="danger small">Slett avtale</button></form>
+<% } %>
+<%- include('../partials/footer') %>

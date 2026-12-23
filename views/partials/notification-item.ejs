@@ -1,0 +1,15 @@
+<li class="msg <%= n.read_at ? '' : 'unread' %>">
+  <a href="/varsler/<%= n.id %>">
+    <span class="avatar" aria-hidden="true"><%= (n.actor_name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() %></span>
+    <span class="msg-main">
+      <span class="msg-head"><strong><%= n.actor_name || 'Slettet bruker' %></strong><% if (n.actor_verv) { %> <span class="muted">· <%= n.actor_verv %></span><% } %></span>
+      <% if (n.kind === 'melding') { %>
+      <span class="msg-what">skrev i saken «<%= n.case_title || 'slettet sak' %>»<% if (n.group_name) { %> · <%= n.group_name %><% } %></span>
+      <% } else { %>
+      <span class="msg-what">kommenterte oppgaven «<%= n.task_title || 'slettet oppgave' %>»</span>
+      <% } %>
+      <span class="msg-text">«<%= n.text %>»</span>
+      <time class="msg-time" datetime="<%= n.created_at %>"><%= fmtDateTime(n.created_at) %></time>
+    </span>
+  </a>
+</li>

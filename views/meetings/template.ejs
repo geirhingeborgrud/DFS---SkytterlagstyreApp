@@ -1,0 +1,27 @@
+<%- include('../partials/header') %>
+<div class="crumbs"><a href="<%= base %>"><%= cfg.list %></a></div>
+<h1><%= title %></h1>
+<p class="muted">Sakene her legges inn i hvert nytt styremøte. Nye saker havner alltid foran «Eventuelt». Saker med automatisk innhold fylles ut når møtet vises: forrige protokoll, oppfølging av vedtak og oppgaver, og perioderegnskap.</p>
+<form class="card" method="post" action="<%= base %>/mal">
+  <%- include('../partials/csrf') %>
+  <div class="table-wrap">
+  <table class="template-table">
+    <thead><tr><th>Nr.</th><th>Sak</th><th>Type</th><th>Automatisk innhold</th><th>Forslag til tekst</th></tr></thead>
+    <tbody>
+    <% const blanks = 3; [...rows, ...Array(blanks).fill({ title: '', kind: 'vedtak', auto: null, description: '' })].forEach((r, i) => { %>
+      <tr>
+        <td><label class="sr-only" for="sort-<%= i %>">Rekkefølge</label><input id="sort-<%= i %>" class="sort-input" name="sort" type="number" min="1" value="<%= i + 1 %>"></td>
+        <td><label class="sr-only" for="title-<%= i %>">Sakstittel</label><input id="title-<%= i %>" name="title" type="text" value="<%= r.title %>" placeholder="<%= i >= rows.length ? 'Ny sak (valgfritt)' : '' %>"></td>
+        <td><label class="sr-only" for="kind-<%= i %>">Type</label><select id="kind-<%= i %>" name="kind"><% Object.entries(KINDS).forEach(([k, v]) => { %><option value="<%= k %>" <%= r.kind === k ? 'selected' : '' %>><%= v %></option><% }) %></select></td>
+        <td><label class="sr-only" for="auto-<%= i %>">Automatisk innhold</label><select id="auto-<%= i %>" name="auto"><option value="">Ingen</option><% Object.entries(AUTO).forEach(([k, v]) => { %><option value="<%= k %>" <%= r.auto === k ? 'selected' : '' %>><%= v %></option><% }) %></select></td>
+        <td><label class="sr-only" for="desc-<%= i %>">Forslag til tekst</label><textarea id="desc-<%= i %>" name="description" rows="2"><%= r.description %></textarea></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <p class="small muted">Tøm tittelen for å fjerne en sak. Endre nummeret for å flytte den.</p>
+  <div class="form-actions"><button>Lagre malen</button><a class="btn secondary" href="<%= base %>">Tilbake</a></div>
+</form>
+<form method="post" action="<%= base %>/mal/standard" data-confirm="Sette malen tilbake til standard?"><%- include('../partials/csrf') %><button class="link small">Sett tilbake til standard</button></form>
+<%- include('../partials/footer') %>

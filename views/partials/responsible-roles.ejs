@@ -1,0 +1,7 @@
+<%# Avkrysning av ansvarlige verv for en påminnelse. Parameter: selected (liste med vervnøkler) %>
+<fieldset class="rem-roles">
+  <legend class="small muted">Ansvarlig</legend>
+  <% Object.entries(BOARD_ROLES).filter(([k]) => !['revisor', 'valgkomite', 'varamedlem'].includes(k)).forEach(([k, label]) => { %>
+  <label class="check small"><input type="checkbox" name="responsible" value="<%= k %>" <%= selected.includes(k) ? 'checked' : '' %>> <%= label %></label>
+  <% }) %>
+</fieldset>

@@ -1,0 +1,8 @@
+<%# Brevhode for innkalling og protokoll: egen logo til venstre, hovedorganisasjonen til høyre %>
+<div class="doc-head">
+  <div class="doc-head-own">
+    <% if (hasLogo) { %><img src="/logo?v=<%= logoVersion %>" alt="<%= clubName %>"><% } %>
+    <div><strong><%= clubName %></strong><% if (parentOrg) { %><br><span class="small">Tilsluttet <%= parentOrg %></span><% } %></div>
+  </div>
+  <% if (hasParentLogo) { %><img class="doc-head-parent" src="/logo/hovedorganisasjon?v=<%= parentLogoVersion %>" alt="<%= parentOrg || 'Hovedorganisasjon' %>"><% } %>
+</div>

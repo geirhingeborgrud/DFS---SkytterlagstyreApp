@@ -1,0 +1,12 @@
+<%- include('partials/header') %>
+<h1><%= e.title %></h1>
+<p class="muted"><a href="/kalender?ar=<%= e.date.slice(0, 4) %>&mnd=<%= Number(e.date.slice(5, 7)) %>">← Kalender</a> · <span class="badge">Fra <%= e.feed %></span></p>
+<div class="card">
+  <table class="kv">
+    <tr><th>Når</th><td><strong><%= fmtDate(e.date) %><%= e.time ? ' kl. ' + e.time : '' %><% if (e.end_date && e.end_date !== e.date) { %> – <%= fmtDate(e.end_date) %><% } %><%= !e.all_day && e.end_time ? (e.end_date !== e.date ? ' kl. ' : '–') + e.end_time : '' %><%= e.all_day ? ' (hele dagen)' : '' %></strong></td></tr>
+    <% if (e.location) { %><tr><th>Sted</th><td><%= e.location %></td></tr><% } %>
+  </table>
+  <% if (e.description) { %><p class="pre"><%= e.description %></p><% } %>
+  <p class="small muted">Hendelsen hentes fra kalenderen «<%= e.feed %>» og endres der (f.eks. i Outlook). Endringer vises her innen en time.</p>
+</div>
+<%- include('partials/footer') %>

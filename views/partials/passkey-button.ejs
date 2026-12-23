@@ -1,0 +1,12 @@
+<%# Knapp for passkey. mode: innlogging | bekreft | registrer. Skjules av skriptet hvis nettleseren ikke støtter passkeys. %>
+<div class="passkey-box" hidden data-passkey="<%= mode %>"
+     data-options="<%= mode === 'registrer' ? '/profil/passkey/valg' : mode === 'bekreft' ? '/bekreft/passkey/valg' : '/logg-inn/passkey/valg' %>"
+     data-submit="<%= mode === 'registrer' ? '/profil/passkey' : mode === 'bekreft' ? '/bekreft/passkey' : '/logg-inn/passkey' %>"
+     data-csrf="<%= csrfToken() %>">
+  <% if (mode === 'registrer') { %>
+  <label for="passkey-name">Navn på enheten (valgfritt)</label>
+  <input id="passkey-name" type="text" maxlength="60" placeholder="F.eks. «Mobilen min» eller «PC hjemme»" data-passkey-name>
+  <% } %>
+  <button type="button" class="<%= locals.secondary ? 'secondary' : '' %>" data-passkey-start><%= label %></button>
+  <p class="small error-text" data-passkey-error hidden></p>
+</div>

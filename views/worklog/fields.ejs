@@ -1,0 +1,38 @@
+<%
+  // e: logglinjen som endres (eller standardverdier for ny linje). idp: unikt prefiks for id-er.
+  const otherName = e.performed_by ? '' : (e.performed_name || '');
+%>
+<input type="hidden" name="f_ar" value="<%= f.allYears ? 'alle' : (f.year || '') %>">
+<% if (f.category) { %><input type="hidden" name="f_kategori" value="<%= f.category %>"><% } %>
+<% if (f.person) { %><input type="hidden" name="f_person" value="<%= f.person %>"><% } %>
+<% if (f.task) { %><input type="hidden" name="f_oppgave" value="<%= f.task %>"><% } %>
+<% if (f.search) { %><input type="hidden" name="f_sok" value="<%= f.search %>"><% } %>
+<div class="row">
+  <div><label for="<%= idp %>-date">Dato utført</label><input id="<%= idp %>-date" name="done_date" type="date" max="<%= now %>" value="<%= e.done_date %>" required></div>
+  <div><label for="<%= idp %>-cat">Kategori</label>
+    <select id="<%= idp %>-cat" name="category_id" required>
+      <option value="">Velg kategori…</option>
+      <% allCategories.filter(c => c.active || c.id === e.category_id).forEach(c => { %><option value="<%= c.id %>" title="<%= c.description || '' %>" <%= c.id === e.category_id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+    </select></div>
+  <div><label for="<%= idp %>-who">Utført av</label>
+    <select id="<%= idp %>-who" name="performed_by">
+      <option value="">Annen person (skriv navn)</option>
+      <% users.forEach(u => { %><option value="<%= u.id %>" <%= u.id === e.performed_by ? 'selected' : '' %>><%= u.name %></option><% }) %>
+    </select></div>
+  <div><label for="<%= idp %>-other">Annen person</label><input id="<%= idp %>-other" name="performed_other" type="text" value="<%= otherName %>" placeholder="f.eks. regnskapsfører"></div>
+</div>
+<div class="row">
+  <div><label for="<%= idp %>-task">Oppgave nr.</label>
+    <% if (e.source === 'oppgave') { %>
+    <input id="<%= idp %>-task" type="text" value="#<%= e.task_id %> <%= e.task_title || '' %>" disabled>
+    <% } else { %>
+    <select id="<%= idp %>-task" name="task_id">
+      <option value="">Ingen oppgave</option>
+      <% tasks.forEach(t => { %><option value="<%= t.id %>" <%= t.id === e.task_id ? 'selected' : '' %>>#<%= t.id %> <%= t.title %><%= t.status === 'ferdig' ? ' (ferdig)' : '' %></option><% }) %>
+    </select>
+    <% } %></div>
+  <div><label for="<%= idp %>-ref">Referanse</label><input id="<%= idp %>-ref" name="reference" type="text" value="<%= e.reference || '' %>" placeholder="bilagsnr., saksnr., fakturanr."></div>
+</div>
+<label for="<%= idp %>-content">Hva ble gjort</label>
+<textarea id="<%= idp %>-content" name="content" required placeholder="f.eks. Bokført bilagene for oktober og avstemt driftskontoen mot banken."><%= e.content || '' %></textarea>
+<p class="small muted">Skriv aldri passord, PIN-koder eller engangskoder i loggen.</p>

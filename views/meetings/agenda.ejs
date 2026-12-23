@@ -1,0 +1,23 @@
+<%- include('../partials/head') %>
+<body>
+<div class="print-page minutes">
+  <p class="no-print"><a href="<%= base %>/<%= meeting.id %>">← Tilbake</a> · <a href="#" data-print>Skriv ut / lagre som PDF</a></p>
+  <%- include('doc-head') %>
+  <h1>Innkalling – <%= meeting.title %></h1>
+  <table class="minutes-head">
+    <tr><th>Tid</th><td><%= fmtLocal(meeting.starts_at) %><%= meeting.ends_at ? '–' + fmtLocal(meeting.ends_at).split(' ').pop() : '' %></td></tr>
+    <tr><th>Sted</th><td><%= meeting.location || (meeting.meet_url ? 'Digitalt' : 'Avklares') %><% if (meeting.meet_url) { %><br><%= meeting.meet_url %><% } %></td></tr>
+    <% const invited = [...people.members, ...people.guests]; %>
+    <% if (invited.length) { %><tr><th>Innkalt</th><td><%= invited.map(p => p.name + (p.role ? ' (' + p.role + ')' : '')).join(', ') %></td></tr><% } %>
+  </table>
+  <h2>Saksliste</h2>
+  <% if (!items.length) { %><p>Sakslisten kommer.</p><% } %>
+  <% items.forEach(it => { %>
+    <h3>Sak <%= caseNo(it) %> <%= it.title %></h3>
+    <p class="small muted"><%= KINDS[it.kind] || 'Sak' %></p>
+    <% if (it.description) { %><p class="pre"><%= it.description %></p><% } %>
+    <%- include('auto', { it }) %>
+  <% }) %>
+  <p class="small">Eventuelle forfall meldes til leder.</p>
+</div>
+</body></html>

@@ -1,0 +1,33 @@
+<%- include('partials/header') %>
+<h1>Søk</h1>
+<form class="card search-form" method="get" action="/sok" role="search">
+  <label for="q">Søk etter</label>
+  <div class="search-row"><input id="q" name="q" type="search" value="<%= q %>" placeholder="f.eks. leieavtale bane, kontingent, kommunen" autofocus><button>Søk</button></div>
+  <fieldset class="checks">
+    <legend class="small muted">Søk i</legend>
+    <% Object.entries(SCOPES).forEach(([k, label]) => { %>
+    <label class="check"><input type="checkbox" name="i" value="<%= k %>" <%= scopes.includes(k) ? 'checked' : '' %>> <%= label %></label>
+    <% }) %>
+  </fieldset>
+</form>
+<% if (q) { %>
+  <p class="muted"><%= total ? total + ' treff' : 'Ingen treff' %> på «<%= q %>».<% if (!total) { %> Prøv færre eller kortere ord – alle ordene må finnes.<% } %></p>
+  <% Object.entries(results).forEach(([k, rows]) => { if (!rows.length) return; %>
+  <div class="card">
+    <h2><%= SCOPES[k] %> <span class="small muted">(<%= rows.length %><%= rows.length >= LIMIT ? '+' : '' %>)</span></h2>
+    <ul class="list search-hits">
+      <% rows.forEach(r => { %>
+      <li><span>
+        <a href="<%= r.href %>"><strong><%= r.title %></strong></a><br>
+        <span class="small muted"><%= r.meta %></span>
+        <% if (r.decision && r.decision.length) { %><div class="small"><strong>Vedtak:</strong> <% r.decision.forEach(p => { %><% if (p.hit) { %><mark><%= p.text %></mark><% } else { %><%= p.text %><% } %><% }) %></div><% } %>
+        <% if (r.parts && r.parts.length) { %><div class="small"><% r.parts.forEach(p => { %><% if (p.hit) { %><mark><%= p.text %></mark><% } else { %><%= p.text %><% } %><% }) %></div><% } %>
+      </span></li>
+      <% }) %>
+    </ul>
+  </div>
+  <% }) %>
+<% } else { %>
+  <p class="muted">Søk i inngåtte avtaler, saker og vedtak fra styremøter og årsmøter, e-post og notater, og meldinger i gruppene du er med i. Alle ordene du skriver må finnes.</p>
+<% } %>
+<%- include('partials/footer') %>

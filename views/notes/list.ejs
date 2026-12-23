@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<div class="page-head"><h1>Notater og e-post</h1><% if (canWrite) { %><span class="actions"><a class="btn" href="/notater/ny?type=epost">Legg inn e-post</a><a class="btn secondary" href="/notater/ny">Nytt notat</a></span><% } %></div>
+<p class="muted">Viktige e-poster fra <%= orgWord.defGen %> innboks (f.eks. Outlook) og korte notater. Alt her er søkbart, og kan markeres på forsiden som frist eller viktig avtalepunkt.</p>
+<p class="actions small">
+  <a href="/notater" class="<%= !kind ? 'badge navy' : '' %>">Alle</a>
+  <a href="/notater?type=epost" class="<%= kind === 'epost' ? 'badge navy' : '' %>">E-post</a>
+  <a href="/notater?type=notat" class="<%= kind === 'notat' ? 'badge navy' : '' %>">Notater</a>
+</p>
+<div class="card">
+  <% if (!rows.length) { %><p class="empty">Ingenting lagret ennå.</p><% } else { %>
+  <ul class="list">
+    <% rows.forEach(n => { %>
+    <li>
+      <span><span class="badge <%= n.kind === 'epost' ? 'navy' : '' %>"><%= n.kind === 'epost' ? 'E-post' : 'Notat' %></span>
+        <a href="/notater/<%= n.id %>"><strong><%= n.title %></strong></a><br>
+        <span class="small muted"><%= n.from_addr ? 'Fra ' + n.from_addr + ' · ' : '' %><%= n.sent_at ? fmtDate(n.sent_at) : fmtDate(n.created_at) %><%= n.created_name ? ' · lagt inn av ' + n.created_name : '' %></span></span>
+      <% if (n.open_points) { %><span class="badge warn"><%= n.open_points %> på forsiden</span><% } %>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</div>
+<%- include('../partials/footer') %>

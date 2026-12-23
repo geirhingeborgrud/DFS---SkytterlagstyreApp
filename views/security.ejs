@@ -1,0 +1,5 @@
+<% if (currentUser) { %><%- include('partials/header') %><% } else { %><%- include('partials/auth-top') %><% } %>
+<article class="card doc-page">
+  <%- body %>
+</article>
+<% if (currentUser) { %><%- include('partials/footer') %><% } else { %><p class="center small"><a href="/logg-inn">Til innlogging</a></p><%- include('partials/auth-bottom') %><% } %>

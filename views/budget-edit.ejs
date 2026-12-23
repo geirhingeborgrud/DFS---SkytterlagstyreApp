@@ -1,0 +1,81 @@
+<%- include('partials/header') %>
+<div class="page-head"><h1>Rediger budsjett <%= period.name %></h1><a class="btn secondary" href="/okonomi/budsjett/<%= year %>">Til budsjettet</a></div>
+<p class="muted">Regnskapsår <%= period.label %>. Knytt hver post til kontonumre i regnskapet<%= fromLedger ? ', så hentes regnskapet per post fra Tripletex' : '' %>. Skriv flere kontoer med komma, og intervall med bindestrek: <code>3200, 3400-3440</code>.</p>
+<% if (overlaps.length) { %>
+<p class="flash warn">Noen kontoer hører til flere poster, og telles bare på den første: <%= overlaps.map(([a, b]) => a + ' og ' + b).join('; ') %>.</p>
+<% } %>
+
+<form method="post" action="/okonomi/budsjett/<%= year %>"><%- include('partials/csrf') %>
+  <div class="card">
+    <h2>Status</h2>
+    <div class="grid grid-2">
+      <div>
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="utkast" <%= b.status === 'utkast' ? 'selected' : '' %>>Utkast</option>
+          <option value="vedtatt" <%= b.status === 'vedtatt' ? 'selected' : '' %>>Vedtatt på årsmøtet</option>
+        </select>
+      </div>
+      <div>
+        <label for="approved_on">Vedtatt dato</label>
+        <input id="approved_on" name="approved_on" type="date" value="<%= b.approved_on || '' %>">
+      </div>
+    </div>
+    <p class="small muted">Når budsjettet er vedtatt, blir senere endringer i beløpene logget og vist på budsjettsiden.</p>
+    <% if (!fromLedger) { %>
+    <label for="actual_as_of">Regnskap hittil per dato</label>
+    <input id="actual_as_of" name="actual_as_of" type="date" value="<%= b.actual_as_of || now %>">
+    <p class="small muted">Uten Tripletex fører du «regnskap hittil» per post i tabellen under, med denne datoen.</p>
+    <% } %>
+    <label for="note">Merknad (vises på budsjettsiden)</label>
+    <textarea id="note" name="note" rows="2"><%= b.note || '' %></textarea>
+  </div>
+
+  <% Object.entries(KINDS).forEach(([kind, label]) => { const ls = lines.filter(l => l.kind === kind); %>
+  <div class="card">
+    <h2><%= label %></h2>
+    <div class="table-wrap"><table class="econ-edit budget-edit">
+      <tr><th>Nr.</th><th>Post</th><th>Kontoer</th><th>Budsjett (kr)</th><% if (!fromLedger) { %><th>Regnskap hittil (kr)</th><% } %><th>Type</th><th>Merknad</th><th>Slett</th></tr>
+      <% ls.forEach(l => { const k = 'l' + l.id + '_'; %>
+      <tr>
+        <td><input name="<%= k %>sort" type="number" value="<%= l.sort %>" aria-label="Rekkefølge" class="w-num"></td>
+        <td><input name="<%= k %>name" type="text" value="<%= l.name %>" required aria-label="Post"></td>
+        <td><input name="<%= k %>accounts" type="text" value="<%= l.accounts || '' %>" aria-label="Kontoer" placeholder="3200"></td>
+        <td><input name="<%= k %>amount" type="text" inputmode="decimal" value="<%= l.amount ? Math.round(l.amount) : '' %>" aria-label="Budsjett" class="w-num"></td>
+        <% if (!fromLedger) { %><td><input name="<%= k %>actual" type="text" inputmode="decimal" value="<%= l.actual_manual != null ? Math.round(l.actual_manual) : '' %>" aria-label="Regnskap hittil" class="w-num"></td><% } %>
+        <td><select name="<%= k %>kind" aria-label="Type"><option value="inntekt" <%= l.kind === 'inntekt' ? 'selected' : '' %>>Inntekt</option><option value="kostnad" <%= l.kind === 'kostnad' ? 'selected' : '' %>>Kostnad</option></select></td>
+        <td><input name="<%= k %>note" type="text" value="<%= l.note || '' %>" aria-label="Merknad"></td>
+        <td><label class="check"><input type="checkbox" name="<%= k %>delete" value="1"> <span class="sr-only">Slett <%= l.name %></span></label></td>
+      </tr>
+      <% }) %>
+    </table></div>
+  </div>
+  <% }) %>
+
+  <div class="card">
+    <h2>Nye poster</h2>
+    <div class="table-wrap"><table class="econ-edit budget-edit">
+      <tr><th>Post</th><th>Kontoer</th><th>Budsjett (kr)</th><th>Type</th></tr>
+      <% [0, 1, 2].forEach(i => { %>
+      <tr>
+        <td><input name="new<%= i %>_name" type="text" aria-label="Ny post"></td>
+        <td><input name="new<%= i %>_accounts" type="text" aria-label="Kontoer"></td>
+        <td><input name="new<%= i %>_amount" type="text" inputmode="decimal" aria-label="Budsjett" class="w-num"></td>
+        <td><select name="new<%= i %>_kind" aria-label="Type"><option value="kostnad">Kostnad</option><option value="inntekt">Inntekt</option></select></td>
+      </tr>
+      <% }) %>
+    </table></div>
+  </div>
+
+  <div class="form-actions">
+    <button name="done" value="1">Lagre og vis budsjettet</button>
+    <button class="secondary" name="done" value="0">Lagre</button>
+  </div>
+</form>
+
+<form method="post" action="/okonomi/budsjett/<%= year %>/slett" class="card" data-confirm="Slette hele budsjettet for <%= period.name %>?"><%- include('partials/csrf') %>
+  <h2>Slett budsjettet</h2>
+  <p class="small muted">Sletter alle poster og endringsloggen. Regnskapstallene fra Tripletex berøres ikke.</p>
+  <button class="danger small">Slett budsjett <%= period.name %></button>
+</form>
+<%- include('partials/footer') %>
