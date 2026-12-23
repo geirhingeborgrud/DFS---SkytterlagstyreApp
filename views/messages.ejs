@@ -1,63 +1,59 @@
 <%- include('partials/header') %>
 <% const initials = (name) => (name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); %>
 <div class="msgr" data-level="<%= level %>">
-  <aside class="msgr-col msgr-groups" aria-label="Grupper">
-    <h1>Meldinger</h1>
-    <nav class="g-list">
-      <a class="g-link <%= !group ? 'on' : '' %>" href="/meldinger"><span>Alle mine saker</span></a>
-      <% groups.forEach(g => { %>
-      <a class="g-link <%= group && group.id === g.id ? 'on' : '' %>" href="/meldinger/gruppe/<%= g.id %>">
-        <span><%= g.name %></span><% if (g.unread) { %><span class="n" title="Saker med uleste meldinger"><%= g.unread %></span><% } %>
-      </a>
-      <% }) %>
-    </nav>
-    <% if (!groups.length) { %><p class="empty small">Du er ikke med i noen grupper ennå. Administrator eller deladministrator kan legge deg til.</p><% } %>
-    <% if (canCreate) { %><p class="small"><a href="/meldinger/grupper">Opprett og endre grupper</a></p><% } %>
-  </aside>
-
-  <section class="msgr-col msgr-cases" aria-label="Saker">
+  <section class="msgr-col msgr-cases" aria-label="Innboks">
     <div class="col-head">
-      <% if (group) { %>
-      <a class="back" href="/meldinger">‹ Grupper</a>
-      <h2><%= group.name %></h2>
-      <% if (locals.members) { %>
-      <details class="small members"><summary><%= members.length %> medlemmer</summary><p class="muted"><%= members.map(m => m.name).join(', ') %></p></details>
-      <% } %>
-      <% if (canManageGroup) { %><p class="small"><a href="/meldinger/grupper/<%= group.id %>">Endre gruppen</a></p><% } %>
-      <% } else { %>
-      <a class="back" href="/meldinger">‹ Grupper</a>
-      <h2>Alle mine saker</h2>
-      <% } %>
-      <div class="chips">
-        <% [['uavklart', 'Uavklart'], ['avklart', 'Avklart'], ['alle', 'Alle']].forEach(([k, label]) => { %>
-        <a class="chip <%= filter === k ? 'on' : '' %>" href="?vis=<%= k %>"><%= label %></a>
+      <h1>Meldinger</h1>
+      <nav class="chips" aria-label="Vis">
+        <% [['venter', 'Venter på meg'], ['uavklart', 'Uavklart'], ['alle', 'Alle']].forEach(([k, label]) => { %>
+        <a class="chip <%= filter === k ? 'on' : '' %>" href="/meldinger<%= query({ vis: k }) %>" <%- filter === k ? 'aria-current="true"' : '' %>><%= label %> <span><%= counts[k] %></span></a>
         <% }) %>
-      </div>
+      </nav>
+      <% if (groups.length || hasDirect) { %>
+      <details class="grp-filter" <%= picked || directOnly ? 'open' : '' %>>
+        <summary>Gruppe: <strong><%= directOnly ? 'Direktemeldinger' : picked ? picked.name : 'alle' %></strong></summary>
+        <nav class="chips" aria-label="Grupper">
+          <a class="chip <%= !picked && !directOnly ? 'on' : '' %>" href="/meldinger<%= query({ gruppe: '' }) %>">Alle</a>
+          <% groups.forEach(g => { %><a class="chip <%= picked && picked.id === g.id ? 'on' : '' %>" href="/meldinger<%= query({ gruppe: String(g.id), vis: 'alle' }) %>"><span><%= g.name %></span><% if (g.unread) { %><b class="n" title="Saker med uleste meldinger"><%= g.unread %></b><% } %></a><% }) %>
+          <% if (hasDirect) { %><a class="chip <%= directOnly ? 'on' : '' %>" href="/meldinger<%= query({ gruppe: 'direkte', vis: 'alle' }) %>">Direktemeldinger<% if (directUnread) { %><b class="n" title="Uleste direktemeldinger"><%= directUnread %></b><% } %></a><% } %>
+        </nav>
+        <% if (pickedMembers) { %><p class="small muted"><%= pickedMembers.length %> medlemmer: <%= pickedMembers.map(m => m.name).join(', ') %></p><% } %>
+        <% if (canManageGroup) { %><p class="small"><a href="/meldinger/grupper/<%= picked.id %>">Endre gruppen</a></p><% } %>
+      </details>
+      <% } %>
+      <% if (!hasGroups) { %><p class="empty small">Du er ikke med i noen grupper ennå. Du kan likevel sende direktemeldinger.</p><% } %>
+      <% if (canCreate) { %><p class="small"><a href="/meldinger/grupper">Opprett og endre grupper</a></p><% } %>
     </div>
 
-    <% if (group && level !== 'thread') { %>
-    <details class="new-case" id="ny-sak" <%= !list.length ? 'open' : '' %>>
-      <summary>+ Ny sak</summary>
-      <form method="post" action="/meldinger/gruppe/<%= group.id %>/sak" enctype="multipart/form-data">
+    <% if (level !== 'thread' && (groups.length || people.length)) { %>
+    <details class="new-case" id="ny-sak">
+      <summary>+ Ny sak eller direktemelding</summary>
+      <form method="post" action="/meldinger/ny" enctype="multipart/form-data">
         <%- include('partials/csrf') %>
-        <label for="sak-tittel">Tittel</label>
-        <input id="sak-tittel" name="title" type="text" maxlength="<%= titleMax %>" required placeholder="F.eks. Faktura fra Norma">
+        <label for="sak-til">Til</label>
+        <select id="sak-til" name="til" required>
+          <option value="">Velg gruppe eller person …</option>
+          <% if (groups.length) { %><optgroup label="Grupper"><% groups.forEach(g => { %><option value="gruppe:<%= g.id %>" <%= picked && picked.id === g.id ? 'selected' : '' %>><%= g.name %></option><% }) %></optgroup><% } %>
+          <% if (people.length) { %><optgroup label="Direktemelding til én person"><% people.forEach(u => { %><option value="person:<%= u.id %>"><%= u.name %></option><% }) %></optgroup><% } %>
+        </select>
+        <label for="sak-tittel">Tittel <span class="muted small">(kan stå tom i direktemeldinger)</span></label>
+        <input id="sak-tittel" name="title" type="text" maxlength="<%= titleMax %>" placeholder="F.eks. Faktura fra Norma">
         <label for="sak-tekst">Melding</label>
         <textarea id="sak-tekst" name="body" rows="3" maxlength="<%= bodyMax %>" placeholder="Hva skal avklares?"></textarea>
         <label for="sak-filer">Vedlegg (valgfritt, maks 5)</label>
         <input id="sak-filer" name="files" type="file" multiple>
-        <p class="small muted">Alle i gruppen får varsel.</p>
-        <div class="form-actions"><button>Opprett sak</button></div>
+        <p class="small muted">Alle i gruppen får varsel. Skriv @navn for å spørre en bestemt person.</p>
+        <div class="form-actions"><button>Send</button></div>
       </form>
     </details>
     <% } %>
 
-    <% if (!list.length) { %><p class="empty"><%= filter === 'uavklart' ? 'Ingen uavklarte saker.' : 'Ingen saker her ennå.' %></p><% } %>
+    <% if (!list.length) { %><p class="empty"><%= filter === 'venter' ? 'Ingenting venter på deg.' : filter === 'uavklart' ? 'Ingen uavklarte saker.' : 'Ingen saker her ennå.' %></p><% } %>
     <ul class="case-list">
       <% list.forEach(c => { %>
-      <li><a class="case-row <%= kase && kase.id === c.id ? 'on' : '' %> <%= c.unread ? 'unread' : '' %>" href="/meldinger/sak/<%= c.id %>">
+      <li><a class="case-row <%= kase && kase.id === c.id ? 'on' : '' %> <%= c.unread ? 'unread' : '' %>" href="/meldinger/sak/<%= c.id %><%= query() %>">
+        <span class="case-group"><%= c.direct ? 'Direkte · ' : '' %><%= c.group_name %></span>
         <span class="case-top"><% if (c.unread) { %><span class="dot" title="Uleste meldinger"></span><% } %><strong><%= c.title %></strong><span class="st <%= c.status %>"><%= STATUS[c.status] %></span></span>
-        <% if (!group) { %><span class="case-group"><%= c.group_name %></span><% } %>
         <% if (c.last_body) { %><span class="case-last"><%= c.last_name || 'Slettet bruker' %>: <%= c.last_body.length > 90 ? c.last_body.slice(0, 89) + '…' : c.last_body %></span><% } %>
         <span class="case-time"><%= fmtDateTime(c.last_at) %> · <%= c.count %> <%= c.count === 1 ? 'melding' : 'meldinger' %></span>
       </a></li>
@@ -68,9 +64,9 @@
   <section class="msgr-col msgr-thread" aria-label="Sak">
     <% if (kase) { %>
     <div class="col-head th-head">
-      <a class="back" href="/meldinger/gruppe/<%= group.id %>">‹ <%= group.name %></a>
+      <a class="back" href="/meldinger<%= query() %>">‹ Meldinger</a>
       <div class="th-title"><h2><%= kase.title %></h2><span class="st <%= kase.status %>"><%= STATUS[kase.status] %></span></div>
-      <p class="small muted">I gruppen <%= group.name %><% if (kase.status === 'avklart' && resolvedBy) { %> · avklart av <%= resolvedBy %> <%= fmtDateTime(kase.resolved_at) %><% } %></p>
+      <p class="small muted"><%= group.direct ? 'Direktemelding med' : 'I gruppen' %> <%= group.name %><% if (kase.status === 'avklart' && resolvedBy) { %> · avklart av <%= resolvedBy %> <%= fmtDateTime(kase.resolved_at) %><% } %></p>
       <div class="th-actions">
         <form method="post" action="/meldinger/sak/<%= kase.id %>/status"><%- include('partials/csrf') %>
           <% if (kase.status === 'uavklart') { %><input type="hidden" name="status" value="avklart"><button class="small">✓ Merk avklart</button>
@@ -120,12 +116,12 @@
         <% if (kase.status === 'avklart') { %><label class="inline small"><input type="checkbox" name="reopen" value="1"> Åpne saken igjen</label><% } %>
         <button>Send</button>
       </div>
-      <p class="small muted">Varsel går til alle i gruppen: <%= members.filter(m => m.id !== currentUser.id).map(m => m.name).join(', ') || 'ingen andre ennå' %>.</p>
+      <p class="small muted">Varsel går til <%= group.direct ? '' : 'alle i gruppen: ' %><%= members.filter(m => m.id !== currentUser.id).map(m => m.name).join(', ') || 'ingen andre ennå' %>. Skriv @navn for å spørre en bestemt person.</p>
     </form>
     <% } else { %>
     <div class="th-empty">
-      <p><strong>Velg en sak</strong> i listen<%= group ? ', eller opprett en ny med «+ Ny sak»' : ', eller velg en gruppe for å opprette en ny sak' %>.</p>
-      <p class="small muted">En sak har en tittel og en egen samtale. Merk den «Avklart» når den er løst.</p>
+      <p><strong>Velg en sak</strong> i listen, eller opprett en ny.</p>
+      <p class="small muted">En sak har en tittel og en egen samtale. «Venter på meg» viser uavklarte saker med noe ulest, der noen har spurt deg med @navn, og direktemeldinger du ikke har svart på.</p>
     </div>
     <% } %>
   </section>

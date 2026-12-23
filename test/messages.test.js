@@ -1,8 +1,8 @@
 'use strict';
 /**
  * Meldinger: grupper med saker. Faste grupper for styret og utvalgene, tilgang bare for medlemmer,
- * saker med status, vedlegg, varsler (ett ulest varsel per sak), gjør til oppgave, og hvem som kan
- * opprette grupper (administrator og deladministratorer).
+ * saker med status, vedlegg, varsler (ett ulest varsel per sak), gjør til oppgave, innboks med
+ * «Venter på meg», direktemeldinger, og hvem som kan opprette grupper (alle i styret).
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -87,7 +87,7 @@ test('ny sak med vedlegg: alle i gruppen unntatt forfatteren får varsel', async
   assert.equal(badge(home.text), '1');
   assert.match(home.text, /skrev i saken «Faktura fra Norma» · Styret/);
   const list = await P.get('/meldinger');
-  assert.match(list.text, /<span>Styret<\/span><span class="n"[^>]*>1<\/span>/);
+  assert.match(list.text, /<span>Styret<\/span><b class="n"[^>]*>1<\/b>/);
   assert.match(list.text, /class="case-row\s+unread"/);
 });
 
@@ -126,8 +126,8 @@ test('merk avklart og åpne igjen, med linje i tråden; filteret skiller', async
   const r = await P.submit(`/meldinger/sak/${ids.case}/status`, { status: 'avklart' });
   assert.match(r.text, /Per Hansen merket saken som avklart/);
   assert.match(r.text, /avklart av Per Hansen/);
-  assert.doesNotMatch((await P.get('/meldinger?vis=uavklart')).text, /Faktura fra Norma/);
-  assert.match((await P.get('/meldinger?vis=avklart')).text, /Faktura fra Norma/);
+  assert.doesNotMatch((await P.get('/meldinger?vis=uavklart')).text, /<strong>Faktura fra Norma/);
+  assert.match((await P.get('/meldinger?vis=alle')).text, /<strong>Faktura fra Norma/);
   // Svar med «Åpne saken igjen»
   await P.post(`/meldinger/sak/${ids.case}`, { body: 'Fikk kreditnota, så vi må se på den igjen.', reopen: '1' }, { multipart: true });
   assert.equal(app.db.prepare('SELECT status FROM msg_cases WHERE id = ?').get(ids.case).status, 'uavklart');
@@ -151,22 +151,23 @@ test('gjør saken til oppgave (krever skrivetilgang)', async () => {
   assert.equal((await L.post(`/meldinger/sak/${cid}/oppgave`, {})).status, 403);
 });
 
-test('opprette grupper: administrator og deladministratorer (styreleder, utvalgsleder, valgt av admin)', async () => {
-  assert.equal((await P.get('/meldinger/grupper')).status, 403);
-  assert.doesNotMatch((await P.get('/meldinger')).text, /Opprett og endre grupper/);
-
-  // Kari er styreleder: deladministrator for styret, ikke for utvalget
-  const kp = await K.get('/meldinger/grupper');
-  assert.equal(kp.status, 200);
-  assert.match(kp.text, /<option value="styret">Styret<\/option>/);
-  assert.doesNotMatch(kp.text, /utvalg:/);
-  const r = await K.post('/meldinger/grupper', { name: 'Økonomi', scope: 'styret', members: [ids.Per] });
+test('opprette grupper: alle i styret, utvalgsleder for sitt utvalg; den som oppretter kan endre', async () => {
+  const pp = await P.get('/meldinger/grupper');
+  assert.equal(pp.status, 200);
+  assert.match(pp.text, /<option value="styret">Styret<\/option>/);
+  assert.match(pp.text, /value="utvalg:/);
+  const r = await P.post('/meldinger/grupper', { name: 'Økonomi', scope: 'styret', members: [ids.Kari] });
   assert.equal(r.status, 302);
-  assert.deepEqual(app.db.prepare('SELECT user_id FROM msg_group_members WHERE group_id = ? ORDER BY user_id').all(groupId('Økonomi')).map((x) => x.user_id), [ids.Kari, ids.Per].sort((a, b) => a - b));
-  assert.equal((await K.post('/meldinger/grupper', { name: 'Feil', scope: `utvalg:${ids.com}` })).status, 403);
+  const g = groupId('Økonomi');
+  assert.deepEqual(app.db.prepare('SELECT user_id FROM msg_group_members WHERE group_id = ? ORDER BY user_id').all(g).map((x) => x.user_id), [ids.Kari, ids.Per].sort((a, b) => a - b));
+  assert.equal((await P.get(`/meldinger/grupper/${g}`)).status, 200, 'Per opprettet gruppen');
+  assert.equal((await K.get(`/meldinger/grupper/${g}`)).status, 200, 'styreleder er deladministrator');
+  assert.equal((await M.get(`/meldinger/grupper/${g}`)).status, 403, 'Mona opprettet den ikke');
+  assert.equal((await P.get(`/meldinger/grupper/${groupId('Styret')}`)).status, 403, 'faste grupper styres av deladministratorer');
 
   // Lars er leder i utvalget (lesetilgang holder)
   await L.get('/meldinger/grupper');
+  assert.equal((await L.post('/meldinger/grupper', { name: 'Feil', scope: 'styret' })).status, 403);
   assert.equal((await L.post('/meldinger/grupper', { name: 'Trenere', scope: `utvalg:${ids.com}`, members: [ids.Mona] })).status, 302);
   assert.match((await M.get('/meldinger')).text, /<span>Trenere<\/span>/);
 
@@ -175,9 +176,9 @@ test('opprette grupper: administrator og deladministratorer (styreleder, utvalgs
   assert.match(ap.text, /Deladministratorer/);
   assert.match(ap.text, /Kari Nordmann <span class="badge">automatisk<\/span>/);
   await A.post('/meldinger/deladmin', { scope: 'styret', user_id: ids.Per });
-  assert.equal((await P.get('/meldinger/grupper')).status, 200);
+  assert.equal((await P.get(`/meldinger/grupper/${groupId('Styret')}`)).status, 200);
   await A.post('/meldinger/deladmin', { scope: 'styret', user_id: ids.Per, action: 'fjern' });
-  assert.equal((await P.get('/meldinger/grupper')).status, 403);
+  assert.equal((await P.get(`/meldinger/grupper/${groupId('Styret')}`)).status, 403);
   await P.get('/meldinger');
   assert.equal((await P.post('/meldinger/deladmin', { scope: 'styret', user_id: ids.Per })).status, 403);
 });
@@ -210,4 +211,55 @@ test('søk i meldinger: bare i grupper man er med i, også vedleggsnavn', async 
   const only = await M.get('/sok?q=politiattester&i=meldinger');
   assert.match(only.text, /Politiattester/);
   assert.match(only.text, /Ungdom og rekruttering · Uavklart/);
+});
+
+test('innboks: «Venter på meg» viser uleste saker og saker der man er nevnt med @navn', async () => {
+  const g = groupId('Styret');
+  const waits = async (c) => /<strong>Dato for årsmøtet</.test((await c.get('/meldinger?vis=venter')).text);
+  await K.get('/meldinger');
+  const c = await K.post('/meldinger/ny', { til: `gruppe:${g}`, title: 'Dato for årsmøtet', body: 'Passer 12. mars?' }, { multipart: true });
+  const url = c.location;
+  assert.equal(await waits(P), true, 'ulest');
+  assert.equal(await waits(K), false, 'Kari skrev sist selv');
+  assert.match((await P.get(`${url}?vis=venter`)).text, /<strong>Dato for årsmøtet</, 'åpen sak blir stående i listen');
+  assert.equal(await waits(P), false, 'lest, og ikke spurt');
+  await K.get(url);
+  await K.post(url, { body: '@Per Olsen har sagt ja.' }, { multipart: true });
+  app.db.prepare("INSERT INTO users (name, email, role) VALUES ('Per Olsen', 'olsen@example.com', 'les')").run();
+  await P.get(url);
+  assert.equal(await waits(P), false, '@Per Olsen er en annen');
+  await K.post(url, { body: 'Hva sier du, @per?' }, { multipart: true });
+  await P.get(url);
+  assert.equal(await waits(P), true, 'nevnt og ikke svart');
+  await P.post(url, { body: 'Passer fint.' }, { multipart: true });
+  assert.equal(await waits(P), false, 'har svart');
+  assert.equal((await M.post('/meldinger/ny', { til: `gruppe:${g}`, title: 'Nei' }, { multipart: true })).status, 403);
+});
+
+test('direktemelding: bare de to ser den, samme samtale brukes igjen, venter til den er besvart', async () => {
+  await K.get('/meldinger');
+  const r = await K.post('/meldinger/ny', { til: `person:${ids.Mona}`, title: '', body: 'Kan du ta nøklene på torsdag?' }, { multipart: true });
+  assert.equal(r.status, 302);
+  assert.equal(unreadFor('Mona'), 1);
+  const inbox = await M.get('/meldinger');
+  assert.match(inbox.text, /Direkte · Kari Nordmann/);
+  assert.match(inbox.text, /<strong>Kan du ta nøklene på torsdag\?</);
+  assert.match((await M.get(r.location)).text, /Direktemelding med Kari Nordmann/);
+  assert.match((await M.get('/meldinger?vis=venter')).text, /<strong>Kan du ta nøklene/, 'lest, men ikke besvart');
+  for (const c of [A, P]) {
+    assert.equal((await c.get(r.location)).status, 403);
+    assert.doesNotMatch((await c.get('/meldinger?vis=alle')).text, /nøklene/);
+    assert.doesNotMatch((await c.get('/sok?q=torsdag')).text, /nøklene/);
+  }
+  const g = app.db.prepare('SELECT id FROM msg_groups WHERE direct = 1').all();
+  assert.equal((await A.get(`/meldinger/grupper/${g[0].id}`)).status, 403, 'administrator kan ikke legge seg til');
+  assert.doesNotMatch((await A.get('/meldinger/grupper')).text, /Kari Nordmann og Mona/);
+  await M.get('/meldinger');
+  await M.post('/meldinger/ny', { til: `person:${ids.Kari}`, title: 'Nøkler', body: 'Ja.' }, { multipart: true });
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM msg_groups WHERE direct = 1').get().n, 1);
+  // Til seg selv eller uten tekst går ikke
+  const before = app.db.prepare('SELECT COUNT(*) AS n FROM msg_cases').get().n;
+  await M.post('/meldinger/ny', { til: `person:${ids.Mona}`, body: 'x' }, { multipart: true });
+  await M.post('/meldinger/ny', { til: `person:${ids.Kari}`, body: '' }, { multipart: true });
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM msg_cases').get().n, before);
 });

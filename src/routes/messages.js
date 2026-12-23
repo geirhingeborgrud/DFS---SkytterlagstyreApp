@@ -13,7 +13,6 @@ router.use(requireLogin);
 
 const MAX_FILES = 5;
 const MAX_FILE = 15 * 1024 * 1024;
-const FILTERS = ['uavklart', 'avklart', 'alle'];
 
 // Vedlegg krypteres mens de lastes opp. CSRF sjekkes etter at skjemaet er lest.
 const uploaders = new Map();
@@ -57,17 +56,36 @@ function loadCase(req) {
   return { kase, group: db.prepare('SELECT * FROM msg_groups WHERE id = ?').get(kase.group_id) };
 }
 
-/** Felles data for meldingssiden: gruppene til venstre og sakene i midten. */
+/** Personer som kan få direktemelding: alle aktive unntatt valgkomiteen og en selv. */
+const recipients = (db, userId) => db.prepare("SELECT id, name FROM users WHERE active = 1 AND role != 'valg' AND id != ? ORDER BY name").all(userId);
+
+/** Felles data for innboksen: filtre, grupper og saker. group = vis bare én gruppe. */
 function page(req, { group = null, kase = null, level }) {
   const { db } = req.ctx;
   const groups = msg.groupsFor(db, req.user.id);
-  const filter = FILTERS.includes(req.query.vis) ? req.query.vis : (group ? 'alle' : 'uavklart');
-  const list = msg.cases(db, group ? [group.id] : groups.map((g) => g.id), req.user.id, filter);
+  const directOnly = !group && req.query.gruppe === 'direkte';
+  const picked = group || groups.find((g) => g.id === int(req.query.gruppe)) || null;
+  const ids = picked ? [picked.id] : groups.filter((g) => !directOnly || g.direct).map((g) => g.id);
+  const box = (f) => msg.inbox(db, req.user, { filter: f, groups, groupIds: ids, openId: kase && kase.id });
+  // Uten valgt filter vises det som venter; er det ingenting, vises de uavklarte
+  let filter = msg.INBOX_FILTERS.includes(req.query.vis) ? req.query.vis : group ? 'alle' : 'venter';
+  let { list, counts } = box(filter);
+  if (!req.query.vis && filter === 'venter' && !list.length) { filter = 'uavklart'; ({ list, counts } = box(filter)); }
+  const groupKey = directOnly ? 'direkte' : picked ? String(picked.id) : '';
+  const query = (over = {}) => {
+    const q = new URLSearchParams({ vis: filter, ...(groupKey ? { gruppe: groupKey } : {}), ...over });
+    for (const [k, v] of [...q]) if (!v) q.delete(k);
+    return `?${q}`;
+  };
   return {
-    title: kase ? kase.title : group ? group.name : 'Meldinger',
-    groups, group, kase, list, filter, level, STATUS: msg.STATUS,
+    title: kase ? kase.title : picked ? picked.name : 'Meldinger',
+    groups: groups.filter((g) => !g.direct), directUnread: groups.filter((g) => g.direct).reduce((n, g) => n + g.unread, 0),
+    hasDirect: groups.some((g) => g.direct), hasGroups: groups.some((g) => !g.direct),
+    picked, directOnly, kase, list, counts, filter, query, level, STATUS: msg.STATUS,
+    people: recipients(db, req.user.id),
     canCreate: msg.canCreateGroups(db, req.user),
-    canManageGroup: group ? msg.canManage(db, req.user, group) : false,
+    canManageGroup: picked ? msg.canManage(db, req.user, picked) : false,
+    pickedMembers: picked && !picked.direct ? msg.members(db, picked) : null,
     bodyMax: msg.BODY_MAX, titleMax: msg.TITLE_MAX,
   };
 }
@@ -75,14 +93,38 @@ function page(req, { group = null, kase = null, level }) {
 router.use((req, res, next) => { msg.ensureAutoGroups(req.ctx.db); next(); });
 
 router.get('/', (req, res) => {
-  res.render('messages', page(req, { level: 'groups' }));
+  res.render('messages', page(req, { level: 'inbox' }));
 });
 
 router.get('/gruppe/:id', (req, res) => {
   const group = loadGroup(req);
   if (!group || group.archived_at) return res.redirect('/meldinger');
   if (!msg.isMember(req.ctx.db, group, req.user.id)) return denied(res);
-  res.render('messages', { ...page(req, { group, level: 'cases' }), members: msg.members(req.ctx.db, group) });
+  res.render('messages', page(req, { group: { ...group, name: msg.displayName(req.ctx.db, group, req.user.id) }, level: 'inbox' }));
+});
+
+/** Ny sak fra innboksen: til en gruppe, eller som direktemelding til én person. */
+router.post('/ny', upload, (req, res) => {
+  const { db } = req.ctx;
+  const [type, id] = String(req.body.til || '').split(':');
+  const cleanup = () => { for (const f of req.files || []) fs.rm(f.path, { force: true }, () => {}); };
+  const fail = (m) => { cleanup(); req.flash('error', m); return res.redirect('/meldinger#ny-sak'); };
+  let group;
+  if (type === 'person') {
+    const other = recipients(db, req.user.id).find((u) => u.id === int(id));
+    if (!other) return fail('Velg hvem meldingen skal til.');
+    if (!str(req.body.body) && !(req.files || []).length) return fail('Skriv en melding eller legg ved en fil.');
+    group = msg.directGroup(db, req.user.id, other.id);
+  } else {
+    group = db.prepare('SELECT * FROM msg_groups WHERE id = ? AND archived_at IS NULL').get(int(id));
+    if (!group) return fail('Velg hvem meldingen skal til.');
+    if (!msg.isMember(db, group, req.user.id)) { cleanup(); return denied(res); }
+  }
+  const title = str(req.body.title) || (group.direct ? msg.excerpt(str(req.body.body) || 'Vedlegg', 60) : null);
+  const r = msg.createCase(db, { group, userId: req.user.id, title, body: req.body.body, files: uploaded(req) });
+  if (!r) return fail('Saken må ha en tittel.');
+  req.flash('ok', group.direct ? 'Meldingen er sendt.' : `Saken er opprettet${r.notified ? `, og ${r.notified === 1 ? 'én person' : r.notified + ' personer'} har fått varsel` : ''}.`);
+  res.redirect(`/meldinger/sak/${r.id}`);
 });
 
 router.post('/gruppe/:id/sak', upload, (req, res) => {
@@ -104,7 +146,8 @@ router.get('/sak/:id', (req, res) => {
   const task = kase.task_id ? db.prepare('SELECT id, title, status FROM tasks WHERE id = ?').get(kase.task_id) : null;
   const members = msg.members(db, group);
   res.render('messages', {
-    ...page(req, { group, kase, level: 'thread' }),
+    ...page(req, { kase, level: 'thread' }),
+    group: { ...group, name: msg.displayName(db, group, req.user.id) },
     thread: msg.thread(db, kase.id).map((m) => ({ ...m, author_verv: vervOf(db, m.author_member_id) })), task, members,
     resolvedBy: kase.resolved_by ? (db.prepare('SELECT name FROM users WHERE id = ?').get(kase.resolved_by) || {}).name : null,
     unreadNotifications: require('../notifications').unreadCount(db, req.user.id),
@@ -148,7 +191,7 @@ router.post('/sak/:id/oppgave', (req, res) => {
   if (kase.task_id && db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(kase.task_id)) return res.redirect(`/oppgaver/${kase.task_id}`);
   const assignee = int(req.body.assignee_id);
   const due = str(req.body.due_date);
-  const desc = [str(req.body.description), `Fra saken «${kase.title}» i gruppen ${group.name}: /meldinger/sak/${kase.id}`].filter(Boolean).join('\n\n');
+  const desc = [str(req.body.description), `Fra saken «${kase.title}» i ${group.direct ? 'direktemeldinger' : `gruppen ${group.name}`}: /meldinger/sak/${kase.id}`].filter(Boolean).join('\n\n');
   const taskId = Number(db.prepare('INSERT INTO tasks (title, description, due_date, assignee_id, year, created_by) VALUES (?, ?, ?, ?, ?, ?)')
     .run(str(req.body.title) || kase.title, desc, due, assignee && msg.isMember(db, group, assignee) ? assignee : null, due ? Number(due.slice(0, 4)) : null, req.user.id).lastInsertRowid);
   db.prepare('UPDATE msg_cases SET task_id = ? WHERE id = ?').run(taskId, kase.id);
@@ -178,7 +221,7 @@ router.get('/fil/:id', (req, res) => {
   res.send(files.read(f.stored_name));
 });
 
-// ---- Grupper: opprette og styre (administrator og deladministratorer) ----
+// ---- Grupper: opprette og styre (styret, utvalgsledere og deladministratorer) ----
 
 function scopeName(db, key) {
   return (msg.scopes(db).find((s) => s.key === key) || {}).name || '–';
@@ -186,22 +229,21 @@ function scopeName(db, key) {
 
 router.get('/grupper', (req, res) => {
   const { db } = req.ctx;
-  const mine = msg.managedScopes(db, req.user);
-  if (!mine.length) return denied(res, 'Bare administrator og deladministratorer kan opprette og endre grupper.');
-  const groups = db.prepare("SELECT * FROM msg_groups ORDER BY archived_at IS NOT NULL, CASE kind WHEN 'styret' THEN 0 WHEN 'utvalg' THEN 1 ELSE 2 END, name").all()
+  if (!msg.canCreateGroups(db, req.user)) return denied(res, 'Bare styret og utvalgsledere kan opprette og endre grupper.');
+  const groups = db.prepare("SELECT * FROM msg_groups WHERE direct = 0 ORDER BY archived_at IS NOT NULL, CASE kind WHEN 'styret' THEN 0 WHEN 'utvalg' THEN 1 ELSE 2 END, name").all()
     .filter((g) => msg.canManage(db, req.user, g))
-    .map((g) => ({ ...g, scopeName: scopeName(db, g.scope), count: msg.memberIds(db, g).length }));
+    .map((g) => ({ ...g, scopeName: scopeName(db, g.scope), count: msg.memberIds(db, g).length, member: msg.isMember(db, g, req.user.id) }));
   const users = db.prepare("SELECT id, name FROM users WHERE active = 1 AND role != 'valg' ORDER BY name").all();
   res.render('messages-groups', {
     title: 'Grupper', groups, users, isAdmin: req.user.role === 'admin',
-    scopes: msg.scopes(db).filter((s) => mine.includes(s.key)), allScopes: msg.scopes(db), deladmins: msg.deladmins(db),
+    scopes: msg.createScopes(db, req.user), allScopes: msg.scopes(db), deladmins: msg.deladmins(db),
   });
 });
 
 router.post('/grupper', (req, res) => {
   const { db } = req.ctx;
   const scope = str(req.body.scope);
-  if (!msg.managedScopes(db, req.user).includes(scope)) return denied(res, 'Du kan ikke opprette grupper for dette området.');
+  if (!msg.createScopes(db, req.user).some((s) => s.key === scope)) return denied(res, 'Du kan ikke opprette grupper for dette området.');
   const name = str(req.body.name);
   if (!name) { req.flash('error', 'Gruppen må ha et navn.'); return res.redirect('/meldinger/grupper'); }
   const id = Number(db.prepare("INSERT INTO msg_groups (name, description, kind, scope, created_by) VALUES (?, ?, 'egen', ?, ?)")

@@ -1,14 +1,15 @@
 <%- include('partials/header') %>
 <p class="small"><a href="/meldinger">← Meldinger</a></p>
 <div class="page-head"><h1>Grupper</h1></div>
-<p class="muted">«Styret» og én gruppe per utvalg lages automatisk, og medlemmene følger vervene i styret og utvalgene. Du kan legge til flere medlemmer for hånd. Egne grupper opprettes for styret eller et utvalg, og styres av administrator og deladministratorene der.</p>
+<p class="muted">«Styret» og én gruppe per utvalg lages automatisk, og medlemmene følger vervene i styret og utvalgene. Du kan legge til flere medlemmer for hånd. Alle i styret kan opprette egne grupper. En gruppe kan endres av den som opprettet den, administrator og deladministratorene for området.</p>
 
 <div class="card">
+  <% if (!groups.length) { %><p class="empty">Du har ingen grupper å endre ennå.</p><% } %>
   <div class="table-wrap"><table>
     <thead><tr><th>Gruppe</th><th>Type</th><th>Område</th><th>Medlemmer</th><th></th></tr></thead>
     <% groups.forEach(g => { %>
     <tr class="<%= g.archived_at ? 'muted' : '' %>">
-      <td><% if (!g.archived_at) { %><a href="/meldinger/gruppe/<%= g.id %>"><%= g.name %></a><% } else { %><%= g.name %> <span class="badge">Arkivert</span><% } %></td>
+      <td><% if (!g.archived_at && !g.member) { %><%= g.name %><% } else if (!g.archived_at) { %><a href="/meldinger/gruppe/<%= g.id %>"><%= g.name %></a><% } else { %><%= g.name %> <span class="badge">Arkivert</span><% } %></td>
       <td class="small"><%= g.kind === 'egen' ? 'Egen' : 'Fast' %></td>
       <td class="small"><%= g.scopeName %></td>
       <td class="small"><%= g.count %></td>
@@ -37,7 +38,7 @@
 <% if (isAdmin) { %>
 <section class="card" id="deladmin">
   <h2>Deladministratorer</h2>
-  <p class="muted small">Deladministratorer kan opprette grupper for styret eller et utvalg, og endre medlemmene i gruppene der. Styreleder er automatisk deladministrator for styret, og lederen i hvert utvalg for sitt utvalg.</p>
+  <p class="muted small">Deladministratorer kan endre alle gruppene for styret eller et utvalg, også de faste. Styreleder er automatisk deladministrator for styret, og lederen i hvert utvalg for sitt utvalg.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Område</th><th>Deladministratorer</th><th>Legg til</th></tr></thead>
     <% allScopes.forEach(s => { const list = deladmins[s.key] || []; %>
